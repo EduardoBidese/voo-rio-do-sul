@@ -16,7 +16,7 @@ const LUGARES = {
   prefeitura:  { nome: 'Prefeitura', x: 541, y: -983, dist: 31, alt: 9, az: 114, pino: 19 },
   estatua:     { nome: 'Estátua do fundador', x: 548.2, y: -992.7, dist: 8.5, alt: 3.9, az: 97, perto: 1 },
   praca:       { nome: 'Praça Ermembergo Pellizzetti', x: 712, y: -975, dist: 88, alt: 36, az: 196, pino: 24 },
-  musico:      { nome: 'Músico da praça', x: 707.05, y: -986.18, dist: 2.9, alt: 2, az: 68, perto: 1, mira: .75 },
+  musico:      { nome: 'Vilson, o cantor', x: 707.05, y: -986.18, dist: 2.9, alt: 2, az: 68, perto: 1, mira: .75 },
   catedral:    { nome: 'Catedral São João Batista', x: 745, y: -869, dist: 105, alt: 42, az: 268, pino: 57 },
   urbana:      { nome: 'Unidade Urbana',      x: 1080,  y: -525,  dist: 78,  alt: 30, az: 262, ifc: 1, pino: 33 },
   tecnologica: { nome: 'Unidade Tecnológica', x: -580,  y: -473,  dist: 82,  alt: 15, az: 292, ifc: 1, pino: 21 },
@@ -469,21 +469,32 @@ function solta() {
 const contaMarcas = () => { $('coco').textContent = marcasP.total ? `Cocô ${marcasP.total}` : 'Cocô'; };
 let transito = null;
 // gravação do músico: toca no próprio player do YouTube, nada é copiado para cá; na página do Claude, que não aceita player de fora, vira link
-const gravacao = { quadro: null, vol: -1, manda(func, ...args) { this.quadro?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com'); } };
-function fechaGravacao() { gravacao.quadro?.remove(); gravacao.quadro = null; gravacao.vol = -1; som.cala(false); $('gravacao').classList.remove('toca'); $('gravacao').querySelector('a').hidden = false; $('gravacao').querySelector('a').style.display = ''; }
-function abreGravacao(e) {
-  if (/claude/.test(location.hostname)) return; e.preventDefault(); const f = document.createElement('iframe'), a = $('gravacao').querySelector('a'); f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Vídeo do músico da praça no YouTube';
-  f.src = 'https://www.youtube-nocookie.com/embed/T2FKkXKwrMk?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin); a.style.display = 'none'; $('gravacao').prepend(f); $('gravacao').classList.add('toca'); gravacao.quadro = f; som.cala(true);
+// Vilson: o som é o do vídeo dele, no player do YouTube à vista. Começa sozinho quando ele aparece na tela e pausa quando se vai embora.
+const ORIGEM_YT = 'https://www.youtube-nocookie.com', NO_CLAUDE = /claude/.test(location.hostname), alvoV = new THREE.Vector3();
+const gravacao = { quadro: null, ativo: false, estado: -1, vol: -1, desde: 0, olhou: -9, ouvido: false, manda(func, ...args) { this.quadro?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), ORIGEM_YT); } };
+function abreGravacao() {
+  const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Vídeo do Vilson cantando, no YouTube';
+  f.src = ORIGEM_YT + '/embed/T2FKkXKwrMk?autoplay=1&playsinline=1&rel=0&loop=1&playlist=T2FKkXKwrMk&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+  f.onload = () => { let n = 0; const t = setInterval(() => { if (gravacao.ouvido || n++ > 20) clearInterval(t); else f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), ORIGEM_YT); }, 250); };
+  $('gravacao').querySelector('a').style.display = 'none'; $('gravacao').prepend(f); $('gravacao').classList.add('toca'); gravacao.quadro = f;
+}
+addEventListener('message', e => { if (e.origin !== ORIGEM_YT || e.source !== gravacao.quadro?.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } gravacao.ouvido = true; const v = m.info?.playerState; if (Number.isInteger(v)) { gravacao.estado = v; if (v === 1 && !gravacao.ativo) gravacao.manda('pauseVideo'); } });
+document.addEventListener('visibilitychange', () => { if (gravacao.ativo) gravacao.manda(document.hidden ? 'pauseVideo' : 'playVideo'); });
+function vilsonNaTela(d) {                 // dentro do quadro e sem prédio na frente
+  const L = LUGARES.musico, z = musico.G.position.y + .9; alvoV.set(L.x, z, -L.y).project(cam); if (alvoV.z > 1 || Math.abs(alvoV.x) > 1 || Math.abs(alvoV.y) > 1) return false;
+  for (let i = 1, n = Math.ceil(d / 3); i < n; i++) { const t = i / n; if (d * (1 - t) < 3) break; const x = cam.position.x + (L.x - cam.position.x) * t, y = -cam.position.z + (L.y + cam.position.z) * t, h = cam.position.y + (z - cam.position.y) * t; if (topoPredio(x, y, h) > h) return false; } return true;
 }
 function vidaGravacao(d) {
-  const perto = voando && d < (gravacao.quadro ? 90 : 45); if ($('gravacao').hidden === perto) $('gravacao').hidden = !perto; if (!perto && gravacao.quadro) fechaGravacao();
-  if (gravacao.quadro) { const v = som.ligado ? Math.round(100 * clamp(1.1 - d / 90, .05, 1) / 5) * 5 : 0; if (v !== gravacao.vol && tempo.value - (gravacao.quando || 0) > .3) { gravacao.vol = v; gravacao.quando = tempo.value; gravacao.manda('setVolume', v); } }
+  const c = $('gravacao'), g = gravacao; if (NO_CLAUDE) { const p = voando && d < 45; if (c.hidden === p) c.hidden = !p; return; }   // lá o player de fora não abre: fica o link
+  let quer = voando && som.ligado && d < 110 && g.ativo; if (!g.ativo && voando && som.ligado && d < 80 && tempo.value - g.olhou > .25) { g.olhou = tempo.value; quer = vilsonNaTela(d); }
+  if (quer !== g.ativo) { g.ativo = quer; c.hidden = !quer; if (quer) { g.desde = performance.now(); g.vol = -1; if (g.quadro) g.manda('playVideo'); else abreGravacao(); } else g.manda('pauseVideo'); }
+  if (!g.ativo) return; const v = Math.round(100 * clamp(1.25 - d / 120, .4, 1) / 5) * 5; if (g.estado === 1 && v !== g.vol && tempo.value - (g.quando || 0) > .3) { g.vol = v; g.quando = tempo.value; g.manda('setVolume', v); }
+  const t = (g.estado === -1 || g.estado === 5) && performance.now() - g.desde > 5000 ? 'Toque no vídeo para ouvir o Vilson' : 'Vilson, o cantor. Vídeo do canal INVASOR'; if (c.lastElementChild.textContent !== t) c.lastElementChild.textContent = t;
 }
 function vida(dt) {                  // música, asas e o que está caindo
   if (!musico) return; const L = LUGARES.musico, dx = L.x - cam.position.x, dy = L.y + cam.position.z, d = Math.hypot(dx, dy, musico.G.position.y - cam.position.y), r = cam.rotation.y, lado = d > .1 ? (dx * Math.cos(r) + dy * Math.sin(r)) / d : 0;
-  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) marcasP.passo(dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60)); vidaGravacao(d); musico.move(tempo.value, d, gravacao.quadro ? Math.max(0, Math.sin(tempo.value * 7) * Math.sin(tempo.value * 2.3)) * .8 : som.boca());
+  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) marcasP.passo(dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60)); vidaGravacao(d); musico.move(tempo.value, d, gravacao.ativo && gravacao.estado === 1 ? Math.max(0, Math.sin(tempo.value * 7) * Math.sin(tempo.value * 2.3)) * .8 : 0);
   if (meuDrone.fase && terceira && voando) { const f = Math.floor(meuDrone.fase() / (2 * Math.PI)); if (f !== faseAsa) { faseAsa = f; som.asa(); } }
-  const l = voando && d < 45 && som.ligado ? som.letra() : ''; if ($('letra').textContent !== l) $('letra').textContent = l;
 }
 function animaDrone(dt) {
   const v = Math.hypot(vel.x, vel.y), sn = Math.sin(drone.rumo), cs = Math.cos(drone.rumo), vf = -sn * vel.x + cs * vel.y, vl = cs * vel.x + sn * vel.y, e = 1 - Math.exp(-dt * 5);
@@ -539,7 +550,6 @@ const fechaQuais = () => { $('quais').hidden = true; $('piloto').setAttribute('a
 $('piloto').onclick = e => { const q = $('quais'); if (!q.hidden) return fechaQuais(); q.hidden = false; e.target.setAttribute('aria-expanded', 'true'); const r = e.target.getBoundingClientRect(), cima = r.top > innerHeight / 2; q.style.left = clamp(r.left, 8, innerWidth - 176) + 'px'; q.style.top = cima ? 'auto' : r.bottom + 8 + 'px'; q.style.bottom = cima ? innerHeight - r.top + 8 + 'px' : 'auto'; };
 addEventListener('pointerdown', e => { if (!$('quais').hidden && !e.target.closest?.('#quais, #piloto')) fechaQuais(); }); addEventListener('resize', fechaQuais);
  $('coco').onclick = e => { solta(); e.target.blur(); }; $('limpa').onclick = () => { marcasP?.limpa(); contaMarcas(); };
-$('gravacao').querySelector('a').onclick = abreGravacao;
 $('som').onclick = e => { const l = som.alterna(); e.target.textContent = l ? 'Som' : 'Mudo'; e.target.setAttribute('aria-label', l ? 'Som ligado, tocar para desligar' : 'Som desligado, tocar para ligar'); e.target.blur(); };
 $('auto').onclick = () => { if (modo === 'passeio') assume(); else { modo = 'passeio'; viagem = null; let m = 1e9; for (let t = 0; t < 1; t += .01) { const p = curva.getPointAt(t), d = Math.hypot(p.x - drone.x, -p.z - drone.y); if (d < m) { m = d; tPasseio = t; } } sinc(); } };
 document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { ir(b.dataset.ir); b.blur(); });

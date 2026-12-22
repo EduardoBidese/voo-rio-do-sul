@@ -223,7 +223,7 @@ const CANTO = [[0, .5, 57, 'i'], [.5, .5, 59, 'u'], [1, .5, 59, 'u'], [1.5, 2, 6
 const SOL = [43, 50, 55, 59, 62], RE = [50, 57, 62, 66], MIm = [40, 47, 52, 55, 59], DO = [48, 52, 55, 60, 64], ACORDES = [SOL, RE, MIm, DO, SOL, DO, RE, SOL, SOL, DO, RE, SOL];
 const VOGAL = { a: [720, 1200, 2550], e: [480, 1850, 2550], i: [310, 2150, 2900], o: [480, 850, 2450], u: [330, 780, 2300] }, hz = n => 440 * 2 ** ((n - 69) / 12);
 export function criaSom() {
-  let A = null, geral, mus, pan, corda, chiado, motorG, motorF, ligado = true, calado = false, bat = 0, base = 0;
+  let A = null, geral, mus, pan, corda, chiado, motorG, motorF, ligado = true, calado = true, bat = 0, base = 0;
   function abre() {
     if (A) { if (A.state !== 'running' && ligado && !document.hidden) A.resume().catch(() => {}); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; A = new C(); geral = A.createGain(); geral.gain.value = ligado ? .9 : 0; geral.connect(A.createDynamicsCompressor()).connect(A.destination);
