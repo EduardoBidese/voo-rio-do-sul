@@ -474,11 +474,11 @@ const ORIGEM_YT = 'https://www.youtube-nocookie.com', NO_CLAUDE = /claude/.test(
 const gravacao = { quadro: null, ativo: false, estado: -1, vol: -1, desde: 0, olhou: -9, ouvido: false, manda(func, ...args) { this.quadro?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), ORIGEM_YT); } };
 function abreGravacao() {
   const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Vídeo do Vilson cantando, no YouTube';
-  f.src = ORIGEM_YT + '/embed/T2FKkXKwrMk?autoplay=1&playsinline=1&rel=0&loop=1&playlist=T2FKkXKwrMk&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+  f.src = ORIGEM_YT + '/embed/T2FKkXKwrMk?autoplay=1&playsinline=1&rel=0&start=10&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
   f.onload = () => { let n = 0; const t = setInterval(() => { if (gravacao.ouvido || n++ > 20) clearInterval(t); else f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), ORIGEM_YT); }, 250); };
-  $('gravacao').querySelector('a').style.display = 'none'; $('gravacao').prepend(f); $('gravacao').classList.add('toca'); gravacao.quadro = f;
+  $('gravacao').querySelector('a').style.display = 'none'; $('gravacao').prepend(f); $('gravacao').classList.add('toca'); $('mudoV').hidden = false; gravacao.quadro = f;
 }
-addEventListener('message', e => { if (e.origin !== ORIGEM_YT || e.source !== gravacao.quadro?.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } gravacao.ouvido = true; const v = m.info?.playerState; if (Number.isInteger(v)) { gravacao.estado = v; if (v === 1 && !gravacao.ativo) gravacao.manda('pauseVideo'); } });
+addEventListener('message', e => { if (e.origin !== ORIGEM_YT || e.source !== gravacao.quadro?.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } gravacao.ouvido = true; const v = m.info?.playerState; if (Number.isInteger(v)) { gravacao.estado = v; if (v === 1 && !gravacao.ativo) gravacao.manda('pauseVideo'); if (v === 0 && gravacao.ativo) { gravacao.manda('seekTo', 10, true); gravacao.manda('playVideo'); } } });
 document.addEventListener('visibilitychange', () => { if (gravacao.ativo) gravacao.manda(document.hidden ? 'pauseVideo' : 'playVideo'); });
 function vilsonNaTela(d) {                 // dentro do quadro e sem prédio na frente
   const L = LUGARES.musico, z = musico.G.position.y + .9; alvoV.set(L.x, z, -L.y).project(cam); if (alvoV.z > 1 || Math.abs(alvoV.x) > 1 || Math.abs(alvoV.y) > 1) return false;
@@ -550,6 +550,7 @@ const fechaQuais = () => { $('quais').hidden = true; $('piloto').setAttribute('a
 $('piloto').onclick = e => { const q = $('quais'); if (!q.hidden) return fechaQuais(); q.hidden = false; e.target.setAttribute('aria-expanded', 'true'); const r = e.target.getBoundingClientRect(), cima = r.top > innerHeight / 2; q.style.left = clamp(r.left, 8, innerWidth - 176) + 'px'; q.style.top = cima ? 'auto' : r.bottom + 8 + 'px'; q.style.bottom = cima ? innerHeight - r.top + 8 + 'px' : 'auto'; };
 addEventListener('pointerdown', e => { if (!$('quais').hidden && !e.target.closest?.('#quais, #piloto')) fechaQuais(); }); addEventListener('resize', fechaQuais);
  $('coco').onclick = e => { solta(); e.target.blur(); }; $('limpa').onclick = () => { marcasP?.limpa(); contaMarcas(); };
+$('mudoV').onclick = e => { const m = gravacao.mudo = !gravacao.mudo; gravacao.manda(m ? 'mute' : 'unMute'); if (!m && gravacao.estado !== 1) gravacao.manda('playVideo'); e.target.textContent = m ? 'Ligar o som' : 'Deixar mudo'; e.target.setAttribute('aria-pressed', m); e.target.blur(); };
 $('som').onclick = e => { const l = som.alterna(); e.target.textContent = l ? 'Som' : 'Mudo'; e.target.setAttribute('aria-label', l ? 'Som ligado, tocar para desligar' : 'Som desligado, tocar para ligar'); e.target.blur(); };
 $('auto').onclick = () => { if (modo === 'passeio') assume(); else { modo = 'passeio'; viagem = null; let m = 1e9; for (let t = 0; t < 1; t += .01) { const p = curva.getPointAt(t), d = Math.hypot(p.x - drone.x, -p.z - drone.y); if (d < m) { m = d; tPasseio = t; } } sinc(); } };
 document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { ir(b.dataset.ir); b.blur(); });
