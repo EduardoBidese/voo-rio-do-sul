@@ -12,8 +12,8 @@ import { escava, montaTunel, placasTransito } from './tunel.js';
 
 const R = 5200, LADO = 800, SOBRA = 16, NQ = 13;
 const TOQUE = matchMedia('(pointer:coarse)').matches;
-const Q = TOQUE ? { foto: 1250, arvPerto: 130, arvLonge: 800, sombra: 1024, raioSombra: 220, dpr: 1.5, aniso: 4 }
-                : { foto: 2700, arvPerto: 260, arvLonge: 1900, sombra: 2048, raioSombra: 360, dpr: 1.75, aniso: 8 };
+const Q = TOQUE ? { foto: 850, fotos: 12, arvPerto: 130, arvLonge: 800, sombra: 1024, raioSombra: 220, dpr: 1.5, aniso: 4 }
+                : { foto: 2700, fotos: 24, arvPerto: 260, arvLonge: 1900, sombra: 2048, raioSombra: 360, dpr: 1.75, aniso: 8 };
 const LUGARES = {
   centro:      { nome: 'Centro',   x: 655,   y: -950,   dist: 250, alt: 135, az: 62 },
   prefeitura:  { nome: 'Prefeitura', x: 541, y: -983, dist: 31, alt: 9, az: 114, pino: 19 },
@@ -365,6 +365,7 @@ function malhaArv(c, perto) {
 
 // ---------- o que carregar conforme o drone anda ----------
 let baixando = 0;
+function soltaFoto(q) { q.u.uMix.value = 0; q.u.uFoto.value = texBase; q.tex.dispose(); q.tex.image.close?.(); q.tex = null; q.foto = 0; }
 async function carregaFoto(q) {
   q.foto = 1; baixando++;
   try { const n = `fotos/${q.q % NQ}_${q.q / NQ | 0}.webp`, img = await bitmap(n, TOQUE ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}); q.tex = textura(img); render.initTexture(q.tex); q.u.uFoto.value = q.tex; q.foto = 2; }
@@ -375,11 +376,19 @@ function atualizaDetalhe() {
   for (const q of quadras) {
     const dx = Math.max(q.x0 - x, 0, x - q.x0 - LADO), dy = Math.max(q.y0 - y, 0, y - q.y0 - LADO), d = Math.hypot(dx, dy, h * .6), nv = d < 700 ? 1 : d < 2200 ? 2 : 5;
     if (q.nivel !== nv) { q.nivel = nv; q.malha.geometry = q.geos[nv]; }
-    if (d < Q.foto && !q.foto && !(q.falhou > 3)) { const cx = q.x0 + 400 - x, cy = q.y0 + 400 - y; fila.push([d - 500 * (cx * fx + cy * fy) / (Math.hypot(cx, cy) + 1), q]); }
-    else if (d > Q.foto * 1.35 && q.foto === 2) { q.u.uMix.value = 0; q.u.uFoto.value = texBase; q.tex.dispose(); q.tex.image.close?.(); q.tex = null; q.foto = 0; }
+    const perto = d < Q.foto || Math.hypot(dx, dy) < 300;   // o chão embaixo tem foto mesmo lá no alto
+    q.d = d + .1 * Math.hypot(q.x0 + 400 - x, q.y0 + 400 - y);
+    if (perto && !q.foto && !(q.falhou > 3)) { const cx = q.x0 + 400 - x, cy = q.y0 + 400 - y; fila.push([d - 500 * (cx * fx + cy * fy) / (Math.hypot(cx, cy) + 1), q]); }
+    else if (!perto && d > Q.foto * 1.35 && q.foto === 2) soltaFoto(q);
   }
   if (pronto) zonas?.olha(x, y, h, modo === 'viagem' ? viagem : null);
-  fila.sort((a, b) => a[0] - b[0]); for (const [, q] of fila.slice(0, Math.max(0, 4 - baixando))) carregaFoto(q);
+  // no máximo Q.fotos na placa: entra uma nova se houver vaga ou se a mais distante das vivas estiver bem além dela (a folga evita o vaivém na borda)
+  fila.sort((a, b) => a[0] - b[0]); let vivas = quadras.reduce((n, q) => n + (q.foto > 0), 0);
+  for (const [, q] of fila) {
+    if (baixando >= 4) break;
+    if (vivas >= Q.fotos) { let longe = null; for (const o of quadras) if (o.foto === 2 && (!longe || o.d > longe.d)) longe = o; if (!longe || longe.d < q.d + 150) continue; soltaFoto(longe); vivas--; }
+    carregaFoto(q); vivas++;
+  }
   for (const c of celulas) { const d = Math.max(0, Math.hypot(c.x - x, c.y - y, Math.max(0, h - 20)) - 141), v = d < Q.arvLonge, p = d < Q.arvPerto; if (v && p && !c.mp) c.mp = malhaArv(c, true); if (v && !p && !c.ml) c.ml = malhaArv(c, false); if (c.mp) c.mp.visible = v && p; if (c.ml) c.ml.visible = v && !p; }
 }
 
