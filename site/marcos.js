@@ -222,10 +222,11 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
       if (vMat > .5 && vMat < 1.5 || vMat > 2.5 && vMat < 3.5) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .12 + .75 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), fr); }`,
   }); m.userData.oc = u; return m; };
   const basico = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  // o raio da sombra suave nunca é menor que 1,2 ponto do mapa, senão a borda fica serrilhada
   const assa = (mat, ms, r) => {
-    const c = new THREE.Vector3(), b = new THREE.Box3(); for (const m of ms) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox); } b.getCenter(c); const k = new THREE.OrthographicCamera(-r, r, r, -r, 1, 400), cn = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(ladoOc, ladoOc, { depthTexture: new THREE.DepthTexture(ladoOc, ladoOc, THREE.UnsignedIntType) });
+    const c = new THREE.Vector3(), b = new THREE.Box3(); for (const m of ms) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox); } b.getCenter(c); const k = new THREE.OrthographicCamera(-r, r, r, -r, 1, 400), cn = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(ladoOc, ladoOc, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(ladoOc, ladoOc, THREE.UnsignedShortType) });   // a cor não é lida (1 byte por ponto); 16 bits dão 6 mm em 400 m
     k.position.copy(c).addScaledVector(CEU2, 200); k.lookAt(c); k.updateMatrixWorld(); for (const m of ms) { const e = new THREE.Mesh(m.geometry, basico); cn.add(e); } const at = render.shadowMap.enabled; render.shadowMap.enabled = false; render.setRenderTarget(rt); render.clear(); render.render(cn, k); render.setRenderTarget(null); render.shadowMap.enabled = at;
-    const u = mat.userData.oc; u.uOc.value = rt.depthTexture; u.uOcR.value = .16 / (2 * r); u.uOcM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+    const u = mat.userData.oc; u.uOc.value = rt.depthTexture; u.uOcR.value = Math.max(.16 / (2 * r), 1.2 / ladoOc); u.uOcM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
     return rt;
   };
   // ferramentas de construção: as da partida e, depois, um jogo por zona (zonas.js), que guarda os mapas de sombra para soltar
