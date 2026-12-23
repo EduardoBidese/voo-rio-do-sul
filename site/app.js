@@ -24,7 +24,7 @@ const LUGARES = {
   skate:       { nome: 'Pista de skate', x: 6, y: -181, dist: 40, alt: 20, az: 118, pino: 13 },
   skatista:    { nome: 'Monumento ao skatista', x: 35, y: -190.5, dist: 8.5, alt: 4, az: 146, perto: 1 },
   parque:      { nome: 'Parque Harry Hobus', x: 346, y: -392, dist: 152, alt: 58, az: 192, pino: 22 },
-  tunel:       { nome: 'Túnel do Fundo Canoas', x: -76, y: -212, dist: 34, alt: 7, az: 112, pino: 13 },
+  tunel:       { nome: 'Túnel do Fundo Canoas', x: -95.8, y: -204, dist: 16, alt: 6.5, az: 325, perto: 1, mira: 2, pino: 13 },
   elevado:     { nome: 'Elevado José Thomé', x: 230, y: -349, dist: 95, alt: 26, az: 205, pino: 20 },
   sede:        { nome: 'Sede',                x: -940,  y: 2580,  dist: 125, alt: 48, az: 78,  ifc: 1, pino: 21 },
 };

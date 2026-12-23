@@ -2,7 +2,8 @@
 // Traçado do OpenStreetMap; cores e formas vistas em fotos (só referência). Tudo em coordenadas do mundo: x leste, y norte. Posição das cápsulas, luzes, carros e árvores: ilustrativa.
 import { Obra, TINTA } from './marcos.js';
 import { banco, carro, tubo, matObjeto } from './centro.js';
-import { caminhoChao, caminhoOeste, livreTunel, ROTULA } from './tunel.js';
+import { caminhoChao, caminhoOeste, caminhoCentro, paraTunel, livreTunel, ROTULA } from './tunel.js';
+import { montaCaminhao, FIM_FILA } from './caminhao.js';
 import { criaFila } from './transito.js';
 import { criaCachorro } from './cachorro.js';
 
@@ -56,7 +57,7 @@ const CACHORRO = [405.5, -324, 200];   // x, y, rumo em graus
 const FILAS = [[381, -256, 379.5, -326], [396, -264, 385, -331], [410, -273, 393, -334]];
 
 export function montaParque({ cena, chao, remendo, registra, toque, sinais }) {
-  let fila, volta, linhaVolta, farol; const mat = matObjeto(remendo), O = new Obra(0, 0, 0, 0); O.zc = chao; let s = 77; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647);
+  let fila, volta, presa, linhaVolta, linhaPresa, farol; const mat = matObjeto(remendo), O = new Obra(0, 0, 0, 0); O.zc = chao; let s = 77; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647);
   const fecha = A => { const m = A.malha(mat); cena.add(m); return m; };
   // ---- elevado: tabuleiro, guarda-corpo amarelo, vigas e pilares; dá para passar por baixo
   const E = new Obra(0, 0, 0, 0), ALTO = 9.7;
@@ -80,8 +81,10 @@ export function montaParque({ cena, chao, remendo, registra, toque, sinais }) {
   const z0 = chao(...OESTE[0]) + .12, W = via(OESTE, 3.6, (d, t, p) => Math.max(chao(...p) + .12, z0 + (ALTO - z0) * sv(d / 42)), { mao: 1, abre: [[1, 150, 999]] }), V = via(EIXO, 5.6, () => ALTO, { ciclo: 1 }), fA = chao(...ALCA.at(-1)) + .12; const AL = via(ALCA, 3.6, (d, t, p) => Math.max(chao(...p) + .12, ALTO + (fA - ALTO) * sv((d - 14) / (t - 14))), { mao: 1, abre: [[-1, 0, 34]] });
   const [R0, R1] = RAMOS.map((r, k) => { const f = chao(...r.at(-1)) + .15; return via(r, 3.5, (d, t, p) => Math.max(chao(...p) + .15, ALTO + (f - ALTO) * sv(d / t)), { mao: k ? 1 : -1, abre: [[k ? 1 : -1, 0, 30]] }); }); 
   // fila: chão e túnel → subida → tabuleiro → alça da Rua 7 de Setembro, até o semáforo
-  const pe = (q, e) => [q.p[0] - q.u[1] * e, q.p[1] + q.u[0] * e, q.z + .04], cam = caminhoChao(), linha = [...cam.map(([x, y]) => [x, y, chao(x, y) + .1]), ...W.slice(2).map(q => pe(q, -.6 - 1.2 * sv(q.d / 180))), ...V.slice(1, -2).map(q => pe(q, -3.5)), ...R1.slice(3).map(q => pe(q, -.4))];
+  const pe = (q, e) => [q.p[0] - q.u[1] * e, q.p[1] + q.u[0] * e, q.z + .04], cam = caminhoCentro(), linha = [...cam.map(([x, y]) => [x, y, chao(x, y) + .1]), ...W.slice(2).map(q => pe(q, -.6 - 1.2 * sv(q.d / 180))), ...V.slice(1, -2).map(q => pe(q, -3.5)), ...R1.slice(3).map(q => pe(q, -.4))];
   { const L0 = linha.filter((p, i) => !i || Math.hypot(p[0] - linha[i - 1][0], p[1] - linha[i - 1][1]) > .5), suave = L0.map((p, i) => [0, 1, 2].map(k => { const a = L0.slice(Math.max(0, i - 2), i + 3); return a.reduce((s, q) => s + q[k], 0) / a.length; })); fila = criaFila({ remendo, cena, linha: suave, semaforo: [6, 48] });
+    // do bairro para o centro: da rótula até o caminhão entalado na boca do túnel; ninguém passa
+    linhaPresa = caminhoChao().filter(([x, y]) => x < -80 && paraTunel(x, y)[0] < FIM_FILA).map(([x, y]) => [x, y, chao(x, y) + .1]); presa = criaFila({ remendo, cena, linha: linhaPresa, semaforo: [0, 60], semente: 173 });
     // sentido Fundo Canoas: rampa → tabuleiro → alça → Boa Esperança → túnel → rótula, e segue depois dela
     const co = caminhoOeste(), L1 = [...R0.slice(1).reverse().map(q => pe(q, .4)), ...V.slice(1).reverse().map(q => pe(q, .4)), ...AL.slice(2).map(q => pe(q, 0)), ...co.map(([x, y]) => [x, y, chao(x, y) + .1])].filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .4), lisa = L1.map((p, i) => [0, 1, 2].map(k => { const a = L1.slice(Math.max(0, i - 2), i + 3); return a.reduce((s, q) => s + q[k], 0) / a.length; }));
     let para = 0; for (let i = 1, d = 0; i < lisa.length; i++) { d += Math.hypot(lisa[i][0] - lisa[i - 1][0], lisa[i][1] - lisa[i - 1][1]); if (Math.hypot(lisa[i][0] - ROTULA[0], lisa[i][1] - ROTULA[1]) > 15.5 && lisa[i][0] > -445) para = d; }
@@ -124,6 +127,6 @@ export function montaParque({ cena, chao, remendo, registra, toque, sinais }) {
   [[298, -455, .3], [305, -463, .9], [294, -469, -.4], [303, -478, .2], [292, -486, 1.1]].forEach(([x, y, a], i) => { const D = new Obra(x, y, a, chao(x, y)), c = [AMARELO, VERM, [70, 160, 80]][i % 3]; if (i === 1) for (let k = 0; k < 8; k++) tubo(D, [k * .5 - 2, 0, .45], [k * .5 - 1.5, 0, .45], .42, .42, k % 2 ? AMARELO : AZUL, 8); else if (i === 3) { D.pol([[-2, -.5, .02], [-2, .5, .02], [0, .5, 1.3], [0, -.5, 1.3]].reverse(), c); D.pol([[2, .5, .02], [2, -.5, .02], [0, -.5, 1.3], [0, .5, 1.3]].reverse(), AMARELO); } else { for (const e of [-.8, .8]) D.caixa(-.06, .06, e - .06, e + .06, -.2, 1, BRANCO); tubo(D, [0, -.8, .55], [0, .8, .55], .05, .05, c); tubo(D, [0, -.8, .3], [0, .8, .3], .05, .05, AMARELO); } O.junta(D); });
   { const R = new Obra(311, -457, -.5, chao(311, -457)); for (const x of [-1.8, 1.8]) for (const y of [-1.5, 1.5]) R.tronco(x, y, .1, .1, -.4, 2.4, 6, MAD); R.aguas4(-2, 2, -1.7, 1.7, 2.4, 1.2, [126, 70, 46], .4, TINTA); O.junta(R); registra([[-2.4, -2.1], [2.4, -2.1], [2.4, 2.1], [-2.4, 2.1]].map(p => R.mundo(...p)), R.z0 + 3.6); }
   // ---- bull terrier marrom e branco no gramado ao lado do estacionamento
-  const [cx0, cy0, caz] = CACHORRO, cao = criaCachorro(remendo, cx0, cy0, Math.max(chao(cx0 - .1, cy0), chao(cx0 + .1, cy0), chao(cx0, cy0 - .1), chao(cx0, cy0 + .1)), caz); cena.add(cao.G);
-  fecha(O); (window.parque3d = { tri: (E.p.length + O.p.length) / 9, linha, linhaVolta, fila, volta }); return { fila, passo(dt, longe, x, y) { fila.passo(dt, longe, x, y); volta.passo(dt, longe, x, y); cao.passo(dt, longe, x, y); const v = fila.verde(); farol[0].visible = v; farol[1].visible = false; farol[2].visible = !v; } };
+  const [cx0, cy0, caz] = CACHORRO, cao = criaCachorro(remendo, cx0, cy0, Math.max(chao(cx0 - .1, cy0), chao(cx0 + .1, cy0), chao(cx0, cy0 - .1), chao(cx0, cy0 + .1)), caz); cena.add(cao.G); const caminhao = montaCaminhao({ cena, chao, remendo, registra });
+  fecha(O); (window.parque3d = { tri: (E.p.length + O.p.length) / 9, linha, linhaVolta, linhaPresa, fila, volta, presa }); return { fila, passo(dt, longe, x, y) { fila.passo(dt, longe, x, y); volta.passo(dt, longe, x, y); presa.passo(dt, longe, x, y); caminhao.passo(dt); cao.passo(dt, longe, x, y); const v = fila.verde(); farol[0].visible = v; farol[1].visible = false; farol[2].visible = !v; } };
 }
