@@ -391,15 +391,36 @@ function voa(dt) {
   const k = (...n) => n.some(c => tecla.has(c)) ? 1 : 0; const fr = clamp(k('KeyW') - k('KeyS') + mando.frente, -1, 1), la = clamp(k('KeyD') - k('KeyA') + mando.lado, -1, 1), so = clamp(k('Space', 'KeyR') - k('KeyC', 'KeyF') + mando.sobe, -1, 1), gi = clamp(k('KeyQ', 'ArrowLeft') - k('KeyE', 'ArrowRight') - mando.gira, -1, 1), ti = k('ArrowUp') - k('ArrowDown');
   // quanto mais tempo segurando, mais rápido: em 5 s chega a 3,8 vezes a velocidade inicial; soltou, freia
   const h = clamp(drone.z - chao(drone.x, drone.y), 0, 900), turbo = k('ShiftLeft', 'ShiftRight') ? 2 : 1, pede = Math.max(Math.hypot(fr, la), Math.abs(so)); drone.embalo = clamp(drone.embalo + (pede > .55 ? dt / 5 : -dt * 1.6), 0, 1);
-  const g = RITMO[ritmo][1] * turbo * (1 + 2.8 * drone.embalo ** 1.3), vm = Math.min(320, (20 + h * .15) * g), sn = Math.sin(drone.rumo), cs = Math.cos(drone.rumo), a = 1 - Math.exp(-dt * (pede > .05 ? 2.2 : 3));
-  drone.vx += ((-sn * fr + cs * la) * vm - drone.vx) * a; drone.vy += ((cs * fr + sn * la) * vm - drone.vy) * a; drone.vz += (so * Math.min(110, (9 + h * .07) * g ** .8) - drone.vz) * a;
+  const g = RITMO[ritmo][1] * turbo * (1 + 2.8 * drone.embalo ** 1.3), vm = Math.min(320, (20 + h * .15) * g), sn = Math.sin(drone.rumo), cs = Math.cos(drone.rumo), a0 = 1 - Math.exp(-dt * (pede > .05 ? 2.2 : 3)), je = JATO.t >= 0 ? JATO.env : 0, vj = Math.min(320, Math.max(45, 3 * (20 + h * .15) * RITMO[ritmo][1])), a = je > 0 ? 1 - Math.exp(-dt * 9) : a0;   // jato: empurra para onde ela olha, sem mexer nas alavancas
+  let tvx = (-sn * fr + cs * la) * vm, tvy = (cs * fr + sn * la) * vm; if (je > 0) { tvx += (-sn * vj - tvx) * je; tvy += (cs * vj - tvy) * je; }
+  drone.vx += (tvx - drone.vx) * a; drone.vy += (tvy - drone.vy) * a; drone.vz += (so * Math.min(110, (9 + h * .07) * g ** .8) - drone.vz) * a;
   drone.giro += (gi * 1.15 - drone.giro) * (1 - Math.exp(-dt * 6)); drone.rumo += drone.giro * dt; drone.tilt = clamp(drone.tilt + ti * dt * .8, -1.5, .5); drone.rol += (clamp(-la * .07 + drone.giro * .06, -.12, .12) - drone.rol) * (1 - Math.exp(-dt * 3));
   const bate = (x, y, z) => topoPredio(x, y, z) + 1.5 > z, n = Math.ceil(Math.hypot(drone.vx, drone.vy, drone.vz) * dt / 1.2) || 1, d = dt / n;   // passos curtos: rápido também não atravessa parede
   for (let i = 0; i < n; i++) {
     let nx = clamp(drone.x + drone.vx * d, -4700, 4700), ny = clamp(drone.y + drone.vy * d, -4700, 4700), nz = drone.z + drone.vz * d; const ja = bate(drone.x, drone.y, drone.z);
-    if (!ja && bate(nx, drone.y, drone.z)) { nx = drone.x; drone.vx = 0; drone.embalo *= .6; } if (!ja && bate(nx, ny, drone.z)) { ny = drone.y; drone.vy = 0; drone.embalo *= .6; }
+    if (!ja && bate(nx, drone.y, drone.z)) { nx = drone.x; drone.vx = 0; drone.embalo *= .6; paraJato(); } if (!ja && bate(nx, ny, drone.z)) { ny = drone.y; drone.vy = 0; drone.embalo *= .6; paraJato(); }
     drone.x = nx; drone.y = ny; nz = Math.min(nz, tetoSobre(nx, ny, drone.z) - .5); drone.z = Math.min(1500, Math.max(nz, chao(nx, ny) + 2, topoPredio(nx, ny, nz) + 1.6));
   }
+}
+// jato da capivara: 3 s de empurrão para a frente (rumo dela), com arranque de ~0,25 s e fim suave; depois 2 s de recarga
+const JATO = { dur: 3, rec: 2, t: -1, livre: 0, env: 0, txt: '', pct: -1 };
+const jatoEnv = t => { const u = Math.min(1, t / .25), w = Math.min(1, Math.max(0, (JATO.dur - t) / .6)); return u * u * (3 - 2 * u) * w * w * (3 - 2 * w); };
+function jato() {
+  if (piloto !== 'capivara' || !voando || JATO.t >= 0 || JATO.livre > 0) return;
+  assume(); JATO.t = 0; JATO.env = 0; som.abre(); som.jato?.(); botaoJato();
+}
+function cancelaJato() { JATO.t = -1; JATO.env = 0; JATO.livre = 0; botaoJato(); }
+function paraJato() { if (JATO.t >= 0 && JATO.t < JATO.dur - .6) JATO.t = JATO.dur - .6; }   // bateu: o empurrão acaba
+function passoJato(dt) {
+  if (JATO.t >= 0) { JATO.t += dt; if (modo !== 'livre' || piloto !== 'capivara') return cancelaJato(); if (JATO.t >= JATO.dur) { JATO.t = -1; JATO.env = 0; JATO.livre = JATO.rec; } else JATO.env = jatoEnv(JATO.t); }
+  else if (JATO.livre > 0) JATO.livre = Math.max(0, JATO.livre - dt);
+  botaoJato();
+}
+function botaoJato() {
+  const b = $('jato'), ativo = JATO.t >= 0, esp = !ativo && JATO.livre > 0, f = x => x.toFixed(1).replace('.', ',');
+  const txt = ativo ? 'Jato ' + f(Math.max(0, JATO.dur - JATO.t)) : esp ? 'Recarga ' + f(JATO.livre) : 'Jato', pct = ativo ? Math.round((1 - JATO.t / JATO.dur) * 50) * 2 : esp ? Math.round((1 - JATO.livre / JATO.rec) * 50) * 2 : 0;
+  if (txt !== JATO.txt) { JATO.txt = txt; b.textContent = txt; b.disabled = ativo || esp; b.setAttribute('aria-label', ativo ? 'Jato ligado' : esp ? 'Jato recarregando' : 'Jato, tocar para acelerar por 3 segundos'); }
+  if (pct !== JATO.pct) { JATO.pct = pct; b.style.setProperty('--p', pct + '%'); }
 }
 const RITMO = [['½×', .5, 'lenta'], ['1×', 1, 'normal'], ['2×', 2, 'rápida']]; let ritmo = 1, terceira = true, zoom = 58, recuo = 7.5;
 function trocaRitmo(d) { ritmo = (ritmo + d + 3) % 3; $('ritmo').textContent = 'Vel. ' + RITMO[ritmo][0]; $('ritmo').setAttribute('aria-label', 'Velocidade ' + RITMO[ritmo][2] + ', tocar para mudar'); }
@@ -409,7 +430,7 @@ function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; sinc(
 // comandos
 const usadas = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyV', 'KeyX', 'KeyB', 'KeyP']);
 let voando = false;
-addEventListener('keydown', e => { if (!voando || e.ctrlKey || e.metaKey || !usadas.has(e.code)) return; if (e.target.closest?.('dialog')) return; e.preventDefault(); if (e.target.tagName === 'BUTTON') e.target.blur(); if (e.code === 'KeyB' || e.code === 'KeyP') { if (!e.repeat) e.code === 'KeyB' ? solta() : proximo(); return; } if (e.code === 'KeyV' || e.code === 'KeyX') { if (!e.repeat) e.code === 'KeyV' ? trocaCamera() : trocaRitmo(1); return; } tecla.add(e.code); if (!e.code.startsWith('Shift')) assume(); });
+addEventListener('keydown', e => { if (!voando || e.ctrlKey || e.metaKey || !usadas.has(e.code)) return; if (e.target.closest?.('dialog')) return; e.preventDefault(); if (e.target.tagName === 'BUTTON') e.target.blur(); if (e.code === 'KeyB' || e.code === 'KeyP') { if (!e.repeat) e.code === 'KeyB' ? (piloto === 'capivara' ? jato() : solta()) : proximo(); return; } if (e.code === 'KeyV' || e.code === 'KeyX') { if (!e.repeat) e.code === 'KeyV' ? trocaCamera() : trocaRitmo(1); return; } tecla.add(e.code); if (!e.code.startsWith('Shift')) assume(); });
 addEventListener('keyup', e => tecla.delete(e.code)); addEventListener('blur', () => tecla.clear());
 { let id = null, px, py; const t = $('tela'); t.addEventListener('pointerdown', e => { if (!voando || id !== null) return; id = e.pointerId; px = e.clientX; py = e.clientY; t.setPointerCapture(id); });
   t.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const f = cam.fov / innerHeight * Math.PI / 180 * (TOQUE ? 1.6 : 1.3); if (modo !== 'livre' && Math.hypot(e.clientX - px, e.clientY - py) > 3) assume(); if (modo === 'livre') { drone.rumo += (e.clientX - px) * f; drone.tilt = clamp(drone.tilt + (e.clientY - py) * f, -1.5, .5); px = e.clientX; py = e.clientY; } });
@@ -453,47 +474,28 @@ function posiciona() {
 let meuDrone, arfD = 0, rolD = 0;
 // ---------- quem voa: drone, capivara, pombo ou jacu ----------
 const NOMES = { drone: 'Drone', capivara: 'Capivara', pombo: 'Pombo', jacu: 'Jacu' }, pilotos = {}, som = criaSom(), CALMO = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let piloto = 'drone', musico, marcasP, volta = 0, ultima = -9, alvosP, faseAsa = 0;
+let bichoT = 9, piloto = 'drone', musico, marcasP, volta = 0, ultima = -9, alvosP, faseAsa = 0;
 function trocaPiloto(id, mostra = true) {
-  if (!Object.hasOwn(NOMES, id)) return; piloto = id; for (const k in pilotos) pilotos[k].G.visible = false; meuDrone = pilotos[id] || meuDrone; document.body.classList.toggle('ave', id === 'pombo' || id === 'jacu');
+  if (!Object.hasOwn(NOMES, id)) return; piloto = id; for (const k in pilotos) pilotos[k].G.visible = false; meuDrone = pilotos[id] || meuDrone; document.body.classList.toggle('ave', id === 'pombo' || id === 'jacu'); document.body.classList.toggle('capi', id === 'capivara'); cancelaJato();
   document.querySelectorAll('[data-quem]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quem === id)); $('piloto').textContent = NOMES[id];
-  if (mostra && voando) { if (!terceira) trocaCamera(); soLente = false; if (!CALMO) volta = 1; }      // a câmera dá a volta para mostrar o piloto de frente
+  if (mostra && voando) { if (id === 'pombo' || id === 'jacu') { som.abre(); som.bicho?.(id); bichoT = 9 + Math.random() * 7; } if (!terceira) trocaCamera(); soLente = false; if (!CALMO) volta = 1; }      // a câmera dá a volta para mostrar o piloto de frente
 }
 function proximo() { const o = Object.keys(NOMES); trocaPiloto(o[(o.indexOf(piloto) + 1) % o.length]); }
 function alvosMarca() {              // onde o cocô pode grudar: prédios, obras modeladas e ruas pintadas
   if (!alvosP) { alvosP = []; cena.traverse(m => { if (m.isMesh && m.geometry.attributes.position && (m.geometry.attributes.aCor || m.renderOrder >= .5 && m.renderOrder <= .6)) alvosP.push(m); }); for (const q of quadras) if (q.predios && !alvosP.includes(q.predios)) alvosP.push(q.predios); } return alvosP;
 }
 function solta() {
-  if (!meuDrone?.solta || !voando || tempo.value - ultima < .22) return; ultima = tempo.value; meuDrone.solta(); som.abre(); som.solta(); const s = Math.sin(drone.rumo), c = Math.cos(drone.rumo); marcasP.solta(drone.x + s * .45, drone.y - c * .45, drone.z - .3, vel.x, vel.y, drone.vz);
+  if (!meuDrone?.solta || !voando || tempo.value - ultima < .22) return; ultima = tempo.value; meuDrone.solta(); som.abre(); som.solta(); som.bicho?.(piloto); const s = Math.sin(drone.rumo), c = Math.cos(drone.rumo); marcasP.solta(drone.x + s * .45, drone.y - c * .45, drone.z - .3, vel.x, vel.y, drone.vz);
 }
 const contaMarcas = () => { $('coco').textContent = marcasP.total ? `Cocô ${marcasP.total}` : 'Cocô'; };
 let transito = null;
-// gravação do músico: toca no próprio player do YouTube, nada é copiado para cá; na página do Claude, que não aceita player de fora, vira link
-// Vilson: o som é o do vídeo dele, no player do YouTube à vista. Começa sozinho quando ele aparece na tela e pausa quando se vai embora.
-const ORIGEM_YT = 'https://www.youtube-nocookie.com', NO_CLAUDE = /claude/.test(location.hostname), alvoV = new THREE.Vector3();
-const gravacao = { quadro: null, ativo: false, estado: -1, vol: -1, desde: 0, olhou: -9, ouvido: false, manda(func, ...args) { this.quadro?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), ORIGEM_YT); } };
-function abreGravacao() {
-  const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Vídeo do Vilson cantando, no YouTube';
-  f.src = ORIGEM_YT + '/embed/T2FKkXKwrMk?autoplay=1&playsinline=1&rel=0&start=10&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
-  f.onload = () => { let n = 0; const t = setInterval(() => { if (gravacao.ouvido || n++ > 20) clearInterval(t); else f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), ORIGEM_YT); }, 250); };
-  $('gravacao').querySelector('a').style.display = 'none'; $('gravacao').prepend(f); $('gravacao').classList.add('toca'); $('mudoV').hidden = false; gravacao.quadro = f;
-}
-addEventListener('message', e => { if (e.origin !== ORIGEM_YT || e.source !== gravacao.quadro?.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } gravacao.ouvido = true; const v = m.info?.playerState; if (Number.isInteger(v)) { gravacao.estado = v; if (v === 1 && !gravacao.ativo) gravacao.manda('pauseVideo'); if (v === 0 && gravacao.ativo) { gravacao.manda('seekTo', 10, true); gravacao.manda('playVideo'); } } });
-document.addEventListener('visibilitychange', () => { if (gravacao.ativo) gravacao.manda(document.hidden ? 'pauseVideo' : 'playVideo'); });
-function vilsonNaTela(d) {                 // dentro do quadro e sem prédio na frente
-  const L = LUGARES.musico, z = musico.G.position.y + .9; alvoV.set(L.x, z, -L.y).project(cam); if (alvoV.z > 1 || Math.abs(alvoV.x) > 1 || Math.abs(alvoV.y) > 1) return false;
-  for (let i = 1, n = Math.ceil(d / 3); i < n; i++) { const t = i / n; if (d * (1 - t) < 3) break; const x = cam.position.x + (L.x - cam.position.x) * t, y = -cam.position.z + (L.y + cam.position.z) * t, h = cam.position.y + (z - cam.position.y) * t; if (topoPredio(x, y, h) > h) return false; } return true;
-}
-function vidaGravacao(d) {
-  const c = $('gravacao'), g = gravacao; if (NO_CLAUDE) { const p = voando && d < 45; if (c.hidden === p) c.hidden = !p; return; }   // lá o player de fora não abre: fica o link
-  let quer = voando && som.ligado && d < 110 && g.ativo; if (!g.ativo && voando && som.ligado && d < 80 && tempo.value - g.olhou > .25) { g.olhou = tempo.value; quer = vilsonNaTela(d); }
-  if (quer !== g.ativo) { g.ativo = quer; c.hidden = !quer; if (quer) { g.desde = performance.now(); g.vol = -1; if (g.quadro) g.manda('playVideo'); else abreGravacao(); } else g.manda('pauseVideo'); }
-  if (!g.ativo) return; const v = Math.round(100 * clamp(1.25 - d / 120, .4, 1) / 5) * 5; if (g.estado === 1 && v !== g.vol && tempo.value - (g.quando || 0) > .3) { g.vol = v; g.quando = tempo.value; g.manda('setVolume', v); }
-  const t = (g.estado === -1 || g.estado === 5) && performance.now() - g.desde > 5000 ? 'Toque no vídeo para ouvir o Vilson' : 'Vilson, o cantor. Vídeo do canal INVASOR'; if (c.lastElementChild.textContent !== t) c.lastElementChild.textContent = t;
-}
+// violão do Vilson: refrão sintetizado em bonecos.js (toca sozinho perto dele); o botão aparece a menos de 60 m e só liga/desliga esse violão
+let violaoMudo = false;
+function botaoViolao(d) { const p = voando && d < 60, b = $('mudoV'); if (b.hidden === p) b.hidden = !p; }
 function vida(dt) {                  // música, asas e o que está caindo
   if (!musico) return; const L = LUGARES.musico, dx = L.x - cam.position.x, dy = L.y + cam.position.z, d = Math.hypot(dx, dy, musico.G.position.y - cam.position.y), r = cam.rotation.y, lado = d > .1 ? (dx * Math.cos(r) + dy * Math.sin(r)) / d : 0;
-  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) marcasP.passo(dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60)); vidaGravacao(d); musico.move(tempo.value, d, gravacao.ativo && gravacao.estado === 1 ? Math.max(0, Math.sin(tempo.value * 7) * Math.sin(tempo.value * 2.3)) * .8 : 0);
+  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) marcasP.passo(dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
+  if (voando && (piloto === 'pombo' || piloto === 'jacu') && (bichoT -= dt) <= 0) { bichoT = 9 + Math.random() * 7; som.bicho?.(piloto); }
   if (meuDrone.fase && terceira && voando) { const f = Math.floor(meuDrone.fase() / (2 * Math.PI)); if (f !== faseAsa) { faseAsa = f; som.asa(); } }
 }
 function animaDrone(dt) {
@@ -501,11 +503,11 @@ function animaDrone(dt) {
   arfD += (-.42 * Math.tanh(vf / 60) - arfD) * e; rolD += (clamp(-.42 * Math.tanh(vl / 45) + drone.giro * .16, -.5, .5) - rolD) * e;
   let D = 8 + Math.min(3.5, v * .025); for (; D > 2.8; D -= .5) { const c = Math.cos(drone.tilt) * D, x = drone.x + sn * c, y = drone.y - cs * c; const zc = drone.z - Math.sin(drone.tilt) * D + D * .27; if (topoPredio(x, y, zc) + .8 < zc) break; }   // não entra em prédio
   recuo += (D - recuo) * (D < recuo ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 2.5));
-  const f = zoom + (modo === 'livre' ? Math.min(11, v * .045) : 0); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * (1 - Math.exp(-dt * 6)); cam.updateProjectionMatrix(); }
-  meuDrone.G.visible = terceira; meuDrone.move(dt, tempo.value, { x: drone.x, y: drone.y, z: drone.z, rumo: drone.rumo, arf: arfD, rol: rolD, tilt: drone.tilt, sobe: clamp(drone.vz / 12, 0, 1) });
+  const f = zoom + (modo === 'livre' ? Math.min(11, v * .045) : 0) + (CALMO ? 0 : JATO.env * 8); if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * (1 - Math.exp(-dt * 6)); cam.updateProjectionMatrix(); }
+  meuDrone.G.visible = terceira; meuDrone.move(dt, tempo.value, { x: drone.x, y: drone.y, z: drone.z, rumo: drone.rumo, arf: arfD, rol: rolD, tilt: drone.tilt, sobe: clamp(drone.vz / 12, 0, 1), jato: JATO.env });
 }
 function passo(dt) {
-  const ox = drone.x, oy = drone.y; if (modo === 'passeio') passeio(dt); else if (modo === 'viagem') viaja(dt); else voa(dt);
+  passoJato(dt); const ox = drone.x, oy = drone.y; if (modo === 'passeio') passeio(dt); else if (modo === 'viagem') viaja(dt); else voa(dt);
   if (dt > 0) { vel.x += ((drone.x - ox) / dt - vel.x) * .15; vel.y += ((drone.y - oy) / dt - vel.y) * .15; }
   tempo.value += dt; for (const q of quadras) if (q.foto === 2 && q.u.uMix.value < 1) q.u.uMix.value = Math.min(1, q.u.uMix.value + dt * 2); volta = Math.max(0, volta - dt / 3.2); animaDrone(dt); posiciona(); vida(dt);
 }
@@ -549,8 +551,9 @@ document.querySelectorAll('[data-quem]').forEach(b => b.onclick = () => { trocaP
 const fechaQuais = () => { $('quais').hidden = true; $('piloto').setAttribute('aria-expanded', 'false'); };
 $('piloto').onclick = e => { const q = $('quais'); if (!q.hidden) return fechaQuais(); q.hidden = false; e.target.setAttribute('aria-expanded', 'true'); const r = e.target.getBoundingClientRect(), cima = r.top > innerHeight / 2; q.style.left = clamp(r.left, 8, innerWidth - 176) + 'px'; q.style.top = cima ? 'auto' : r.bottom + 8 + 'px'; q.style.bottom = cima ? innerHeight - r.top + 8 + 'px' : 'auto'; };
 addEventListener('pointerdown', e => { if (!$('quais').hidden && !e.target.closest?.('#quais, #piloto')) fechaQuais(); }); addEventListener('resize', fechaQuais);
- $('coco').onclick = e => { solta(); e.target.blur(); }; $('limpa').onclick = () => { marcasP?.limpa(); contaMarcas(); };
-$('mudoV').onclick = e => { const m = gravacao.mudo = !gravacao.mudo; gravacao.manda(m ? 'mute' : 'unMute'); if (!m && gravacao.estado !== 1) gravacao.manda('playVideo'); e.target.textContent = m ? 'Ligar o som' : 'Deixar mudo'; e.target.setAttribute('aria-pressed', m); e.target.blur(); };
+ $('coco').onclick = e => { solta(); e.target.blur(); }; $('jato').onclick = e => { jato(); e.target.blur(); }; $('limpa').onclick = () => { marcasP?.limpa(); contaMarcas(); };
+$('mudoV').onclick = e => { violaoMudo = !violaoMudo; som.cala(violaoMudo); som.abre(); mudoVida(); e.target.blur(); }; som.cala(false);
+function mudoVida() { const b = $('mudoV'); b.textContent = violaoMudo ? 'Violão: mudo' : 'Violão: som'; b.setAttribute('aria-pressed', violaoMudo); b.setAttribute('aria-label', violaoMudo ? 'Violão do Vilson mudo, tocar para ligar' : 'Violão do Vilson ligado, tocar para deixar mudo'); } mudoVida();
 $('som').onclick = e => { const l = som.alterna(); e.target.textContent = l ? 'Som' : 'Mudo'; e.target.setAttribute('aria-label', l ? 'Som ligado, tocar para desligar' : 'Som desligado, tocar para ligar'); e.target.blur(); };
 $('auto').onclick = () => { if (modo === 'passeio') assume(); else { modo = 'passeio'; viagem = null; let m = 1e9; for (let t = 0; t < 1; t += .01) { const p = curva.getPointAt(t), d = Math.hypot(p.x - drone.x, -p.z - drone.y); if (d < m) { m = d; tPasseio = t; } } sinc(); } };
 document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { ir(b.dataset.ir); b.blur(); });
@@ -558,5 +561,5 @@ $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = clamp
 $('camera').onclick = e => { trocaCamera(); e.target.blur(); }; $('ritmo').onclick = e => { trocaRitmo(1); e.target.blur(); };
 $('ajuda').onclick = () => $('caixaAjuda').showModal(); document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-fecha]')) d.close(); }));
 $('cheia').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
-window.voo = { trocaPiloto, solta, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
+window.voo = { trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
 inicio().catch(e => { console.error(e); $('estado').textContent = 'Não consegui montar a cidade neste navegador. Tente no Chrome, no Edge ou no Safari atualizados.'; });

@@ -4,6 +4,7 @@ import { Obra, TINTA } from './marcos.js';
 import { banco, carro, tubo, matObjeto } from './centro.js';
 import { caminhoChao, caminhoOeste, livreTunel, ROTULA } from './tunel.js';
 import { criaFila } from './transito.js';
+import { criaCachorro } from './cachorro.js';
 
 const PISTA = [[433.1, -265.2], [414.6, -253.4], [384, -238.8], [364.8, -238.1], [339.8, -244.1], [329.9, -248.8], [328.5, -253.9], [329.5, -259.9], [334.9, -282.4], [336.5, -300.1], [336.6, -321.8], [334.2, -330.1], [332.4, -334.7], [327.5, -352.9], [321.2, -392.5], [317.8, -435.1], [316.3, -440.3], [312.3, -442.3], [287.3, -439.3], [283.4, -440.9], [281.2, -444.6], [276.6, -474], [275.3, -483.7], [275.7, -492.7], [279.2, -501], [284.9, -506.1], [294.6, -509.8], [302.5, -509.5], [309.7, -501.2], [321.3, -476.7], [340.8, -455], [348.8, -441.1], [380, -384.7], [398.5, -352.6], [401.4, -347.6], [417.9, -309.5], [434.6, -270.8], [433.1, -265.2]];
 const LIGA = [[340.8, -455], [331, -449.1], [316.3, -440.3]];
@@ -51,6 +52,7 @@ export function pintaParque(g, fase) {
   g.save(); g.translate(345.6, -420); g.rotate(-.49); g.fillStyle = '#d2c19a'; g.beginPath(); g.roundRect(-9, -9.5, 18, 19, 1); g.fill(); g.restore(); for (const [x, y] of [[332, -426.5], [339, -441]]) { g.fillStyle = '#b9b5aa'; g.beginPath(); g.arc(x, y, 3.8, 0, 7); g.fill(); g.fillStyle = '#d6c69e'; g.beginPath(); g.arc(x, y, 3.3, 0, 7); g.fill(); }
   g.save(); g.translate(326, -442.5); g.rotate(-.49); g.fillStyle = '#b7b3a8'; g.fillRect(-8, -4.5, 16, 9); g.restore();
 }
+const CACHORRO = [405.5, -324, 200];   // x, y, rumo em graus
 const FILAS = [[381, -256, 379.5, -326], [396, -264, 385, -331], [410, -273, 393, -334]];
 
 export function montaParque({ cena, chao, remendo, registra, toque, sinais }) {
@@ -121,5 +123,7 @@ export function montaParque({ cena, chao, remendo, registra, toque, sinais }) {
   for (let i = 0; i < CAES.length; i++) { const p = CAES[i], q = CAES[(i + 1) % CAES.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(l / 2.2); for (let k = 0; k < n; k++) { const a = p.map((v, j) => v + (q[j] - v) * k / n), b = p.map((v, j) => v + (q[j] - v) * (k + 1) / n), za = chao(...a), zb = chao(...b); O.tronco(...a, .07, .06, za - .3, za + 1.25, 5, MAD); if (i === 1 && k === 4) continue; for (const h of [.4, .8, 1.15]) tubo(O, [...a, za + h], [...b, zb + h], .035, .035, [140, 102, 68], 4); } }
   [[298, -455, .3], [305, -463, .9], [294, -469, -.4], [303, -478, .2], [292, -486, 1.1]].forEach(([x, y, a], i) => { const D = new Obra(x, y, a, chao(x, y)), c = [AMARELO, VERM, [70, 160, 80]][i % 3]; if (i === 1) for (let k = 0; k < 8; k++) tubo(D, [k * .5 - 2, 0, .45], [k * .5 - 1.5, 0, .45], .42, .42, k % 2 ? AMARELO : AZUL, 8); else if (i === 3) { D.pol([[-2, -.5, .02], [-2, .5, .02], [0, .5, 1.3], [0, -.5, 1.3]].reverse(), c); D.pol([[2, .5, .02], [2, -.5, .02], [0, -.5, 1.3], [0, .5, 1.3]].reverse(), AMARELO); } else { for (const e of [-.8, .8]) D.caixa(-.06, .06, e - .06, e + .06, -.2, 1, BRANCO); tubo(D, [0, -.8, .55], [0, .8, .55], .05, .05, c); tubo(D, [0, -.8, .3], [0, .8, .3], .05, .05, AMARELO); } O.junta(D); });
   { const R = new Obra(311, -457, -.5, chao(311, -457)); for (const x of [-1.8, 1.8]) for (const y of [-1.5, 1.5]) R.tronco(x, y, .1, .1, -.4, 2.4, 6, MAD); R.aguas4(-2, 2, -1.7, 1.7, 2.4, 1.2, [126, 70, 46], .4, TINTA); O.junta(R); registra([[-2.4, -2.1], [2.4, -2.1], [2.4, 2.1], [-2.4, 2.1]].map(p => R.mundo(...p)), R.z0 + 3.6); }
-  fecha(O); (window.parque3d = { tri: (E.p.length + O.p.length) / 9, linha, linhaVolta, fila, volta }); return { fila, passo(dt, longe, x, y) { fila.passo(dt, longe, x, y); volta.passo(dt, longe, x, y); const v = fila.verde(); farol[0].visible = v; farol[1].visible = false; farol[2].visible = !v; } };
+  // ---- bull terrier marrom e branco no gramado ao lado do estacionamento
+  const [cx0, cy0, caz] = CACHORRO, cao = criaCachorro(remendo, cx0, cy0, Math.max(chao(cx0 - .1, cy0), chao(cx0 + .1, cy0), chao(cx0, cy0 - .1), chao(cx0, cy0 + .1)), caz); cena.add(cao.G);
+  fecha(O); (window.parque3d = { tri: (E.p.length + O.p.length) / 9, linha, linhaVolta, fila, volta }); return { fila, passo(dt, longe, x, y) { fila.passo(dt, longe, x, y); volta.passo(dt, longe, x, y); cao.passo(dt, longe, x, y); const v = fila.verde(); farol[0].visible = v; farol[1].visible = false; farol[2].visible = !v; } };
 }
