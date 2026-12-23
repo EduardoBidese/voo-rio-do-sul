@@ -398,7 +398,8 @@ function vaiPara(id) {
 }
 function vaiPara2(L, x, y, z, r, zc, dist) {
   const t = Math.atan2(zc + (L.mira || (L.perto ? 3.1 : 8)) - z, L.dist);
-  viagem = { t: 0, dur: clamp(2.2 + dist / 900, 2.5, 7), de: { ...drone }, x, y, z, r: drone.rumo + Math.atan2(Math.sin(r - drone.rumo), Math.cos(r - drone.rumo)), tl: t, arco: Math.min(260, dist * .09), pe: Math.min(4, L.alt) };
+  viagem = { alvo: L, t: 0, dur: clamp(2.2 + dist / 900, 2.5, 7), de: { ...drone }, x, y, z, r: drone.rumo + Math.atan2(Math.sin(r - drone.rumo), Math.cos(r - drone.rumo)), tl: t, arco: Math.min(260, dist * .09), pe: Math.min(4, L.alt) };
+  if (pronto) zonas?.olha(cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), viagem);   // a zona do destino começa no clique
 }
 function viaja(dt) {
   const v = viagem; v.t += dt / v.dur; const k = clamp(v.t, 0, 1), s = clamp(k * k * k * (k * (k * 6 - 15) + 10), 0, 1), m = (a, b) => a + (b - a) * s; drone.x = m(v.de.x, v.x); drone.y = m(v.de.y, v.y); drone.z = Math.max(m(v.de.z, v.z) + Math.sin(Math.PI * s) * v.arco, chao(drone.x, drone.y) + v.pe + 41 * Math.sqrt(Math.max(0, Math.sin(Math.PI * s))), topoPredio(drone.x, drone.y) + 4); drone.rumo = m(v.de.rumo, v.r); drone.tilt = m(v.de.tilt, v.tl); drone.rol *= .95;
@@ -416,7 +417,8 @@ function voa(dt) {
   for (let i = 0; i < n; i++) {
     let nx = clamp(drone.x + drone.vx * d, -4700, 4700), ny = clamp(drone.y + drone.vy * d, -4700, 4700), nz = drone.z + drone.vz * d; const ja = bate(drone.x, drone.y, drone.z);
     if (!ja && bate(nx, drone.y, drone.z)) { nx = drone.x; drone.vx = 0; drone.embalo *= .6; paraJato(); } if (!ja && bate(nx, ny, drone.z)) { ny = drone.y; drone.vy = 0; drone.embalo *= .6; paraJato(); }
-    drone.x = nx; drone.y = ny; nz = Math.min(nz, tetoSobre(nx, ny, drone.z) - .5); drone.z = Math.min(1500, Math.max(nz, chao(nx, ny) + 2, topoPredio(nx, ny, nz) + 1.6));
+    drone.x = nx; drone.y = ny; nz = Math.min(nz, tetoSobre(nx, ny, drone.z) - .5); nz = Math.max(nz, chao(nx, ny) + 2); let apoio = topoPredio(nx, ny, nz) + 1.6; if (apoio > drone.z + .5) apoio = drone.z + 8 * d;   // degrau só aparece quando uma zona entra em volta dele: sobe aos poucos
+    drone.z = Math.min(1500, Math.max(nz, apoio));
   }
 }
 // jato da capivara: 3 s de empurrão para a frente (rumo dela), com arranque de ~0,25 s e fim suave; depois 2 s de recarga
@@ -538,17 +540,25 @@ function laco() {
 }
 
 // ---------- partida ----------
+// dados/zonas.json desatualizado falharia em silêncio: compara os resumos gravados nele (só em https ou localhost)
+function confereZonas(h, predios, vias) {
+  if (!crypto.subtle) return null;
+  const resumo = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-1', b))].slice(0, 6).map(v => v.toString(16).padStart(2, '0')).join(''), texto = t => new TextEncoder().encode(t.replace(/\r\n/g, '\n'));
+  const ve = async (nome, b, esperado) => { if (await resumo(b) !== esperado) console.warn(`dados/zonas.json desatualizado (${nome} mudou): rode node _scripts/zonas.mjs`); }, vistos = new Set();
+  ve('predios.bin', predios, h?.predios); ve('vias.json', texto(vias), h?.vias);
+  return m => { if (vistos.has(m)) return; vistos.add(m); fetch(new URL(m + '.js', import.meta.url), { cache: 'force-cache' }).then(r => r.text()).then(t => ve(m + '.js', texto(t), h?.m?.[m])).catch(() => {}); };
+}
 async function inicio() {
   progresso(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo] = await Promise.all([bitmap('fotos/base.webp'), bitmap('dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
   imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); Z = planos(zz, 0, 1301, 1301);
   escava(Z, zBase); montaRelevo(); await respira(); montaEntorno(en); const vias = JSON.parse(vi), zonasLista = poeZonas(JSON.parse(zo)); zonasLista.forEach((z, i) => { for (const k of z.generos) DONOS.set(k, [...(DONOS.get(k) || []), i]); });
-  { const iguais = new Map(); for (const [k, ds] of DONOS) { const c = ds.join(); if (iguais.has(c)) DONOS.set(k, iguais.get(c)); else iguais.set(c, ds); } }
+  { const iguais = new Map(); let dobrados = 0; for (const [k, ds] of DONOS) { if (ds.length > 1) dobrados++; const c = ds.join(); if (iguais.has(c)) DONOS.set(k, iguais.get(c)); else iguais.set(c, ds); } if (dobrados) console.warn(`${dobrados} prédios genéricos reivindicados por duas zonas`); }
   const kit = montaMarcos({ extra: k => { const r = montaCentro(chao)(k); montaSede({ chao })(k); return r; }, cena, chao, remendo, logo: lg, aniso: Q.aniso, render, ladoOc: TOQUE ? 1024 : 2048, taps: TOQUE ? 6 : 12, registra: (r, zt) => { registra(r, zt); feitos.push({ r, m: meio(r) }); } }); Object.assign(pilotos, { drone: criaDrone(remendo), capivara: criaCapivara(remendo), pombo: criaPombo(remendo), jacu: criaJacu(remendo) }); for (const k in pilotos) cena.add(pilotos[k].G); trocaPiloto(piloto, false);
   marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
   { const L = LUGARES.musico, z = chao(L.x, L.y) + (L.piso || 0), t = L.az * Math.PI / 180; musico = criaMusico(remendo, L.x, L.y, z, L.az); cena.add(musico.G); registra([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [L.x + a * Math.cos(t) + b * Math.sin(t), L.y - a * Math.sin(t) + b * Math.cos(t)]), z + 1.3); }
   montaPredios(pr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 2560, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); montaArvores(ar, JSON.parse(mt)); generico();
-  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, toque: TOQUE, marcas: () => marcasP, mudou: () => { alvosP = null; } });
+  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, toque: TOQUE, marcas: () => marcasP, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
   ruas = JSON.parse(ru).map(([n, l]) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) for (let i = 0; i < s.length; i += 2) { b[0] = Math.min(b[0], s[i]); b[1] = Math.min(b[1], s[i + 1]); b[2] = Math.max(b[2], s[i]); b[3] = Math.max(b[3], s[i + 1]); } return { n, l, b }; });
   for (const L of Object.values(LUGARES)) if (L.pino) {
     const el = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'); el.className = L.ifc ? 'marca ifc' : 'marca'; el.hidden = true; b.append(L.nome); if (L.ifc) b.prepend(document.createElement('i')); b.append(d); el.append(b); $('marcas').append(el);

@@ -1,8 +1,10 @@
 // Gera site/dados/zonas.json: o que a partida precisa saber de cada zona sem baixar o módulo dela.
 // Roda monta e vida de cada módulo (site/bairros.js) com ferramentas de mentira que só anotam as colisões. Refazer: node _scripts/zonas.mjs
+// `--check`: não grava; sai com erro se o json não bater com o que os módulos dão agora.
 // Rodar de novo sempre que mudar uma zona (contorno, livreX, semCarroX, pintaX), dados/predios.bin ou dados/vias.json.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 
 const site = new URL('../site/', import.meta.url);
 const bin = n => { let b = readFileSync(new URL('dados/' + n, site)); if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); return new Uint8Array(b); };
@@ -82,6 +84,10 @@ for (const chave of chaves) {
     console.log(zonas.at(-1).id.padEnd(12), 'caixa', caixa.join(' '), '| genéricos', g.length, '| contornos', p.size, '| pinta', pinta.join(',') || '-', '|', JSON.stringify(zonas.at(-1)).length, 'bytes');
   }
 }
-const saida = JSON.stringify({ z: zonas });
-writeFileSync(new URL('dados/zonas.json', site), saida);
+// resumos para a página avisar quando o json ficar para trás
+const resumo = b => createHash('sha1').update(b).digest('hex').slice(0, 12), texto = n => readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n');
+const saida = JSON.stringify({ h: { predios: resumo(bin('predios.bin')), vias: resumo(texto('dados/vias.json')), m: Object.fromEntries(chaves.map(c => [c, resumo(texto(c + '.js'))])) }, z: zonas });
+const destino = new URL('dados/zonas.json', site);
+if (process.argv.includes('--check')) { let atual = ''; try { atual = readFileSync(destino, 'utf8'); } catch {} console.log(atual === saida ? 'zonas.json em dia' : 'zonas.json DESATUALIZADO: rode node _scripts/zonas.mjs'); process.exit(atual === saida ? 0 : 1); }
+writeFileSync(destino, saida);
 console.log(zonas.length, 'zonas,', saida.length, 'bytes');

@@ -311,7 +311,7 @@ export function* vidaPostos({ cena, chao, remendo, registra, topoPredio, toque }
   yield;
   const pl = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), 'posto_placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .42 * (1. - smoothstep(.35, .9, max(outgoingLight.r, outgoingLight.g)));' })); pl.matrixAutoUpdate = false; cena.add(pl);
   // miudezas (mangueiras, frentistas, mesas, botijões): uma malha por posto, só de perto
-  const mat = matObjeto(remendo), alcance = toque ? 150 : 230, finos = [];
+  const mat = matObjeto(remendo), alcance = toque ? 200 : 230, finos = [];
   for (const d of DET) { for (const r of d.registros) registra(...r); if (!d.o.p.length) continue; const m = d.o.malha(mat); m.castShadow = false; m.visible = false; cena.add(m); finos.push([m, d.c]); }
   window.postosInfo = { postos: DADOS.length, finos: finos.length, triFinos: DET.reduce((n, d) => n + d.o.p.length / 9, 0), triPlacas: IX.length / 3, col: [...COL, ...DET.flatMap((d, i) => d.registros.map(([r, zt, zb]) => [r, zt, i, zb]))] };
   return { passo(dt, x, y) { for (const [m, c] of finos) m.visible = Math.hypot(x - c[0], y - c[1]) < alcance; } };

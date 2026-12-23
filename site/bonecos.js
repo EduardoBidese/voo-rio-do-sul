@@ -182,7 +182,7 @@ export function criaMarcas({ remendo, cena, chao, topo, alvos, aoCair }) {
   for (let k = 0; k < MAX; k++) for (let i = 0; i < GOMOS; i++) { const b = k * NV, a = b + 1 + i, c = b + 1 + (i + 1) % GOMOS; idx.push(b, a, c, a, a + GOMOS, c + GOMOS, a, c + GOMOS, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('color', cor); g.setIndex(idx);
   const malha = new THREE.Mesh(g, material(remendo, { specular: 0x888888, shininess: 60, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); malha.frustumCulled = false; malha.receiveShadow = true; cena.add(malha);
-  const lista = [], raio = new THREE.Raycaster(); let prox = 0, total = 0;
+  const lista = [], raio = new THREE.Raycaster(), ocultas = new Set(); let prox = 0, total = 0;   // ocultas: em zona não montada; continuam na lista e guardadas
   function desenha([x, y, z, nx, ny, nz, r, s]) {                       // mancha irregular colada na superfície; na parede escorre
     const k = prox++ % MAX, N = V(nx, ny, nz), parede = Math.abs(ny) < .5, lado = V(0, 1, 0).cross(N); if (lado.lengthSq() < 1e-4) lado.set(1, 0, 0); lado.normalize(); const alto = N.clone().cross(lado), q = V(0, 0, 0);
     const poe = (i, a, d, h, c) => { let v = Math.sin(a) * d; if (parede && v < 0) v *= 1 + 2.2 * ruido(i, s, 5); q.set(x, y, z).addScaledVector(lado, Math.cos(a) * d).addScaledVector(alto, v).addScaledVector(N, h); const j = k * NV + i; pos.setXYZ(j, q.x, q.y, q.z); nor.setXYZ(j, nx, ny, nz); cor.setXYZ(j, ...c); };
@@ -199,8 +199,9 @@ export function criaMarcas({ remendo, cena, chao, topo, alvos, aoCair }) {
     if (!P) { const X = o.x, Y = -o.z, e = 1.5, zt = topo(X, Y, o.y), zc = chao(X, Y); P = V(X, Math.max(zc, zt) + .06, -Y); n = zt > zc ? V(0, 1, 0) : V(chao(X - e, Y) - chao(X + e, Y), 2 * e, chao(X, Y + e) - chao(X, Y - e)).normalize(); }
     P.addScaledVector(n, .03); const q = [P.x, P.y, P.z, n.x, n.y, n.z, .42 + .3 * ruido(++semente, 1, 2), semente].map(a => Math.round(a * 1000) / 1000); lista.push(q); if (lista.length > MAX) lista.shift(); total++; desenha(q); grava(); aoCair?.(P, total);
   }
+  const redesenha = () => { prox = 0; pos.array.fill(0); pos.needsUpdate = true; for (const q of lista) if (!ocultas.has(q)) desenha(q); };
   return {
-    get total() { return total; }, lista,
+    get total() { return total; }, lista, ocultas,
     solta(x, y, z, vx, vy, vz) { const m = gota.clone(); m.position.set(x, z, -y); cena.add(m); gotas.push({ m, v: V(vx, vz - 1, -vy), t: 0 }); },
     passo(dt) {
       for (let i = gotas.length - 1; i >= 0; i--) {
@@ -209,8 +210,8 @@ export function criaMarcas({ remendo, cena, chao, topo, alvos, aoCair }) {
         p.t += dt; if (fim || p.t > 25) { cena.remove(p.m); gotas.splice(i, 1); }
       }
     },
-    limpa() { lista.length = 0; total = prox = 0; pos.array.fill(0); pos.needsUpdate = true; grava(); },
-    tira(fora) { const fica = lista.filter(q => !fora.has(q)); lista.length = 0; lista.push(...fica); prox = 0; pos.array.fill(0); pos.needsUpdate = true; for (const q of lista) desenha(q); grava(); }   // as que estavam numa zona que foi solta (o placar não muda)
+    limpa() { lista.length = 0; ocultas.clear(); total = prox = 0; pos.array.fill(0); pos.needsUpdate = true; grava(); },
+    esconde(qs) { for (const q of qs) ocultas.add(q); redesenha(); }, mostra(qs) { for (const q of qs) ocultas.delete(q); redesenha(); }
   };
 }
 

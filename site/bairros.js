@@ -1,7 +1,14 @@
 // Registro das zonas detalhadas. Cada uma mora no próprio arquivo, que só é baixado quando a câmera chega perto (zonas.js).
 // O que a partida precisa saber sem rodar o módulo vem de dados/zonas.json (feito por _scripts/zonas.mjs): onde não nasce árvore nem carro,
 // contornos das construções e quais prédios genéricos cada zona substitui.
-// Zona nova: acrescentar aqui e rodar `node _scripts/zonas.mjs`. O arquivo exporta livreX, semCarroX, pintaX, montaX e vidaX, com X = o sufixo abaixo.
+// Zona nova: acrescentar aqui (o arquivo tem o nome da chave) e rodar `node _scripts/zonas.mjs` (`--check` diz se o json está em dia).
+// O arquivo exporta livreX, semCarroX, pintaX, montaX e vidaX, com X = o sufixo abaixo. A zona entra e sai várias vezes na mesma visita:
+//  - montaX e vidaX são geradores (function*), com um `yield` a cada 10 ms de trabalho ou menos (o console avisa acima de 50 ms);
+//  - todo estado do módulo (sementes, listas) recomeça no início de montaX;
+//  - colisão só por k.bate/k.bateP (ou registra, em vidaX); tudo o que desenhar vai na `cena` recebida;
+//  - textura em propriedade do material (map etc.), senão não é solta; textura guardada entre montagens leva userData.fixa;
+//  - placas, pessoas e miudezas levam mesh.userData.miudo = 1 (somem de longe), menos a malha que o sombreador desloca (a caixa fica na origem);
+//  - k.placas é ignorado dentro de zona; cada genérico deve ser substituído por uma zona só (o console avisa).
 export const MODULOS = {
   calcadao: ['Calcadao', () => import('./calcadao.js')],
   quadras: ['Quadras', () => import('./quadras.js')],
@@ -29,9 +36,9 @@ function contorno(v) { const r = []; for (let i = 1, x = 0, y = 0; i < v.length;
 
 export function poeZonas(json) {
   VIZ = new Map();
-  ZONAS = json.z.map(z => {
+  ZONAS = json.z.map((z, n) => {
     const Z = { id: z.id, m: z.m, so: z.so, caixa: z.c, generos: z.g.reduce((a, d) => (a.push((a.at(-1) ?? 0) + d), a), []), pinta: z.pinta, livre: mascara(z.a), semCarro: mascara(z.s) };
-    for (const v of z.p) { const p = contorno(v), X = p.r.map(q => q[0]), Y = p.r.map(q => q[1]); for (let i = Math.floor((Math.min(...X) - 3) / 60); i <= Math.floor((Math.max(...X) + 3) / 60); i++) for (let j = Math.floor((Math.min(...Y) - 3) / 60); j <= Math.floor((Math.max(...Y) + 3) / 60); j++) { const c = i * 1000 + j; (VIZ.get(c) || VIZ.set(c, []).get(c)).push(p); } }
+    for (const v of z.p) { const p = contorno(v); p.zona = n; const X = p.r.map(q => q[0]), Y = p.r.map(q => q[1]); for (let i = Math.floor((Math.min(...X) - 3) / 60); i <= Math.floor((Math.max(...X) + 3) / 60); i++) for (let j = Math.floor((Math.min(...Y) - 3) / 60); j <= Math.floor((Math.max(...Y) + 3) / 60); j++) { const c = i * 1000 + j; (VIZ.get(c) || VIZ.set(c, []).get(c)).push(p); } }
     return Z;
   });
   return ZONAS;
@@ -42,3 +49,7 @@ export const semCarro = (x, y) => marcado('semCarro', x, y);
 /** há construção de zona detalhada ali, montada ou não */
 export const cheioBairros = (x, y) => viz(x, y).some(p => p.marca & 2 && dentro(p.r, x, y));
 export function pintaBairros(g, nome) { telas.push([g, nome]); }
+/** como cheioBairros, só de uma zona */
+export const cheioZona = (n, x, y) => viz(x, y).some(p => p.zona === n && p.marca & 2 && dentro(p.r, x, y));
+/** muda quando uma zona que toca o retângulo entra ou sai: quem monta algo consultando topoPredio guarda o número e refaz se mudar */
+export const versaoZonas = (x0, y0, x1, y1) => ZONAS.reduce((s, { caixa: c, versao = 0 }) => c[2] >= x0 && c[0] <= x1 && c[3] >= y0 && c[1] <= y1 ? s + versao : s, 0);

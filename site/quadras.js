@@ -254,7 +254,7 @@ function placasRua(cena, chao, remendo) {
   for (const [x, y, i] of [[713.7, -942.9, 0], [729.7, -922.9, 0], [729, -961, 1], [758.5, -983, 3], [735.9, -1006.7, 2], [668.5, -1066.5, 2], [771, -1000, 5], [664.7, -801.7, 4], [655, -817, 1]]) poste(x, y, i);
   // letreiros nas fachadas: x, y, altura acima do chão, direção, comprimento, nome
   for (const [x, y, h, a, l, i] of [[...naSal(-56.72, -1.7), 4.9, .453 - Math.PI / 2, 8.4, 6], [826.05, -866.86, 3.5, .453, 7, 7], [687.72, -905.94, 4.5, 2.034, 7, 8], [809.55, -1048, 3.6, .2 + Math.PI, 6.5, 9], [855.5, -929.7, 2.85, .474 - Math.PI / 2, 5, 10]]) { const nx = Math.sin(a) * .08, ny = -Math.cos(a) * .08; quad(x + nx, y + ny, chao(x, y) + h, a, l, l / 8, i); }
-  cena.add(O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'rua3d', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' })));
+  cena.add(O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'quadras-fosco', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' })));
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.setIndex(X); ge.computeVertexNormals();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .30 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' })); m.receiveShadow = true; m.userData.miudo = 1; cena.add(m);
@@ -281,7 +281,7 @@ export function* vidaQuadras({ cena, chao, remendo, topoPredio }) {
     Q.tronco(0, 0, .09, .11, 1.48, 1.62, 6, pe); Q.tronco(0, 0, .11, .11, 1.62, 1.7, 6, pe); Q.tronco(0, 0, .12, .03, 1.68, 1.8, 6, CAB[rn() * CAB.length | 0]);
     yield; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); G.push({ a, b, l, h, i0: O.p.length / 3, loc: Float32Array.from(Q.p), pernas, t: rn() * l * 2, v: .8 + rn() * .6 }); O.junta(Q);
   }
-  const m = O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'rua3d', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' }));
+  const m = O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'quadras-fosco', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' }));
   m.castShadow = false; m.frustumCulled = false; m.userData.miudo = 1; cena.add(m);
   const at = m.geometry.attributes.position, nat = m.geometry.attributes.normal, V = at.array, N0 = nat.array.slice();
   // Obra guarda (leste, altura, -norte): no referencial da pessoa x local = V[0] e y local = -V[2]

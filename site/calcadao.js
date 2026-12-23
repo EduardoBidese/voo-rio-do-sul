@@ -376,7 +376,7 @@ function* gente(cena, remendo) {
       transformed.xz = mat2(cs, sn, -sn, cs) * transformed.xz; transformed += aC + aM.xyz * k; }`,
     fCab: 'varying vec3 vCorM;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));',
   });
-  const ma = new THREE.Mesh(g, m); ma.frustumCulled = false; ma.receiveShadow = true; ma.matrixAutoUpdate = false; ma.userData.miudo = 1; cena.add(ma); return { ma, n, tri: pos.length / 9 };
+  const ma = new THREE.Mesh(g, m); ma.frustumCulled = false; ma.receiveShadow = true; ma.matrixAutoUpdate = false; cena.add(ma); return { ma, n, tri: pos.length / 9 };
 }
 
 export function* vidaCalcadao({ cena, chao, remendo }) {
