@@ -53,7 +53,9 @@ function recua(p, meio) {
   const q = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5); q.push([beira(a[0], a[1], .5, meio), 1]); for (let k = 1; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; if (naPista(x, y, .45)) q.push([beira(x, y, .5, meio), 0]); } });
   return q.map(e => e[0]);
 }
-let PREDIOS; const predios = () => PREDIOS ||= CAD.map(([grupo, id, est, cor]) => { const topo = EXTRA[id] ? null : P[id][0], bruto = EXTRA[id] ? EXTRA[id][1] : poli(id), meioB = [0, 1].map(k => bruto.reduce((s, q) => s + q[k], 0) / bruto.length), r = recua(bruto, meioB); const X = r.map(p => p[0]), Y = r.map(p => p[1]); return { grupo, id, est, cor, r, topo, alt: EXTRA[id]?.[0], bb: [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)] }; });
+const umPredio = ([grupo, id, est, cor]) => { const topo = EXTRA[id] ? null : P[id][0], bruto = EXTRA[id] ? EXTRA[id][1] : poli(id), meioB = [0, 1].map(k => bruto.reduce((s, q) => s + q[k], 0) / bruto.length), r = recua(bruto, meioB); const X = r.map(p => p[0]), Y = r.map(p => p[1]); return { grupo, id, est, cor, r, topo, alt: EXTRA[id]?.[0], bb: [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)] }; };
+let PREDIOS; const predios = () => PREDIOS ||= CAD.map(umPredio);
+function* prepara() { if (!PREDIOS) { const l = []; for (const c of CAD) { l.push(umPredio(c)); yield; } PREDIOS = l; } return PREDIOS; }   // o mesmo, em fatias
 const dentroDeAlgum = (x, y, z = -1e9, fora) => predios().some(p => p !== fora && x >= p.bb[0] && x <= p.bb[1] && y >= p.bb[2] && y <= p.bb[3] && (p.topo ?? 1e9) > z && den(p.r, x, y));
 const PRACA = [[672, -966], [719, -938], [745, -987], [747, -1003], [711, -1028], [694, -1016]];
 const PATIO = [[-33.6, 7.2], [66, 7.2], [66, -10], [45, -40], [8, -32], [-33.6, -22]].map(p => naSal(...p));                     // pátio interno do colégio
@@ -172,7 +174,7 @@ function semaforo(O) { O.tronco(0, 0, .13, .09, -.4, 5.6, 8, [70, 74, 80], METAL
 function estatuaSimples(O, cor) { O.caixa(-1.3, 1.3, -1.3, 1.3, -.4, .22, [168, 164, 156]); O.caixa(-1, 1, -1, 1, .22, .44, [176, 172, 164]); O.caixa(-.6, .6, -.6, .6, .44, 1.9, [150, 148, 140]); O.caixa(-.7, .7, -.7, .7, 1.9, 2.05, [176, 172, 164]); O.liso([[0, 0, 2.05, .34, .42], [0, 0, 2.9, .27, .3], [0, 0, 3.45, .24, .34], [0, 0, 3.68, .12, .14]], cor, { n: 10 }); O.esfera(0, 0, 3.92, .2, cor, 1.15); }
 
 export const montaQuadras = ({ chao }) => function* ({ poe, bate, troca, solta }) {
-  let s = 4711; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), lista = predios(), conta = { tri: 0 };
+  let s = 4711; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), lista = yield* prepara(), conta = { tri: 0 };
   const registraPol = p => { for (const t of THREE.ShapeUtils.triangulateShape(p.r.map(q => new THREE.Vector2(...q)), [])) { const q = t.map(i => p.r[i]), M = { z0: 0, mundo: (x, y) => q[x && !y ? 1 : y ? 2 : 0] }; bate(M, 0, 1, 0, 1, p.topo + (TELHADOS[p.id] ? 1.6 : .75)); } };
   const fecha = (G, raio) => { poe(G); conta.tri += G.p.length / 9; troca(raio); };
   for (const [grupo, raio] of [['oeste', 70], ['praca', 55], ['gomes', 62], ['leste', 52], ['alameda', 65], ['salesiano', 70], ['dombosco', 42], ['sul', 45]]) {
@@ -180,7 +182,7 @@ export const montaQuadras = ({ chao }) => function* ({ poe, bate, troca, solta }
     if (grupo === 'salesiano') patios(G, chao, rn, bate); if (grupo === 'alameda') terminal(G, chao, bate);
     yield; fecha(G, raio); yield;
   }
-  const M = new Obra(0, 0, 0, 0); mobiliario(M, chao, rn, bate); poe(M); conta.tri += M.p.length / 9; solta(); window.quadras3d = conta;
+  const M = new Obra(0, 0, 0, 0); yield* mobiliario(M, chao, rn, bate); yield; poe(M); conta.tri += M.p.length / 9; solta(); window.quadras3d = conta;
 };
 const em = (x, y, a, chao) => new Obra(x, y, a, chao(x, y));
 
@@ -213,20 +215,27 @@ function palmeiraSimples(G, x, y, z, k) { G.tronco(x, y, .26, .17, z - .4, z + 7
 
 // recua o abrigo (inteiro) para fora da pista, andando para o fundo dele
 function abrigoFora(x, y, a) { const c = Math.cos(a), n = Math.sin(a); for (let k = 0; k < 30 && [[-2.3, -.75], [0, -.75], [2.3, -.75], [-2.3, .9], [2.3, .9]].some(([u, v]) => naPista(x + u * c - v * n, y + u * n + v * c, .15)); k++) { x -= n * .25; y += c * .25; } return [x, y]; }
-function mobiliario(M, chao, rn, bate) {
+function* mobiliario(M, chao, rn, bate) {
   const junta = (x, y, a, f, col) => { const O = em(x, y, a, chao); f(O); M.junta(O); if (col) bate(O, ...col); };
   // adro: Cristo de braços abertos sobre pedestal com degraus (visto em fotos), cruz, gradil da calçada e palmeiras
   junta(717, -894.5, Math.PI + .45, O => { O.caixa(-1.5, 1.5, -1.5, 1.5, -.4, .2, [156, 156, 146]); O.caixa(-1.15, 1.15, -1.15, 1.15, .2, .42, [162, 162, 152]); O.frusto([-.75, .75, -.75, .75], .42, [-.62, .62, -.62, .62], 2.1, [150, 152, 140]); O.caixa(-.72, .72, -.72, .72, 2.1, 2.24, [170, 170, 160]); const C = [240, 240, 236]; O.liso([[0, 0, 2.24, .36, .46], [0, 0, 3.1, .26, .32], [0, 0, 3.9, .23, .36], [0, 0, 4.15, .12, .14]], C, { n: 10 }); O.esfera(.02, 0, 4.4, .21, C, 1.15); for (const s of [-1, 1]) { O.par(0, 0, 0, 1).barra(s * .25, 3.85, s * 1.25, 3.62, .24, -.12, .12, C); O.par(0, 0, 0, 1).barra(s * .3, 3.7, s * .95, 3.35, .2, -.08, .08, C); O.esfera(.05, s * 1.36, 3.6, .09, C); } }, [-1, 1, -1, 1, 4.8]);
+  yield;
   junta(722.5, -914, .45, O => { O.caixa(-.45, .45, -.45, .45, -.3, .6, [150, 148, 140]); O.cruz(0, 0, .6, 4.2, .1, [236, 236, 230]); });
+  yield;
   for (const [a, b] of [[[696.6, -868], [701.4, -878]], [[705.6, -886.8], [718.6, -914]], [[722, -919], [741, -909.8]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d <= L; d += .5) { const x = a[0] + (b[0] - a[0]) * d / L, y = a[1] + (b[1] - a[1]) * d / L, h = chao(x, y); M.caixa(x - .025, x + .025, y - .025, y + .025, h - .2, h + 1.15, [206, 208, 204]); } for (const h of [.25, 1.05]) tubo(M, [...a, chao(...a) + h], [...b, chao(...b) + h], .035, .035, [206, 208, 204], 4); }
+  yield;
   // gradil branco da escola em frente à Catedral (visto em foto)
+  yield;
   for (const [a, b] of [[[668.6, -849], [684.4, -881]], [[684.4, -881], [702.6, -918.4]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d <= L; d += .55) { const x = a[0] + (b[0] - a[0]) * d / L, y = a[1] + (b[1] - a[1]) * d / L, h = chao(x, y); M.caixa(x - .03, x + .03, y - .03, y + .03, h - .2, h + 1.4, [232, 232, 226]); } for (const h of [.3, 1.25]) tubo(M, [...a, chao(...a) + h], [...b, chao(...b) + h], .04, .04, [232, 232, 226], 4); }
+  yield;
   // árvores, lixeiras e floreiras nas calçadas
   let k = 0; for (const [ri, lado, de, ate, passo] of [[0, -1, 8, 115, 13], [0, 1, 70, 118, 14], [3, -1, 160, 320, 12.5], [3, 1, 244, 300, 14], [4, -1, 8, 100, 12], [4, 1, 45, 100, 13], [5, -1, 10, 75, 13], [8, 1, 110, 190, 14]]) {
     const [w, p] = RUAS[ri]; let ac = 0; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
       for (let d = Math.max(0, de - ac + (passo - (Math.max(0, ac - de) % passo)) % passo); d < l && ac + d < ate; d += passo) { const x = a[0] + ux * d - uy * lado * (w / 2 + 1.5), y = a[1] + uy * d + ux * lado * (w / 2 + 1.5); if (x < 618 || naPista(x, y, .8) || Math.abs(x - 826) < 10 && Math.abs(y + 869) < 10 || [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].some(([s, t]) => dentroDeAlgum(x + s, y + t)) || den(PRACA, x, y) || PONTOS.some(([u, v]) => Math.hypot(x - u, y - v) < 6)) continue;
-        const z = chao(x, y); k++; if (k % 5 === 0) floreira(M, x, y, z, rn); else if (k % 7 === 0) lixeira(M, x, y, z); else { arvore(M, x, y, z, k, rn); if (k % 3 === 0 && !naPista(x + ux * 2, y + uy * 2, .5)) lixeira(M, x + ux * 2, y + uy * 2, chao(x + ux * 2, y + uy * 2)); } } ac += l; } }
+        yield; const z = chao(x, y); k++; if (k % 5 === 0) floreira(M, x, y, z, rn); else if (k % 7 === 0) lixeira(M, x, y, z); else { arvore(M, x, y, z, k, rn); if (k % 3 === 0 && !naPista(x + ux * 2, y + uy * 2, .5)) lixeira(M, x + ux * 2, y + uy * 2, chao(x + ux * 2, y + uy * 2)); } } ac += l; } }
+  yield;
   for (const [x, y, a] of PONTOS) junta(...abrigoFora(x, y, a), a, abrigo, [-2.2, 2.2, -.7, .85, 2.7]);
+  yield;
   for (const [x, y, a] of [[714.5, -942.5, .45], [728.3, -923.6, .45 + Math.PI], [760.5, -983, -.3 + Math.PI], [770, -1001.5, 1.6], [737.5, -1003, 0]]) junta(...beira(x, y), a, semaforo);
 }
 

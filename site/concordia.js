@@ -69,6 +69,7 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
     const u0 = -2.6, u1 = 44.2, v0 = 58, v1 = 80.4, z = Math.max(Z(u0, v0), Z(u1, v0), Z(u1, v1), Z(u0, v1)), H = 9.6;
     cx(u0, u1, v0, v1, z - 3, z + H, CONC, TINTA, [142, 139, 132]);
     let sm = 7; const sor = () => ((sm = sm * 16807 % 2147483647) / 2147483647);
+    yield;
     for (const [w, l] of O.faces(u0, u1, v0, v1)) { for (let i = 0; i < l * 2.2; i++) { const x = sor() * (l - 2.4), y = sor() * (H - 1), t = (sor() - .5) * 18; w.placa(x, x + .6 + sor() * 1.8, z + y, z + y + .25 + sor() * .6, .004 + (i % 5) * .001, CONC.map(c => c + t | 0)); } for (let h = .7; h < H - .2; h += .7) w.placa(0, l, z + h, z + h + .05, .012, CONC2); w.caixa(-.15, l + .15, z + H - .5, z + H + .45, 0, .25, [174, 171, 163]); }
     const F = O.par(u0, v0, 1, 0), L = u1 - u0;
     [[5.6, 4.3], [16.3, 4.6], [27.4, 5], [39.4, 5.6]].forEach(([c, a], i) => {
@@ -80,17 +81,22 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
       if (i === 3) { F.caixa(c - a - .6, c + a + .6, z + 2.55, z + 2.95, 0, 1.6, [188, 184, 176]); for (const h of [3.45, 3.95]) F.caixa(c - a - .6, c + a + .6, z + h, z + h + .08, 1.5, 1.58, BRANCO); for (let x = c - a - .55; x <= c + a + .6; x += 1.15) F.caixa(x - .04, x + .04, z + 2.95, z + 4.03, 1.5, 1.58, BRANCO); }
     });
     // taludes gramados entre os arcos, como contrafortes
+    yield;
     for (const c of [.9, 10.9, 21.8, 33.1, L - 1.4]) { const q = (du, d, h) => F.p(c + du, z + h, d), a = q(-1.5, 3.2, -.4), b = q(1.5, 3.2, -.4), d = q(.5, .1, 2.3), e = q(-.5, .1, 2.3), f = q(-1.5, 0, -.4), g = q(1.5, 0, -.4); O.pol([a, b, d, e], [78, 122, 54]); O.pol([a, e, f], [70, 110, 48]); O.pol([b, g, d], [70, 110, 48]); }
     // cobertura em quatro abóbadas rasas
+    yield;
     for (let i = 0; i < 4; i++) { const a = u0 + .5 + i * 10.6, w = 10.2, pt = k => [a + w * k / 6, z + H + .12 + Math.sin(k * Math.PI / 6) * .85]; for (let k = 0; k < 6; k++) { const [p, q] = [pt(k), pt(k + 1)]; O.pol([[p[0], v0 + .7, p[1]], [q[0], v0 + .7, q[1]], [q[0], v1 - .5, q[1]], [p[0], v1 - .5, p[1]]], [170, 170, 164], METAL); } for (const v of [v0 + .7, v1 - .5]) O.pol(Array.from({ length: 7 }, (_, k) => [pt(k)[0], v, pt(k)[1]]), CONC2); }
     // fundos e laterais: janelas corridas e a porta lateral
     const Tr = O.par(u1, v1, -1, 0), Es = O.par(u0, v1, 0, -1), Di = O.par(u1, v0, 0, 1);
+    yield;
     for (let x = 3; x < L - 4; x += 6.4) for (const h of [1.2, 4.6]) Tr.fita(x, x + 3.6, z + h, z + h + 1.4, 1.2, { cor: VJ, quadro: [150, 150, 144], div: 0 });
+    yield;
     for (const w of [Es, Di]) for (let x = 2.5; x < 18; x += 5.4) w.fita(x, x + 3, z + 5.2, z + 6.8, 1, { cor: VJ, quadro: [150, 150, 144], div: 0 });
     Es.placa(9, 13.4, z - .2, z + 2.8, .05, [60, 44, 34], TINTA); Es.caixa(8, 14.4, z + 3, z + 3.3, 0, 1.8, [184, 180, 172]);
     // torre redonda de concreto na ponta leste
     O.tronco(45.6, 59.6, 1.75, 1.75, z - 2, z + 13.2, 14, CONC); O.tronco(45.6, 59.6, 2, 2, z + 13.2, z + 13.8, 14, CONC2); barra([45.6, 59.6, z + 13.8], [45.6, 59.6, z + 17], .04, ACO);
     bate(O, u0 - .3, u1, v0 - .55, v1, z + H + 1); bate(O, u0 - 1.8, u0, v1 - 14.4, v1 - 8, z + 3.3); bate(O, u0 + 39.4 - 6.2, u0 + 39.4 + 6.2, v0 - 1.65, v0, z + 4.05); redondo(45.6, 59.6, 2, z + 13.8);
+    yield;
     for (const c of [.9, 10.9, 21.8, 33.1, L - 1.4]) bate(O, u0 + c - 1.1, u0 + c + 1.1, v0 - 2, v0, z + 1.8);
   }
 
@@ -102,7 +108,9 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
     const beiral = f => f ? r.map(p => { const d = Math.hypot(p[0] - 61, p[1] - 37); return [p[0] + (p[0] - 61) / d * f, p[1] + (p[1] - 37) / d * f]; }) : r;
     const faixa = (z0, z1, cor, f = 0) => { const q = beiral(f); for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; O.pol([[...a, z0], [...b, z0], [...b, z1], [...a, z1]], cor); } };
     faixa(z - 3, z + 6.3, BRANCO); faixa(z + 6.3, z + 7.5, AZUL, .35); faixa(z + 3.25, z + 3.5, AZUL, .3);
+    yield;
     for (const t of THREE.ShapeUtils.triangulateShape(r.map(p => new THREE.Vector2(...p)), [])) { const [a, b, c] = t.map(i => r[i]), o = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0 ? [a, b, c] : [a, c, b]; O.pol(o.map(p => [p[0], p[1], z + 7.05]), [78, 82, 90], METAL); }
+    yield;
     for (let i = 0; i < r.length; i++) {
       const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 5) continue;
       const w = O.par(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l);
@@ -112,10 +120,12 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
       else for (const h of [.9, 4.1]) for (let x = .8; x < l - 2; x += 3.1) w.fita(x, x + 2.4, z + h, z + h + 1.6, 1.2, { cor: VJ, quadro: BRANCO, div: .3 });
     }
     // painéis solares no telhado, levemente inclinados
+    yield;
     for (const [a, b, c, d] of [[60.5, 64.4, 34.5, 39], [65, 69, 34.5, 39], [65, 69, 28.8, 33.6], [65, 69, 23.4, 28], [70.2, 73.3, 31, 39.5], [73.8, 76.9, 31, 39.5], [70.2, 73.3, 22.5, 30], [73.8, 76.9, 22.5, 30]]) { O.pol([[a, c, z + 7.25], [b, c, z + 7.25], [b, d, z + 7.75], [a, d, z + 7.75]], [30, 40, 66], VIDRO); for (let v = c; v <= d; v += (d - c) / 4) { const h = z + 7.27 + .5 * (v - c) / (d - c); barra([a, v, h], [b, v, h], .025, ACO, 3); } }
     // torre branca com topo azul, do lado das quadras
     O.tronco(TU, TV, 2.7, 2.7, z - 2, z + 9.2, 18, BRANCO); O.tronco(TU, TV, 2.76, 2.76, z + 9.2, z + 11.6, 18, AZUL); O.tronco(TU, TV, 2.86, 2.86, z + 11.6, z + 11.85, 18, [190, 194, 196]); barra([TU, TV, z + 11.8], [TU, TV, z + 15.2], .045, ACO);
     cx(TU - .9, TU + .9, TV - 2.82, TV - 2.5, z - 1, z + 2.5, VJ, VIDRO);   // porta da academia
+    yield;
     for (const [a, b] of [[52, 45], [52, 49], [55, 27], [56, 33]]) cx(a - .7, a + .7, b - .5, b + .5, z + 7.05, z + 7.7, [206, 208, 206]);
     contorno(r, z + 7.75); contorno(beiral(.35), z + 7.75);   redondo(TU, TV, 2.86, z + 11.85);   // paredes, beiral (o radial entra nas reentrâncias) e torre
   }
@@ -139,11 +149,15 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
   {
     const z = deque(H0) - .22;
     cx(20, 32.5, 12, 25.6, z - 2, z + .22, [112, 78, 54]); for (let v = 12.5; v < 25.4; v += .8) cx(20.02, 32.48, v, v + .05, z + .22, z + .235, [86, 58, 40]);
+    yield;
     for (const u of [22, 26, 30]) for (const v of [14.5, 23.5]) cx(u - .18, u + .18, v - .18, v + .18, z + .2, z + 2.9, [156, 150, 140]);
+    yield;
     for (const v of [14.5, 23.5]) cx(21.6, 30.4, v - .1, v + .1, z + 2.75, z + 2.95, MADEIRA);
     O.aguas2(22, 30, 14.5, 23.5, z + 2.95, 1.9, TELHAC, TELHA, 1.2, [120, 150, 164]);
+    yield;
     for (const u of [22, 30]) { barra([u, 14.5, z + 2.95], [u, 19, z + 4.85], .09, MADEIRA); barra([u, 23.5, z + 2.95], [u, 19, z + 4.85], .09, MADEIRA); barra([u, 19, z + 2.95], [u, 19, z + 4.85], .08, MADEIRA); }
     cx(27.8, 29.8, 15, 23, z + .22, z + 2.9, BRANCO); O.par(22.5, 23, 1, 0).placa(0, 5, z + 1.1, z + 2.6, .02, [70, 96, 110], VIDRO);
+    yield;
     for (const [u, v] of [[23, 17], [25.5, 20.5]]) { O.tronco(u, v, .08, .08, z, z + .75, 6, ACO); O.tronco(u, v, .6, .6, z + .75, z + .8, 10, MADEIRA); }
     bate(O, 20.8, 31.2, 13.3, 24.7, z + 4.95);
   }
@@ -153,28 +167,39 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
   const borda = (pts, z, l) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, h = l / 2; O.prisma([[a[0] - ux * h - uy * h, a[1] - uy * h + ux * h], [a[0] - ux * h + uy * h, a[1] - uy * h - ux * h], [b[0] + ux * h + uy * h, b[1] + uy * h - ux * h], [b[0] + ux * h - uy * h, b[1] + uy * h + ux * h]], z - 1.4, z + (i % 3) * .003, [214, 186, 146]); } };
   const zp = zd + .035, zi = zd + .035;   // bordas rentes ao deque
   borda(PISCINA, zp, .5); borda(INFANTIL, zi, .4);
+  yield;
   for (const [u, v] of [[24, 45.5], [44, 45.5], [44, 20]]) { const s = v > 30 ? -1 : 1; for (const d of [-.3, .3]) { barra([u + d, v - s * .45, zp], [u + d, v - s * .45, zp + .85], .035, ACO, 5); barra([u + d, v - s * .45, zp + .85], [u + d, v + s * .35, zp + .85], .035, ACO, 5); barra([u + d, v + s * .35, zp + .85], [u + d, v + s * .35, zp - .1], .035, ACO, 5); } }
+  yield;
   for (let i = 0; i < 6; i++) { const v = 32.2 + i * 2.41; cx(46.3, 46.8, v - .3, v + .3, zp - .6, zp + .3, BRANCO); cx(46.15, 46.85, v - .33, v + .33, zp + .3, zp + .42, AZUL); }
+  yield;
   for (const u of [27, 42]) { for (const v of [30.5, 46]) barra([u, v, zp - .5], [u, v, zp + 2.1], .045, ACO, 5); barra([u, 30.5, zp + 2.05], [u, 46, zp + 2.05], .012, ACO, 3); for (let i = 0; i < 20; i++) { const v = 31 + i * .74; O.pol([[u, v, zp + 2.04], [u, v + .42, zp + 2.04], [u, v + .21, zp + 1.66]], i % 2 ? BRANCO : [30, 70, 170]); } }
+  yield;
   for (const [u, v] of [[5.6, 33], [9.6, 33.6]]) { cx(u - .55, u + .55, v - .1, v + .9, zi - .6, zi + 1.35, [204, 44, 40]); O.pol([[u - .4, v - .1, zi + 1.35], [u - .4, v - 2.5, zi + .05], [u + .4, v - 2.5, zi + .05], [u + .4, v - .1, zi + 1.35]], [224, 52, 44]); for (const d of [-.5, .5]) barra([u + d, v + .4, zi + 1.3], [u + d, v + .4, zi + 2.1], .05, [224, 52, 44]); barra([u - .5, v + .4, zi + 2.1], [u + .5, v + .4, zi + 2.1], .05, [224, 52, 44]); }
+  yield;
   cerca([[14.5, 48.2], [46, 48.2]], 1.05, 2.2, 2, 0, BRANCO, BRANCO);
 
   yield;
   // ---------- guarda-sóis, espreguiçadeiras, mesas e bancos ----------
   const sombra = (u, v, cor) => { const z = Z(u, v); barra([u, v, z], [u, v, z + 2.35], .04, ACO, 5); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, b = a + Math.PI / 4; O.pol([[u + 1.5 * Math.cos(a), v + 1.5 * Math.sin(a), z + 2], [u + 1.5 * Math.cos(b), v + 1.5 * Math.sin(b), z + 2], [u, v, z + 2.55]], k % 2 ? cor : BRANCO); } };
   const deita = (u, v, a) => { const z = Z(u, v), c = Math.cos(a), s = Math.sin(a), q = (x, y, h) => [u + x * c - y * s, v + x * s + y * c, z + h]; O.pol([q(-.6, -.34, .38), q(1, -.34, .38), q(1, .34, .38), q(-.6, .34, .38)], BRANCO); O.pol([q(-1.1, -.34, .86), q(-.6, -.34, .38), q(-.6, .34, .38), q(-1.1, .34, .86)], BRANCO); for (const x of [-.5, .9]) for (const y of [-.3, .3]) barra(q(x, y, 0), q(x, y, .38), .025, ACO, 3); };
+  yield;
   for (const [u, v] of [[17, 43], [17, 35], [30, 49.6], [39, 49.6]]) sombra(u, v, [226, 214, 178]);
+  yield;
   for (const [u, v, a] of [[18, 41, 0], [18, 38, 0], [18, 45, .1], [23, 49.4, -1.57], [26, 49.4, -1.57], [33, 49.8, -1.57], [35.5, 49.8, -1.57], [42, 49.6, -1.57], [16.5, 25, .4], [16, 28.5, .1], [2, 43.6, -1.4], [5.5, 43.8, -1.6]]) deita(u, v, a);
+  yield;
   for (const [u, v] of [[10, 45], [13, 47], [52, 9]]) { const z = Z(u, v); O.tronco(u, v, .05, .05, z, z + .72, 5, BRANCO); O.tronco(u, v, .5, .5, z + .72, z + .76, 10, BRANCO); for (const d of [-.85, .85]) { cx(u + d - .25, u + d + .25, v - .25, v + .25, z + .4, z + .46, BRANCO); cx(u + d * 1.25 - .04, u + d * 1.25 + .04, v - .25, v + .25, z + .46, z + .9, BRANCO); barra([u + d, v, z], [u + d, v, z + .42], .04, BRANCO, 4); } }
+  yield;
   for (const u of [12, 23, 52, 76]) { const z = Z(u, 8.5); cx(u - .9, u + .9, 8.2, 8.75, z + .4, z + .48, MADEIRA); cx(u - .9, u + .9, 8.7, 8.78, z + .55, z + .85, MADEIRA); for (const d of [-.7, .7]) cx(u + d - .05, u + d + .05, 8.25, 8.7, z - .2, z + .4, POSTE); }
 
   yield;
   // ---------- parquinho na grama sintética ----------
   {
     const z = Z(38, 3), CR = [[220, 60, 50], [246, 190, 40], [44, 120, 200], [70, 160, 80], [130, 70, 160], [238, 120, 40]];
+    yield;
     for (const [u, v, i] of [[36, 3.9, 3], [39.4, 3.9, 2]]) { for (const a of [-.8, .8]) for (const b of [-.8, .8]) cx(u + a - .07, u + a + .07, v + b - .07, v + b + .07, z - .3, z + 2.6, MADEIRA); cx(u - .95, u + .95, v - .95, v + .95, z + 1.2, z + 1.32, CR[i + 1]); O.aguas4(u - .95, u + .95, v - .95, v + .95, z + 2.6, .85, CR[i], .12, TINTA); for (const b of [-.86, .86]) cx(u - .8, u + .8, v + b - .03, v + b + .03, z + 1.75, z + 2.05, CR[i + 2]); }
     cx(37, 38.4, 3.5, 4.3, z + 1.2, z + 1.3, CR[1]);
     O.pol([[35.6, 3, z + 1.3], [35.6, .2, z + .2], [36.4, .2, z + .2], [36.4, 3, z + 1.3]], CR[0]); for (const u of [35.6, 36.4]) barra([u, 3, z + 1.5], [u, .2, z + .4], .07, CR[1], 5); O.pol([[40.3, 3.5, z + 1.3], [43.4, 3.5, z + .2], [43.4, 4.3, z + .2], [40.3, 4.3, z + 1.3]], CR[2]); barra([39.4, 4.9, z + 1.6], [39, 7.2, z + .5], .42, CR[4], 8);
+    yield;
     for (const u of [30.2, 34.4]) for (const d of [-.7, .7]) barra([u, 3 + d, z - .2], [u, 3, z + 2.4], .07, CR[5], 5);
     barra([30.2, 3, z + 2.4], [34.4, 3, z + 2.4], .06, CR[3], 6); for (const [u, i] of [[31.2, 1], [32.3, 3], [33.4, 0]]) { for (const d of [-.24, .24]) barra([u + d, 3, z + .55], [u + d, 3, z + 2.4], .012, ACO, 3); cx(u - .3, u + .3, 2.86, 3.14, z + .5, z + .58, CR[i]); }
   }
@@ -182,71 +207,101 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
   yield;
   // ---------- jardim: canteiros, arbustos, árvores e palmeiras de tronco caiado ----------
   const palma = (u, v, h, k) => { const z = Z(u, v); O.tronco(u, v, .2, .18, z - .4, z + 1.4, 6, BRANCO); O.tronco(u, v, .18, .13, z + 1.4, z + h, 6, [150, 142, 122]); O.tronco(u, v, .15, .1, z + h, z + h + .8, 6, [96, 134, 58]); for (let i = 0; i < 10; i++) { const a = i * 2.39996 + k, c = Math.cos(a), s = Math.sin(a), e = [.7, .35, 0][i % 3]; let r = .1, q = z + h + .75, t = e; for (let j = 0; j < 3; j++) { const r1 = r + .85 * Math.cos(t), q1 = q + .85 * Math.sin(t), l = [.12, .34, .24][j], l1 = [.34, .24, .02][j]; O.pol([[u + r * c - l * s, v + r * s + l * c, q], [u + r1 * c - l1 * s, v + r1 * s + l1 * c, q1], [u + r1 * c + l1 * s, v + r1 * s - l1 * c, q1], [u + r * c + l * s, v + r * s - l * c, q]], i % 2 ? [66, 118, 46] : [88, 140, 52]); r = r1; q = q1; t -= .55; } } };
+  yield;
   [[14.5, 22.5, 6.5], [34, 15, 7.5], [34.5, 11.2, 5.8], [14, 12, 6.8], [19, 27.5, 5.2], [29, 27, 6.2], [46.5, 17.5, 4.5], [47.8, 15.5, 3.8], [1, 46, 5], [13.5, 54.5, 4.6], [33, 55, 3.5], [47.1, 32.4, 5.2], [47.6, 31.3, 4.3], [46.9, 30.3, 3.6]].forEach(([u, v, h], i) => palma(u, v, h, i));
+  yield;
   for (let i = 0; i < 26; i++) moita(14.6 + i * 1.25, 10.8 + (i % 2) * .25, .34 + (i % 3) * .08, i % 4 ? [62, 112, 44] : [134, 142, 46]);
+  yield;
   for (let i = 0; i < 14; i++) moita(14 + (i % 3) * .8, 22 + i * .75, .42 + (i % 4) * .09, i % 5 ? [58, 104, 42] : [150, 60, 90]);
+  yield;
   for (const [u, v, r] of [[8, 14, 2.2], [13, 16, 2.4], [16.5, 20.5, 1.9], [11, 10.5, 1.7]]) { const z = Z(u, v); O.tronco(u, v, .2, .14, z - .3, z + 2.2, 6, MADEIRA); O.esfera(u, v, z + 2.2 + r * .7, r, [56, 100, 44], .85); O.esfera(u + r * .5, v - r * .3, z + 2 + r * .5, r * .6, [70, 116, 48]); }
+  yield;
   for (let v = 20; v < 56; v += 5.6) { const u = -1.7, z = Z(u, v); O.tronco(u, v, .12, .09, z - .3, z + 2, 5, MADEIRA); O.esfera(u, v, z + 2.7, 1.15, [62, 108, 46], .85); }
   // muro do lado da rua (piscinas) e divisas
+  yield;
   cerca([[-2.8, 13.2], [-2.8, 57.8]], 2.2, 3, 3, 1.4);
+  yield;
   cerca([[76.4, 39.5], [76.4, 60]], 2.4, 4, 2, 2); cerca([[76.4, 67], [76.4, 80]], 2.4, 4, 2, 2);
+  yield;
   for (const [v, s] of [[60, 1], [67, -1]]) { const z = Z(76.4, v); cx(76.15, 76.65, v - .25, v + .25, z - .6, z + 2.6, BRANCO); cx(76.3, 76.42, Math.min(v, v + s * 3.2) , Math.max(v, v + s * 3.2), z + 2.15, z + 2.25, POSTE); for (let q = .25; q < 3.2; q += .28) barra([76.36 + q * .0, v + s * q, z + .15], [76.36, v + s * q, z + 2.2], .02, POSTE, 3); } cerca([[76, 80.2], [46, 80.8]], 2.4, 4, 2, 2); cerca([[76.4, 39.5], [137.2, 38.4]], 2.6, 4, 2, 2);
   tris += O.p.length / 9; yield; poe(O); troca(62);
 
   yield;
   // ---------- quadras de saibro: redes, alambrados, refletores e bancos ----------
   O = nova();
+  yield;
   for (const [i, [ua, ub]] of [...SAIBRO, COB].entries()) {
     const um = (ua + ub) / 2, z = Z(um, VREDE), a = um - 6.1, b = um + 6.1;
+    yield;
     for (const u of [a, b]) barra([u, VREDE, z - .3], [u, VREDE, z + 1.12], .055, POSTE, 6);
     cx(a, b, VREDE - .025, VREDE + .025, z + .9, z + .99, BRANCO);
+    yield;
     for (const h of [.18, .42, .66]) barra([a, VREDE, z + h], [b, VREDE, z + h], .011, [52, 56, 52], 3); for (let u = a + .5; u < b; u += .5) barra([u, VREDE, z + .1], [u, VREDE, z + .92], .008, [52, 56, 52], 3);
     if (i < 7) { const u = um + (ub - ua) / 2 - .9, v = -14 - (i % 2) * 14; cx(u - .35, u + .35, v - 1.1, v + 1.1, Z(u, v) + .4, Z(u, v) + .48, BRANCO); }
   }
+  yield;
   for (const u of [-1.4, 16.5, 32.5, 48.9, 69, 84.3, 107.2, 121.6, 135.8]) for (const v of [-38.5, VREDE, -3.6]) poste(u, v, 9);
+  yield;
   cerca([[-2.6, -1.6], [6, -1.6]], 3.6, 3.4, 4); cerca([[9, -1.6], [46, -1.6]], 3.6, 3.4, 4); cerca([[53.5, -1.6], [80, -1.6]], 3.6, 3.4, 4); cerca([[108, -1.6], [137, -1.6]], 3.6, 3.4, 4);
+  yield;
   for (const u of [50, 107]) cerca([[u, -36.5], [u, -4]], 1.6, 3.6, 3);
+  yield;
   cerca([[-2.8, -40.8], [137.2, -40.8]], 4, 3.4, 4, 1.7); cerca([[-2.8, -40.6], [-2.8, -.8]], 4, 3.4, 4, 1.7); cerca([[137.2, -40.8], [137.2, 38.4]], 3, 4, 3, 1.7);
   // quadra coberta: pilares treliçados, telhado metálico de duas águas com painéis solares e fechamentos verdes nas pontas
   {
     const [u0, u1] = COB, um = (u0 + u1) / 2, v0 = -39, v1 = 1, z = Math.max(Z(u0, v0), Z(u1, v1), Z(u0, v1), Z(u1, v0)), h = 8, c = 1.8, TR = [196, 200, 198];
+    yield;
     for (let v = v0 + .4; v <= v1; v += (v1 - v0 - .8) / 6) {
       for (const u of [u0 + .3, u1 - .3]) { for (const d of [-.22, .22]) barra([u, v + d, Z(u, v) - .4], [u, v + d, z + h], .065, TR, 5); for (let q = .3; q < h - .5; q += .9) barra([u, v - .22, z + q], [u, v + .22, z + q + .45], .025, TR, 3); }
       barra([u0 + .3, v, z + h - .55], [u1 - .3, v, z + h - .55], .06, TR); barra([u0, v, z + h], [um, v, z + h + c], .07, TR); barra([um, v, z + h + c], [u1, v, z + h], .07, TR);
       for (let k = 1; k < 8; k++) { const u = u0 + (u1 - u0) * k / 8, t = z + h + c * (1 - Math.abs(k - 4) / 4); barra([u, v, z + h - .55], [u, v, t], .025, TR, 3); }
     }
+    yield;
     for (const u of [u0 + .3, u1 - .3]) barra([u, v0, z + h], [u, v1, z + h], .08, TR);
     const zr = u => z + h + .1 + c * (1 - Math.abs(u - um) / (um - u0));
+    yield;
     for (const [a, b] of [[u0, um], [um, u1]]) O.pol([[a, v0, zr(a)], [b, v0, zr(b)], [b, v1, zr(b)], [a, v1, zr(a)]], [176, 180, 180], METAL);
+    yield;
     for (const [a, b] of [[um - 5.2, um - .35], [um + .35, um + 5.2]]) { O.pol([[a, v0 + 6, zr(a) + .09], [b, v0 + 6, zr(b) + .09], [b, v1 - 5, zr(b) + .09], [a, v1 - 5, zr(a) + .09]], [30, 40, 66], VIDRO); for (let v = v0 + 6; v <= v1 - 5; v += 2.9) barra([a, v, zr(a) + .11], [b, v, zr(b) + .11], .025, ACO, 3); }
+    yield;
     for (const v of [v0 + .4, v1 - .4]) { O.pol([[u0 + .3, v, z + h], [u1 - .3, v, z + h], [um, v, z + h + c]], [86, 160, 104]); O.pol([[u0 + .3, v, z + 4.2], [u1 - .3, v, z + 4.2], [u1 - .3, v, z + h], [u0 + .3, v, z + h]], [96, 172, 112]); for (let u = u0 + .3; u < u1; u += 2.1) cx(u - .04, u + .04, v - .04, v + .04, z + 4.2, z + h, TR); }
     bate(O, u0, u1, v0, v1, z + h + c + .2);
   }
   yield;
   // quadra poliesportiva (piso verde-azulado): traves, tabelas de basquete e alambrado
+  yield;
   for (const [v, s] of [[7.2, 1], [31.3, -1]]) {
     const z = Z(91, v); for (const u of [89.5, 92.5]) barra([u, v, z - .3], [u, v, z + 2.05], .05, BRANCO, 6); barra([89.5, v, z + 2.05], [92.5, v, z + 2.05], .05, BRANCO, 6); for (let u = 89.8; u < 92.5; u += .4) barra([u, v, z + 2.05], [u, v - s * .8, z + .05], .007, BRANCO, 3);
     barra([91, v - s * 1.1, z - .3], [91, v - s * 1.1, z + 3.3], .08, ACO, 6); barra([91, v - s * 1.1, z + 3.1], [91, v - s * .1, z + 3.2], .05, ACO, 4); cx(90.1, 91.9, v - .05, v + .02, z + 2.85, z + 3.9, BRANCO); cx(90.75, 91.25, v + s * .05 - .02, v + s * .05 + .02, z + 3.05, z + 3.1, [214, 88, 36]);
   }
+  yield;
   cerca([[83.8, 4.6], [97.8, 4.6], [97.8, 34.6], [83.8, 34.6], [83.8, 4.6]], 4, 3.5, 4);
   yield;
   // cobertura de telhas avermelhadas entre a quadra verde e a areia (uso estimado: descanso)
+  yield;
   for (const [a, b] of [[6.8, 14], [14.4, 20], [20.3, 25.8], [26.3, 33.4]]) { const z = Math.max(Z(99, a), Z(108, b)); for (const u of [99.6, 107.2]) for (const v of [a + .3, b - .3]) cx(u - .09, u + .09, v - .09, v + .09, z - 1, z + 2.7, MADEIRA); O.aguas2(99.3, 107.5, a, b, z + 2.7, .9, [150, 76, 62], TELHA, .25, MADEIRA); for (const v of [a + 1.6, b - 1.6]) cx(101.5, 105, v - .25, v + .25, z + .4, z + .48, MADEIRA); bate(O, 99.05, 107.75, a - .25, b + .25, z + 3.7); }
   yield;
   // quadras de areia: redes, fitas e refletores
+  yield;
   for (const v of AREIAS) {
     const z = Z(120.5, v);
+    yield;
     for (const d of [-4.4, 4.4]) barra([120.5, v + d, z - .3], [120.5, v + d, z + 1.85], .06, POSTE, 6);
+    yield;
     for (const h of [.95, 1.2, 1.45]) barra([120.5, v - 4.4, z + h], [120.5, v + 4.4, z + h], .01, [40, 44, 48], 3); barra([120.5, v - 4.4, z + 1.7], [120.5, v + 4.4, z + 1.7], .035, BRANCO, 4); for (let w = v - 4; w <= v + 4; w += .5) barra([120.5, w, z + .95], [120.5, w, z + 1.7], .007, [40, 44, 48], 3);
+    yield;
     for (const d of [-4, 4]) cx(112.5, 128.5, v + d - .03, v + d + .03, z + .1, z + .13, [44, 96, 170]); for (const u of [112.5, 128.5]) cx(u - .03, u + .03, v - 4, v + 4, z + .1, z + .13, [44, 96, 170]);
   }
+  yield;
   for (const u of [110, 131]) for (const v of [3, 19.4, 36]) poste(u, v, 7.5);
+  yield;
   cerca([[108.4, 1], [108.4, 37.6]], 1.2, 3.6, 3); for (let v = 10; v < 31; v += 2.6) O.pol([[136.9, v, Z(136.9, v) + 1.75], [136.9, v + 2.4, Z(136.9, v) + 1.75], [136.9, v + 2.4, Z(136.9, v) + 3], [136.9, v, Z(136.9, v) + 3]], (v / 2.6 | 0) % 2 ? [30, 70, 150] : [44, 130, 190]);
   tris += O.p.length / 9; yield; poe(O); troca(80); solta();
 
   yield;
   // tira os prédios genéricos do terreno (inclusive o que o levantamento pôs em cima das quadras): marca ladrilhos abaixo do chão, sem colisão
   const G = new Obra(OX, OY, ANG, -60);
+  yield;
   for (let u = -3; u < 141; u += 9) for (let v = -41; v < 81; v += 9) if (den(LOTE, u + 4.5, v + 4.5)) bate(G, u, u + 9, v, v + 9, 0);
   window.concordia3d = { tri: Math.round(tris), malhas: 2, ms: Math.round(performance.now() - t0) };
 };

@@ -204,16 +204,16 @@ function* montaTudo(chao, { obra, poe, bateP, solta }) {
   // calçadas: árvores, lixeiras, pontos de ônibus, placas de rua
   yield;
   for (const [x, y, e] of D.arv) { arvore(qual(x, y), x, y, e, chao(x, y)); yield; }
-  for (const [x, y, a] of D.lix) { const O = new Obra(x, y, a, chao(x, y)); O.caixa(-.04, .04, -.04, .04, -.3, .8, FERRO); O.caixa(-.55, .55, -.3, .3, .8, .84, FERRO); for (const s of [-1, 1]) O.caixa(-.55, .55, s * .3 - .02, s * .3 + .02, .84, 1.15, FERRO); O.caixa(-.35, .05, -.2, .2, .84, 1.12, [44, 100, 68]); qual(x, y).junta(O); }
-  for (const [x, y, a] of D.onib) { const O = new Obra(x, y, a, chao(x, y)); for (const s of [-1.5, 1.5]) O.caixa(.35, .45, s - .05, s + .05, -.4, 2.5, FERRO); O.caixa(-.75, .7, -1.8, 1.8, 2.45, 2.57, [70, 110, 140], METAL); O.caixa(.46, .5, -1.5, 1.5, .5, 2.1, [150, 180, 196], VIDRO); O.caixa(0, .4, -1.3, 1.3, .42, .5, [146, 98, 60]); for (const s of [-1.1, 1.1]) O.caixa(.15, .25, s - .04, s + .04, -.3, .42, FERRO); O.caixa(-.6, -.54, 2.05, 2.11, -.3, 2.4, FERRO); O.caixa(-.62, -.52, 1.9, 2.26, 2.1, 2.55, [240, 196, 40]); qual(x, y).junta(O); }
-  for (const [x, y, a1, , a2] of D.placas) { const q = chao(x, y), G = qual(x, y); G.tronco(x, y, .045, .045, q - .4, q + 2.95, 6, [150, 154, 158]); void a1; void a2; }
+  for (const [x, y, a] of D.lix) { yield; const O = new Obra(x, y, a, chao(x, y)); O.caixa(-.04, .04, -.04, .04, -.3, .8, FERRO); O.caixa(-.55, .55, -.3, .3, .8, .84, FERRO); for (const s of [-1, 1]) O.caixa(-.55, .55, s * .3 - .02, s * .3 + .02, .84, 1.15, FERRO); O.caixa(-.35, .05, -.2, .2, .84, 1.12, [44, 100, 68]); qual(x, y).junta(O); }
+  for (const [x, y, a] of D.onib) { yield; const O = new Obra(x, y, a, chao(x, y)); for (const s of [-1.5, 1.5]) O.caixa(.35, .45, s - .05, s + .05, -.4, 2.5, FERRO); O.caixa(-.75, .7, -1.8, 1.8, 2.45, 2.57, [70, 110, 140], METAL); O.caixa(.46, .5, -1.5, 1.5, .5, 2.1, [150, 180, 196], VIDRO); O.caixa(0, .4, -1.3, 1.3, .42, .5, [146, 98, 60]); for (const s of [-1.1, 1.1]) O.caixa(.15, .25, s - .04, s + .04, -.3, .42, FERRO); O.caixa(-.6, -.54, 2.05, 2.11, -.3, 2.4, FERRO); O.caixa(-.62, -.52, 1.9, 2.26, 2.1, 2.55, [240, 196, 40]); qual(x, y).junta(O); }
+  for (const [x, y, a1, , a2] of D.placas) { yield; const q = chao(x, y), G = qual(x, y); G.tronco(x, y, .045, .045, q - .4, q + 2.95, 6, [150, 154, 158]); void a1; void a2; }
   yield;
   // praças
   for (const [k, q] of PRACAS.entries()) { const [a, b, l, w, t] = q, O = new Obra(a, b, t, chao(a, b)); O.zc = (x, y) => chao(...O.mundo(x, y)) - O.z0;
     for (let i = 0; i < 8; i++) { const g = i * Math.PI / 4 + .4; banco(O, 6.4 * Math.cos(g), 6.4 * Math.sin(g), g); }
-    for (let i = 0; i < 16; i++) { const u = (i % 4 - 1.5) * l / 4.6, v = ((i >> 2) - 1.5) * w / 4.6; if (Math.hypot(u, v) > 8 && !(k === 0 && u > 2 && v > 2)) { const [X, Y] = O.mundo(u + (rn() - .5) * 2, v + (rn() - .5) * 2); arvore(qual(a, b), X, Y, .9 + rn() * .5, chao(X, Y)); } }
+    for (let i = 0; i < 16; i++) { const u = (i % 4 - 1.5) * l / 4.6, v = ((i >> 2) - 1.5) * w / 4.6; if (Math.hypot(u, v) > 8 && !(k === 0 && u > 2 && v > 2)) { const [X, Y] = O.mundo(u + (rn() - .5) * 2, v + (rn() - .5) * 2); arvore(qual(a, b), X, Y, .9 + rn() * .5, chao(X, Y)); yield; } }
     if (k === 0) brinquedos(O, 8, 8); qual(a, b).junta(O); }
-  { const G = new Obra(0, 0, 0, 0); quadrasEsportivas(G, chao); qual(900, -320).junta(G); }
+  yield; { const G = new Obra(0, 0, 0, 0); quadrasEsportivas(G, chao); yield; qual(900, -320).junta(G); }
   for (const G of cel) if (G.p.length) { yield; poe(G); tri.predios += G.p.length / 9; }
   solta();
   montado = { tri: tri.predios, predios: D.predios.length };
@@ -250,4 +250,4 @@ function gente(cena, chao, toque) {
   poe(); for (const m of [T, C, Pn]) { m.computeBoundingSphere(); m.frustumCulled = true; m.userData.miudo = 1; cena.add(m); }
   return { passo(dt, x, y) { const perto = Math.hypot(x - 1095, y + 500) < 650; T.visible = C.visible = Pn.visible = perto; if (!perto) return; let andou = false; for (const p of P) { if (!p.v || Math.hypot(p.a + p.ux * p.s - x, p.b + p.uy * p.s - y) > 150) continue; p.s += p.v * dt; p.f += dt * 6; if (p.s > p.l) { p.s = p.l; p.v = -p.v; } else if (p.s < 0) { p.s = 0; p.v = -p.v; } andou = true; } if (andou) poe(); } };
 }
-export function vidaAmerica({ cena, chao, remendo, toque }) { placas3d(cena, chao, remendo); return gente(cena, chao, toque); }
+export function* vidaAmerica({ cena, chao, remendo, toque }) { placas3d(cena, chao, remendo); yield; return gente(cena, chao, toque); }

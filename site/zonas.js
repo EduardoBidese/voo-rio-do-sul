@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three.min.js';
 import { MODULOS, telas } from './bairros.js';
 
-export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, mudou, toque }) {
+export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, mudou, marcas, toque }) {
   const CARGA = toque ? 400 : 600, SOLTA = 1100, MIUDO = toque ? 150 : 250, FATIA = 7;   // metros; milissegundos
   let ocupado = null, tMiudo = 0;
   const alvo = new THREE.WebGLRenderTarget(1, 1), aquecedor = new THREE.Scene(), olhoA = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), liso = new THREE.MeshBasicMaterial(), p = new THREE.Vector3();
@@ -36,7 +36,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       const malhas = []; grupo.traverse(m => { if (m.isMesh) malhas.push(m); });
       let t = performance.now();
       for (const m of malhas) {
-        for (const v of Object.values(m.material)) if (v?.isTexture) render.initTexture(v);
+        for (const v of Object.values(m.material)) if (v?.isTexture) { render.initTexture(v); if (performance.now() - t > FATIA) { await folga(); t = performance.now(); } }   // textura grande e malha em quadros separados
         const e = new THREE.Mesh(m.geometry, liso); e.frustumCulled = false; aquecedor.add(e); render.setRenderTarget(alvo); render.render(aquecedor, olhoA); render.setRenderTarget(null); aquecedor.remove(e);
         if (performance.now() - t > FATIA) { await folga(); t = performance.now(); }
       }
@@ -53,9 +53,21 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     z.ms = Math.round(performance.now() - t0); ocupado = null;
   }
 
+  // o que o cocô grudou em parede ou telhado da zona sai junto (em fatias: a geometria solta ainda serve para o raio)
+  async function descola(grupo, [x0, y0, x1, y1]) {
+    const M = marcas(), perto = (M?.lista || []).filter(([x, y, z]) => x >= x0 && x <= x1 && -z >= y0 && -z <= y1 && y - chao(x, -z) > .6), fora = new Set(), raio = new THREE.Raycaster(), de = new THREE.Vector3(), para = new THREE.Vector3(); raio.far = .6;
+    let t = performance.now();
+    for (const q of perto) {
+      raio.set(de.set(q[0] + q[3] * .3, q[1] + q[4] * .3, q[2] + q[5] * .3), para.set(-q[3], -q[4], -q[5]).normalize()); if (raio.intersectObject(grupo, true).length) fora.add(q);
+      if (performance.now() - t > FATIA) { await folga(); t = performance.now(); }
+    }
+    if (fora.size) M.tira(fora);
+  }
+
   function solta(i, grupo = lista[i].grupo, sombras = lista[i].sombras) {
     const z = lista[i];
     cena.remove(grupo);
+    if (grupo) descola(grupo, z.caixa);
     grupo?.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [o.material].flat()) { for (const v of Object.values(m)) if (v?.isTexture && !v.userData.fixa) v.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); });
     for (const rt of sombras || []) rt.dispose();
     if (z.regs) retira(z.regs);

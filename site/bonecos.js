@@ -209,7 +209,8 @@ export function criaMarcas({ remendo, cena, chao, topo, alvos, aoCair }) {
         p.t += dt; if (fim || p.t > 25) { cena.remove(p.m); gotas.splice(i, 1); }
       }
     },
-    limpa() { lista.length = 0; total = prox = 0; pos.array.fill(0); pos.needsUpdate = true; grava(); }
+    limpa() { lista.length = 0; total = prox = 0; pos.array.fill(0); pos.needsUpdate = true; grava(); },
+    tira(fora) { const fica = lista.filter(q => !fora.has(q)); lista.length = 0; lista.push(...fica); prox = 0; pos.array.fill(0); pos.needsUpdate = true; for (const q of lista) desenha(q); grava(); }   // as que estavam numa zona que foi solta (o placar não muda)
   };
 }
 

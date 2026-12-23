@@ -224,39 +224,56 @@ function ilha(G) {       // canteiro alto na ponta norte: meio-fio amarelo, flor
 function placaPoste(G, x, y, ang, nome, alt = 2.5, moldura = [240, 196, 40]) { const z = chaoP(x, y), B = new Obra(x, y, ang, z); for (const s of [-1, 1]) obst(...B.mundo(s, 0), .2); for (const s of [-1, 1]) B.tronco(s, 0, .045, .045, -.5, alt + .62, 8, ACO, METAL); B.caixa(-.97, .97, -.03, .03, alt - .04, alt + .56, moldura);
   for (const s of [1, -1]) { const w = B.par(-.9 * s, -.045 * s, s, 0); letra(w, 0, 1.8, alt + .04, alt + .49, 0, nome); } G.junta(B); }
 const NO_EIXO = (u, y) => [eixo(y) + u, y];
-function mobiliario(N, S) {
+function* mobiliario(N, S) {
   const G = y => y > -1068 ? N : S, em = (fn, u, y, ...a) => fn(G(y), ...NO_EIXO(u, y), ...a);
+  yield;
   for (const [u, y] of [[-3.9, -1033], [2, -1038], [-3.9, -1057], [2.2, -1062.5], [-3.9, -1076], [3.4, -1087], [-4, -1094], [3, -1103], [-3.8, -1112]]) em(postinho, u, y);
+  yield;
   for (const [u, y, v] of [[-3.4, -1081, 1], [3.5, -1085, 0], [-3.2, -1101, 0], [3.3, -1097.5, 1], [-1.9, -1061, 1], [2.9, -1078, 0]]) { em(redondo, u, y, v); SENTAR.push([eixo(y) + u, y]); }
+  yield;
   for (const [u, y] of [[2.9, -1068.5], [4.3, -1072.5], [-4.2, -1069]]) em(mesa, u, y);
   const fixos = MESAS.length; for (const [u, y] of [[4.4, -1058.5], [-4.6, -1058.5], [-4.6, -1083.5], [-4.5, -1097.5], [-4.4, -1105.5], [4.4, -1100.5]]) em(jogo, u, y); const fim = MESAS.length;
+  yield;
   for (const [u, y] of [[-6.2, -1041], [5.4, -1032], [-6.4, -1064], [5.6, -1064], [-6.2, -1086], [5.9, -1091], [-6.4, -1108], [5.7, -1104], [5.8, -1076]]) em(vaso, u, y);
+  yield;
   for (const [u, y] of [[-2.6, -1035], [4.6, -1065.5], [-4.8, -1090], [4.4, -1110]]) em(lixeira, u, y);
+  yield;
   for (const [u, y, a] of [[-4.4, -1072.5, 0], [-4.2, -1089.5, 0], [4.2, -1094, Math.PI], [4, -1116, Math.PI]]) { const [x, yy] = NO_EIXO(u, y); banco(G(y), x, yy, a); MESAS.push([x, yy + .4, chaoP(x, yy), a]); }
   OCUPADOS.length = 0; OCUPADOS.push(0, 5, 9, fim, fim + 4, fim + 7); for (let i = fixos; i < fim; i += 8) OCUPADOS.push(i, i + 2);
+  yield;
   // canteiros quadrados de borda branca com folhagem pontuda, na ponta norte
+  yield;
   for (const [u, y] of [[-4.6, -1035.5], [-1.4, -1033]]) { const [x, yy] = NO_EIXO(u, y), z = chaoP(x, yy), O = G(y); O.caixa(x - 1, x + 1, yy - 1, yy + 1, z - .2, z + .2, BRA); O.caixa(x - .86, x + .86, yy - .86, yy + .86, z + .2, z + .22, [104, 84, 62], GRAMA); obst(x, yy, 1.25); folhas(O, x, yy, z + .2, 16, .95, .65, [104, 140, 70], .07); folhas(O, x, yy, z + .2, 9, .55, .85, [122, 156, 80], .06); }
+  yield;
   // paraciclos pretos em arco, em fileira
+  yield;
   for (let i = 0; i < 9; i++) { const y = -1042.3 - i * .7, [x, yy] = NO_EIXO(-4.6, y), z = chaoP(x, yy), O = G(y), P = t => [x - .45 * Math.cos(t), yy, z + .3 + .55 * Math.sin(t)]; obst(x, yy, .65);
     for (const s of [-.45, .45]) tubo(O, [x + s, yy, z - .1], [x + s, yy, z + .3], .032, .032, PRETO, 5); for (let k = 0; k < 8; k++) tubo(O, P(k * Math.PI / 8), P((k + 1) * Math.PI / 8), .032, .032, PRETO, 5); if (i === 1 || i === 4 || i === 7) bike(O, x, yy + .18, .04, z, um([[196, 46, 44], [36, 90, 160], PRETO, [230, 230, 226]])); }
-  deque(N); ilha(N);
+  yield;
+  deque(N); yield; ilha(N);
+  yield;
   arvore(S, 553.6, -1126.6, chaoP(553.6, -1126.6)); obst(553.6, -1126.6, .4);
   { const [x, y] = NO_EIXO(2.6, -1029.6); placaPoste(N, x, y, .12, 'Calçadão Osny Gonçalves', 2.4); }
+  yield;
   placaPoste(N, 567.2, -1021.8, 2.0, 'Rua Anita Garibaldi', 2.6, AZUL);   /* pelo OSM a alameda só começa em (574, -1005) */
   placaPoste(N, 575.6, -1010.6, .45, 'Al. Aristiliano Ramos', 2.6, AZUL);
   { const [x, y] = NO_EIXO(4.6, -1119); placaPoste(S, x, y, .6, 'Calçadão Osny Gonçalves', 2.4); }
+  yield;
   // bloqueio de carros: pilaretes nas duas pontas; rampa baixa e piso tátil junto à rua
+  yield;
   for (const [a, b, lado] of [[[541.5, -1029.2], [551.8, -1030], -1], [[551.8, -1030], [559.5, -1028.2], -1], [[559.5, -1028.2], [567.6, -1024.6], -1], [[557.8, -1131], [572.8, -1120.2], 1]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, n = Math.round(L / 1.7), O = G(a[1]), nx = -uy * lado, ny = ux * lado;   // (nx, ny) aponta para dentro do calçadão
     for (let i = 0; i <= n; i++) { const x = a[0] + ux * L * i / n + nx * .35, y = a[1] + uy * L * i / n + ny * .35, z = chaoP(x, y); obst(x, y, .15); O.tronco(x, y, .09, .075, z - .1, z + .82, 10, PRETO, METAL); O.tronco(x, y, .11, .11, z + .66, z + .72, 10, AMAR); O.esfera(x, y, z + .86, .085, PRETO); }
     for (let s = 0; s < L; s += 1) { const s1 = Math.min(L, s + 1), P = (t, d, dz) => { const x = a[0] + ux * t + nx * d, y = a[1] + uy * t + ny * d; return [x, y, h(x, y) + dz]; }; O.pol([P(s, -.55, .03), P(s1, -.55, .03), P(s1, 0, PIS + .012), P(s, 0, PIS + .012)], [186, 182, 172], PISO); O.pol([P(s, .75, PIS + .015), P(s1, .75, PIS + .015), P(s1, 1.15, PIS + .015), P(s, 1.15, PIS + .015)], [224, 176, 40], PISO); } }
+  yield;
   // bocas de lobo na linha de escoamento
+  yield;
   for (let y = -1040; y > -1116; y -= 14.5) for (const s of [0, 1]) { const x = xPiso(y)[s] + (s ? -2.45 : 2.45), O = G(y), Q = (a, b, e) => [x + a, y + b, h(x + a, y + b) + PIS + e]; O.pol([Q(-.18, -.45, .008), Q(.18, -.45, .008), Q(.18, .45, .008), Q(-.18, .45, .008)], [44, 44, 46], METAL); for (let i = -3; i <= 3; i++) O.pol([Q(-.15, i * .12 - .02, .012), Q(.15, i * .12 - .02, .012), Q(.15, i * .12 + .02, .012), Q(-.15, i * .12 + .02, .012)], [128, 130, 134], METAL); }
 }
 
 export const montaCalcadao = ({ chao }) => function* (k) {
   const t0 = performance.now(); chao0 = chao; BP = k.bateP; sm = 71; LET.length = SENTAR.length = MESAS.length = OBST.length = 0;
   const N = new Obra(0, 0, 0, 0), S = new Obra(0, 0, 0, 0);
-  yield* predios(N, S); mobiliario(N, S); yield;
+  yield* predios(N, S); yield; yield* mobiliario(N, S); yield;
   k.poe(N); k.troca(46); yield; k.poe(S); k.troca(62);
   window.calcadao3d = { tri: (N.p.length + S.p.length) / 9, ms: Math.round(performance.now() - t0) };
 };
@@ -301,10 +318,11 @@ function piso(cena, remendo) {
 }
 
 // ---------- letreiros ----------
-function letreiros(cena) {
+function* letreiros(cena) {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
-  NOMES.forEach((t, i) => { const x = (i % 4) * 256, y = (i >> 2) * 64, [f, l] = CORES[i], rua = i === 24 || i === 25 || i === 30; g.fillStyle = f; g.fillRect(x, y, 256, 64); g.strokeStyle = l; g.lineWidth = 2; if (rua) g.strokeRect(x + 4, y + 4, 248, 56); g.fillStyle = l;
-    g.font = `${[2, 8, 14, 20].includes(i) ? 'italic 600' : '700'} 34px ${i % 5 === 3 ? 'Georgia,serif' : '"Barlow Semi Condensed",Arial,sans-serif'}`; g.fillText(t, x + 128, y + 34, 238); });
+  for (const [i, t] of NOMES.entries()) { if (i % 6 === 5) yield; const x = (i % 4) * 256, y = (i >> 2) * 64, [f, l] = CORES[i], rua = i === 24 || i === 25 || i === 30; g.fillStyle = f; g.fillRect(x, y, 256, 64); g.strokeStyle = l; g.lineWidth = 2; if (rua) g.strokeRect(x + 4, y + 4, 248, 56); g.fillStyle = l;
+    g.font = `${[2, 8, 14, 20].includes(i) ? 'italic 600' : '700'} 34px ${i % 5 === 3 ? 'Georgia,serif' : '"Barlow Semi Condensed",Arial,sans-serif'}`; g.fillText(t, x + 128, y + 34, 238); }
+  yield;
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const P = [], N = [], U = []; for (const [q, n, i] of LET) { const col = i % 4, l = i >> 2, u0 = col / 4 + .003, u1 = (col + 1) / 4 - .003, v0 = 1 - (l + 1) / 16 + .002, v1 = 1 - l / 16 - .002, uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], nl = Math.hypot(...n) || 1; for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...q[k]); N.push(n[0] / nl, 0, n[2] / nl); U.push(...uv[k]); } }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2));
@@ -314,7 +332,7 @@ function letreiros(cena) {
 // ---------- pessoas: uma malha só, o passo é feito no shader ----------
 const PELE = [[232, 196, 168], [206, 160, 124], [160, 112, 82], [110, 76, 56], [240, 210, 186]], ROUPA = [[190, 52, 56], [42, 80, 140], [236, 234, 228], [44, 46, 52], [70, 128, 90], [226, 170, 50], [150, 90, 150], [96, 150, 190], [204, 110, 140], [130, 130, 128]], CALCA = [[44, 58, 90], [36, 38, 44], [96, 86, 72], [70, 100, 140], [130, 126, 118]], CABELO = [[30, 24, 20], [90, 62, 40], [180, 140, 80], [150, 150, 146], [60, 40, 28]];
 const ROTAS = [];
-function gente(cena, remendo) {
+function* gente(cena, remendo) {
   const pos = [], nor = [], cor = [], aC = [], aM = [], aF = []; let n = 0;
   /** ang: para onde olha quem está parado (ângulo no mundo, 0 = leste) */
   const poe = (x, y, z, ang, { dx = 0, dy = 0, dz = 0, vel = 0, senta = 0 } = {}) => {
@@ -334,8 +352,10 @@ function gente(cena, remendo) {
   };
   // sentados: bancos redondos, bancos e cadeiras
   const parado = (x, y, z, t, op) => { poe(x, y, z, t, op); obst(x, y, .45); if (op?.senta) obst(x + .45 * Math.cos(t), y + .45 * Math.sin(t), .25); };
+  yield;
   SENTAR.forEach(([x, y], i) => { const t = [.3, 2.6, 4.2, 1.4, 5.3, 3.4][i % 6]; if (i !== 5 && i !== 3) parado(x + Math.cos(t) * 1.13, y + Math.sin(t) * 1.13, chaoP(x, y) + .02, t, { senta: 1 }); });
-  for (const i of OCUPADOS) if (MESAS[i]) { const [x, y, z, t] = MESAS[i]; parado(x, y, z + .01, t, { senta: 1 }); }
+  yield;
+  for (const i of OCUPADOS) if (MESAS[i]) { yield; const [x, y, z, t] = MESAS[i]; parado(x, y, z + .01, t, { senta: 1 }); }
   // olhando vitrine
   for (const [y, lado] of [[-1045, 1], [-1087, 1], [-1074, 0], [-1116, 1]]) { const [a, b] = xPiso(y), x = lado ? b - .75 : a + .75; parado(x, y, chaoP(x, y), lado ? 0 : Math.PI); }
   // caminhando: trechos curtos em vai e vem; cada rota é testada a cada 0,5 m contra móveis, deque, pessoas paradas e fachadas, e desviada de lado até livrar
@@ -344,8 +364,9 @@ function gente(cena, remendo) {
   const anda = (u, y0, y1, vel, par = 0) => { for (let k = 0; k <= 70; k++) { const d = (k + 1 >> 1) * (k % 2 ? .2 : -.2), L = par ? [u + d, u + d + par] : [u + d], R = L.map(v => [NO_EIXO(v, y0), NO_EIXO(v, y1)]);
       if (!R.every(([p, q]) => livre(...p, ...q))) continue; for (const [[ax, ay], [bx, by]] of R) { poe(ax, ay, chaoP(ax, ay), 0, { dx: bx - ax, dy: by - ay, dz: chaoP(bx, by) - chaoP(ax, ay), vel }); ROTAS.push([ax, ay, bx, by]); } return; } };
   ROTAS.length = 0;
-  for (const [u, y0, y1] of [[-.7, -1031, -1055], [-.2, -1058, -1037], [.9, -1041, -1064], [-.9, -1064, -1088], [.7, -1070, -1096], [1.2, -1089, -1112], [-1.1, -1094, -1119], [.2, -1122, -1103], [-5.6, -1051, -1072], [-7, -1076, -1093], [-5.6, -1113, -1097], [6.4, -1056, -1074], [6.5, -1112, -1095]]) anda(u, y0, y1, entre(.45, .85));
+  for (const [u, y0, y1] of [[-.7, -1031, -1055], [-.2, -1058, -1037], [.9, -1041, -1064], [-.9, -1064, -1088], [.7, -1070, -1096], [1.2, -1089, -1112], [-1.1, -1094, -1119], [.2, -1122, -1103], [-5.6, -1051, -1072], [-7, -1076, -1093], [-5.6, -1113, -1097], [6.4, -1056, -1074], [6.5, -1112, -1095]]) { anda(u, y0, y1, entre(.45, .85)); yield; }
   anda(-1.55, -1074, -1096, .55, -.6);       // uma dupla lado a lado
+  yield;
   const g = new THREE.BufferGeometry(); for (const [nm, v, t] of [['position', pos, 3], ['normal', nor, 3], ['aCor', cor, 3], ['aC', aC, 3], ['aM', aM, 4], ['aF', aF, 4]]) g.setAttribute(nm, new THREE.BufferAttribute(new Float32Array(v), t));
   const GIRA = 'float L = length(aM.xz), ang = aF.x, k = 0., t = 0.; if (L > 0.) { t = uTempo * aM.w + aF.y * 2. * L; float s = mod(t, 2. * L); k = s < L ? s / L : 2. - s / L; ang = atan(aM.z, aM.x) + (s < L ? 0. : 3.14159265); } float cs = cos(ang), sn = sin(ang);';
   const m = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'calcadao-gente', {}, {
@@ -360,7 +381,7 @@ function gente(cena, remendo) {
 
 export function* vidaCalcadao({ cena, chao, remendo }) {
   const t0 = performance.now(); chao0 = chao;
-  const tp = piso(cena, remendo); yield; const tl = letreiros(cena); yield; const G = gente(cena, remendo);
+  const tp = piso(cena, remendo); yield; const tl = yield* letreiros(cena); yield; const G = yield* gente(cena, remendo);
   Object.assign(window.calcadao3d ||= {}, { rotas: ROTAS.length, obst: OBST.length, piso: tp, letreiros: tl, pessoas: G.n, triPessoas: G.tri, msVida: Math.round(performance.now() - t0) });
   return { passo(dt, x, y) { G.ma.visible = (x - 563) ** 2 + (y + 1075) ** 2 < 320 * 320; } };
 }
