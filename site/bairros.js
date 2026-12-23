@@ -15,6 +15,7 @@ export const MODULOS = {
   america: ['America', () => import('./america.js')],
   concordia: ['Concordia', () => import('./concordia.js')],
   postos: ['Postos', () => import('./postos.js')],          // um por posto (PARTES)
+  z01: ['Z01', () => import('./z01.js')],            // Centro: Avenida Oscar Barcelos, Praça Nereu Ramos, ponte Curt Hering
 };
 
 let ZONAS = [], VIZ = new Map();

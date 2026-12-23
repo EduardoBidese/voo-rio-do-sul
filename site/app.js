@@ -21,6 +21,7 @@ const LUGARES = {
   praca:       { nome: 'Praça Ermembergo Pellizzetti', x: 712, y: -975, dist: 88, alt: 36, az: 196, pino: 24 },
   calcadao:    { nome: 'Calçadão Osny Gonçalves', x: 563, y: -1070, dist: 72, alt: 28, az: 356, pino: 16 },
   concordia:   { nome: 'Esporte Clube Concórdia', x: 1038, y: -386, dist: 105, alt: 48, az: 245, pino: 22 },
+  ponte:       { nome: 'Ponte Curt Hering', x: 462, y: -1205, dist: 95, alt: 42, az: 48, pino: 14 },
   musico:      { nome: 'Vilson, o cantor', x: 707.05, y: -986.18, dist: 2.9, alt: 2, az: 68, perto: 1, mira: .75 },
   catedral:    { nome: 'Catedral São João Batista', x: 745, y: -869, dist: 105, alt: 42, az: 268, pino: 57 },
   urbana:      { nome: 'Unidade Urbana',      x: 1080,  y: -525,  dist: 78,  alt: 30, az: 262, ifc: 1, pino: 33 },
