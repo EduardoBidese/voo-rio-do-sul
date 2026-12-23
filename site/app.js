@@ -395,7 +395,7 @@ function atualizaDetalhe() {
     if (perto && !q.foto && !(q.falhou > 3)) { const cx = q.x0 + 400 - x, cy = q.y0 + 400 - y; fila.push([d - 500 * (cx * fx + cy * fy) / (Math.hypot(cx, cy) + 1), q]); }
     else if (!perto && d > Q.foto * 1.35 && q.foto === 2) soltaFoto(q);
   }
-  if (pronto) zonas?.olha(x, y, h, modo === 'viagem' ? viagem : null);
+  if (pronto) zonas?.olha(x, y, h, modo === 'viagem' ? viagem : null, drone.rumo, drone.tilt);
   // no máximo Q.fotos na placa: entra uma nova se houver vaga ou se a mais distante das vivas estiver bem além dela (a folga evita o vaivém na borda)
   fila.sort((a, b) => a[0] - b[0]); let vivas = quadras.reduce((n, q) => n + (q.foto > 0), 0);
   for (const [, q] of fila) {
@@ -423,10 +423,11 @@ function vaiPara(id) {
 function vaiPara2(L, x, y, z, r, zc, dist) {
   const t = Math.atan2(zc + (L.mira || (L.perto ? 3.1 : 8)) - z, L.dist);
   viagem = { alvo: L, t: 0, dur: clamp(2.2 + dist / 900, 2.5, 7), de: { ...drone }, x, y, z, r: drone.rumo + Math.atan2(Math.sin(r - drone.rumo), Math.cos(r - drone.rumo)), tl: t, arco: Math.min(260, dist * .09), pe: Math.min(4, L.alt) };
-  if (pronto) zonas?.olha(cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), viagem);   // a zona do destino começa no clique
+  if (pronto) zonas?.olha(cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), viagem, viagem.r, viagem.tl);   // a zona do destino começa no clique
 }
 function viaja(dt) {
-  const v = viagem; v.t += dt / v.dur; const k = clamp(v.t, 0, 1), s = clamp(k * k * k * (k * (k * 6 - 15) + 10), 0, 1), m = (a, b) => a + (b - a) * s; drone.x = m(v.de.x, v.x); drone.y = m(v.de.y, v.y); drone.z = Math.max(m(v.de.z, v.z) + Math.sin(Math.PI * s) * v.arco, chao(drone.x, drone.y) + v.pe + 41 * Math.sqrt(Math.max(0, Math.sin(Math.PI * s))), topoPredio(drone.x, drone.y) + 4); drone.rumo = m(v.de.rumo, v.r); drone.tilt = m(v.de.tilt, v.tl); drone.rol *= .95;
+  const v = viagem;   // perto da chegada com o destino ainda entrando: vai mais devagar (no máximo 6 s a mais), para chegar com o detalhe pronto
+  const segura = v.t > .72 && (v.esperou || 0) < 6 && zonas?.falta(); if (segura) v.esperou = (v.esperou || 0) + dt; v.t += dt / v.dur * (segura ? .12 : 1); const k = clamp(v.t, 0, 1), s = clamp(k * k * k * (k * (k * 6 - 15) + 10), 0, 1), m = (a, b) => a + (b - a) * s; drone.x = m(v.de.x, v.x); drone.y = m(v.de.y, v.y); drone.z = Math.max(m(v.de.z, v.z) + Math.sin(Math.PI * s) * v.arco, chao(drone.x, drone.y) + v.pe + 41 * Math.sqrt(Math.max(0, Math.sin(Math.PI * s))), topoPredio(drone.x, drone.y) + 4); drone.rumo = m(v.de.rumo, v.r); drone.tilt = m(v.de.tilt, v.tl); drone.rol *= .95;
   drone.vx = drone.vy = drone.vz = 0; if (k >= 1) { modo = 'livre'; viagem = null; }
 }
 function voa(dt) {
@@ -582,7 +583,7 @@ async function inicio() {
   marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
   { const L = LUGARES.musico, z = chao(L.x, L.y) + (L.piso || 0), t = L.az * Math.PI / 180; musico = criaMusico(remendo, L.x, L.y, z, L.az); cena.add(musico.G); registra([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [L.x + a * Math.cos(t) + b * Math.sin(t), L.y - a * Math.sin(t) + b * Math.cos(t)]), z + 1.3); }
   montaPredios(pr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 1664, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); try { const l = JSON.parse(sa); for (let i = 0; i < l.length; i += 2) for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) foraPista.add((Math.round(l[i] * 10) + a) * 200003 + Math.round(l[i + 1] * 10) + c); } catch { } montaArvores(ar, JSON.parse(mt)); generico();
-  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, toque: TOQUE, marcas: () => marcasP, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
+  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, toque: TOQUE, marcas: () => marcasP, resolucao: () => dpr, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
   ruas = JSON.parse(ru).map(([n, l]) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) for (let i = 0; i < s.length; i += 2) { b[0] = Math.min(b[0], s[i]); b[1] = Math.min(b[1], s[i + 1]); b[2] = Math.max(b[2], s[i]); b[3] = Math.max(b[3], s[i + 1]); } return { n, l, b }; });
   for (const L of Object.values(LUGARES)) if (L.pino) {
     const el = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'); el.className = L.ifc ? 'marca ifc' : 'marca'; el.hidden = true; b.append(L.nome); if (L.ifc) b.prepend(document.createElement('i')); b.append(d); el.append(b); $('marcas').append(el);

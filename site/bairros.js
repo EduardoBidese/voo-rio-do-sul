@@ -41,8 +41,8 @@ function contorno(v) { const r = []; for (let i = 1, x = 0, y = 0; i < v.length;
 export function poeZonas(json) {
   VIZ = new Map();
   ZONAS = json.z.map((z, n) => {
-    const Z = { id: z.id, m: z.m, so: z.so, caixa: z.c, generos: z.g.reduce((a, d) => (a.push((a.at(-1) ?? 0) + d), a), []), pinta: z.pinta, livre: mascara(z.a), semCarro: mascara(z.s) };
-    for (const v of z.p) { const p = contorno(v); p.zona = n; const X = p.r.map(q => q[0]), Y = p.r.map(q => q[1]); for (let i = Math.floor((Math.min(...X) - 3) / 60); i <= Math.floor((Math.max(...X) + 3) / 60); i++) for (let j = Math.floor((Math.min(...Y) - 3) / 60); j <= Math.floor((Math.max(...Y) + 3) / 60); j++) { const c = i * 1000 + j; (VIZ.get(c) || VIZ.set(c, []).get(c)).push(p); } }
+    const Z = { id: z.id, m: z.m, so: z.so, tri: Number.isFinite(z.t) && z.t > 0 ? z.t : (console.warn(`zona ${z.id}: sem custo em dados/zonas.json (rode node _scripts/zonas.mjs); contada como 150 mil triângulos`), 150e3), celulas: new Map(), caixa: z.c, generos: z.g.reduce((a, d) => (a.push((a.at(-1) ?? 0) + d), a), []), pinta: z.pinta, livre: mascara(z.a), semCarro: mascara(z.s) };
+    for (const v of z.p) { const p = contorno(v); p.zona = n; { const i = Math.floor(p.m[0] / 60), j = Math.floor(p.m[1] / 60); Z.celulas.set(i * 1000 + j, [i * 60 + 30, j * 60 + 30]); } const X = p.r.map(q => q[0]), Y = p.r.map(q => q[1]); for (let i = Math.floor((Math.min(...X) - 3) / 60); i <= Math.floor((Math.max(...X) + 3) / 60); i++) for (let j = Math.floor((Math.min(...Y) - 3) / 60); j <= Math.floor((Math.max(...Y) + 3) / 60); j++) { const c = i * 1000 + j; (VIZ.get(c) || VIZ.set(c, []).get(c)).push(p); } }
     return Z;
   });
   return ZONAS;

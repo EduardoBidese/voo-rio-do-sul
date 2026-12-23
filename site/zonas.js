@@ -3,9 +3,24 @@
 import * as THREE from './vendor/three.min.js';
 import { MODULOS, telas, cheioZona } from './bairros.js';
 
-export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, mudou, marcas, confere, toque }) {
+export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, mudou, marcas, confere, resolucao, toque }) {
   const CARGA = toque ? 400 : 600, SOLTA = 1100, MIUDO = toque ? 200 : 250;   // metros
   let ocupado = null, tMiudo = 0, quadro = 16, antes = performance.now(), urgente = false, foco = null;
+  // orçamento de detalhe, só no toque: triângulos de zona montados ao mesmo tempo (os do arquivo; a sombra desenha parte deles de novo).
+  // Encolhe um degrau se a resolução automática ficar no piso com quadro lento, e volta quando sobra folga.
+  const TETO = toque ? 210e3 : Infinity, DEGRAUS = [1, .8];
+  const FOLGA = 1.15, DURO = 1.6;            // tolerância para não ficar de fora por pouco; limite do que está em primeiro plano
+  const MIUDA = 12e3;                        // zona pequena assim (um posto) não disputa o orçamento: tirá-la e pô-la de volta só faz piscar
+  const MINIMO = 30000, VOLTA = 20000, RECENTE = 12000;      // ms: quanto uma zona fica antes de dar lugar a outra, e quanto espera para voltar
+  let principal = null, fundo = new Set(), essenciais = [], destinoAnt = null, atalhoEm = 0;   // zonas do destino do atalho
+  let degrau = 0, ruim = 0, bom = 0, pausa = 0, espera = 8, subiu = -1e9, relogio = 0, alvoId = null;
+  const teto = () => TETO * DEGRAUS[degrau];
+  function ajusta(dt) {
+    relogio += dt; if (!toque || (pausa -= dt) > 0) return;
+    ruim = resolucao() <= .75 && quadro > 28 ? ruim + dt : 0; bom = quadro < 24 && resolucao() > .75 ? bom + dt : 0;
+    if (ruim > 4 && degrau < DEGRAUS.length - 1) { degrau++; ruim = bom = 0; pausa = 8; if (relogio - subiu < 40) espera = Math.min(96, espera * 2); }   // subiu e caiu logo: da próxima espera mais
+    else if (bom > espera && degrau > 0) { degrau--; ruim = bom = 0; pausa = 8; subiu = relogio; }
+  }
   const alvo = new THREE.WebGLRenderTarget(1, 1), aquecedor = new THREE.Scene(), olhoA = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), liso = new THREE.MeshBasicMaterial(), p = new THREE.Vector3();
   const folga = () => new Promise(r => { let feito = false; const vai = () => { if (!feito) { feito = true; r(); } }; requestAnimationFrame(() => setTimeout(vai, 0)); setTimeout(vai, 100); });   // um quadro desenhado entre uma fatia e outra
   const dist = (z, x, y, h) => Math.hypot(Math.max(z.caixa[0] - x, 0, x - z.caixa[2]), Math.max(z.caixa[1] - y, 0, y - z.caixa[3]), h * .6);
@@ -58,7 +73,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       if (!z.pintada) { for (const [g, n] of telas) if (z.pinta.includes(n)) { await cede(); g.save(); mod['pinta' + nome](g, n); g.restore(); g.canvas.tx.needsUpdate = true; if (g.canvas.tx.userData.viva) render.initTexture(g.canvas.tx); } z.pintada = true; }
       await folga();
       // a troca
-      z.grupo = grupo; z.miudos = miudos; z.regs = regs.map(g => registra(...g)); montadas.add(i); generico(); ve(z); cena.add(grupo); mudou(); z.estado = 'dentro'; z.versao++; if (z.escondidas) { marcas().mostra(z.escondidas); z.escondidas = null; }
+      z.desde = t0 < atalhoEm && !essenciais.includes(z) ? 0 : performance.now(); z.grupo = grupo; z.miudos = miudos; z.regs = regs.map(g => registra(...g)); montadas.add(i); generico(); ve(z); cena.add(grupo); mudou(); z.estado = 'dentro'; z.versao++; if (z.escondidas) { marcas().mostra(z.escondidas); z.escondidas = null; }
     } catch (e) { console.error('zona ' + z.id, e); solta(i, grupo, z.sombras); z.estado = 'falhou'; setTimeout(() => { z.estado = 'fora'; }, 20000); }   // rede caiu no meio: tenta de novo depois
     z.ms = Math.round(performance.now() - t0); ocupado = null;
   }
@@ -84,15 +99,37 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     grupo?.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [o.material].flat()) { for (const v of Object.values(m)) if (v?.isTexture && !v.userData.fixa) v.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); });
     for (const rt of sombras || []) rt.dispose();
     if (z.regs) retira(z.regs);
-    montadas.delete(i); generico(); mudou(); const era = z.estado; z.grupo = z.vida = z.miudos = z.regs = z.sombras = null; z.estado = 'fora';
+    montadas.delete(i); generico(); mudou(); const era = z.estado; if (era === 'dentro') z.saiu = performance.now(); z.grupo = z.vida = z.miudos = z.regs = z.sombras = null; z.estado = 'fora';
     if (grupo && era === 'dentro') descola(z, grupo);
   }
 
   function ve(z) { for (const [g, b] of z.miudos) g.visible = b.distanceToPoint(cam.position) < MIUDO; }
 
-  /** a cada 0,2 s (e no clique de um atalho): solta o que ficou longe e monta o próximo, um por vez.
-   *  Primeiro o que está no ponto para onde o atalho olha (no empate, a zona menor); depois o mais perto da câmera. */
-  function olha(x, y, h, viagem) {
+  /** distância da zona ao ponto, pelo que ela tem de fato (casas de 60 m com construção), e a direção da mais próxima */
+  function alcance(z, x, y) {
+    const c = z.caixa; let m = Math.hypot(Math.max(c[0] - x, 0, x - c[2]), Math.max(c[1] - y, 0, y - c[3])), dx = 0, dy = 0;
+    if (m > 1500 || !z.celulas.size) return [m, (c[0] + c[2]) / 2 - x, (c[1] + c[3]) / 2 - y];
+    m = 1e9; for (const [a, b] of z.celulas.values()) { const d = Math.hypot(Math.max(Math.abs(a - x) - 30, 0), Math.max(Math.abs(b - y) - 30, 0)); if (d < m) { m = d; dx = a - x; dy = b - y; } }
+    return [m, dx, dy];
+  }
+
+  /** o que a zona tem no quadro de uma câmera em (x, y), h metros acima do chão, olhando no rumo: distância do mais perto e quanto ocupa */
+  function vista(z, x, y, h, rumo, meio, inc) {
+    const c = z.caixa; let perto = 1e9, peso = 0;
+    if (Math.hypot(Math.max(c[0] - x, 0, x - c[2]), Math.max(c[1] - y, 0, y - c[3])) > 400) return [perto, peso];
+    const fx = -Math.sin(rumo), fy = Math.cos(rumo);
+    for (const [a, b] of z.celulas.values()) {
+      const dx = a - x, dy = b - y, r = Math.hypot(dx, dy), d = Math.hypot(Math.max(Math.abs(dx) - 30, 0), Math.max(Math.abs(dy) - 30, 0), h);
+      if (d > 300 || r > 30 && Math.acos(Math.max(-1, Math.min(1, (dx * fx + dy * fy) / r))) - Math.asin(30 / r) > meio) continue;
+      // no quadro também na vertical: o que está logo abaixo de uma câmera alta não aparece
+      if (Math.abs(Math.atan2(6 - h, Math.max(r, 1)) - inc) - Math.atan(30 / Math.hypot(r, h - 6, 1)) > cam.fov * Math.PI / 360 + .03) continue;
+      perto = Math.min(perto, d); peso += 100 / (d + 50);
+    }
+    return [perto, peso];
+  }
+
+  /** computador: sem orçamento; monta o mais perto (primeiro o do ponto para onde o atalho olha) e solta só longe */
+  function olhaLivre(x, y, h, viagem) {
     if (viagem?.alvo) foco = viagem.alvo;
     if (foco && !viagem && Math.hypot(foco.x - x, foco.y - y) > 400) foco = null;
     let melhor = -1, chave = 1e18, pede = false;
@@ -111,8 +148,61 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     if (melhor >= 0 && !ocupado) monta(melhor);
   }
 
+  /** toque, a cada 0,2 s e no clique de um atalho: escolhe quais zonas cabem no orçamento e monta a próxima, uma por vez.
+   *  Primeiro a principal do destino; depois o primeiro plano (no quadro, a menos de 150 m), que pode estourar o teto até o limite duro;
+   *  depois o que já está montado e à vista; por fim as demais, pela distância e pelo rumo. */
+  function olhaToque(x, y, h, viagem, rumo = 0, inc = -.36) {
+    if (viagem?.alvo) foco = viagem.alvo;
+    if (foco && !viagem && Math.hypot(foco.x - x, foco.y - y) > 400) foco = null;
+    if (!foco) { principal = null; fundo.clear(); }
+    const meio = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) + .05;
+    if (viagem) {      // destino: a zona que mais ocupa o quadro da chegada (a que contém o alvo sai na frente)
+      const hd = Math.max(0, viagem.z - chao(viagem.x, viagem.y)); principal = null; fundo = new Set(); let m = 0;
+      for (let i = 0; i < lista.length; i++) {
+        const z = lista[i]; if (z.estado === 'falhou') continue;
+        const [perto, peso] = vista(z, viagem.x, viagem.y, hd, viagem.r, meio, viagem.tl), p = peso + (foco && alcance(z, foco.x, foco.y)[0] < 1 ? 1.5 : 0);
+        if (perto < 150) fundo.add(i); if (p > m) { m = p; principal = i; }
+      }
+    }
+    alvoId = principal === null ? null : lista[principal].id;
+    if (viagem && viagem.alvo !== destinoAnt) { destinoAnt = viagem.alvo; atalhoEm = performance.now(); lista.forEach((z, i) => { if (i !== principal && !fundo.has(i)) z.desde = 0; }); }      // atalho novo: o que ficou para trás já pode sair
+    const fx = -Math.sin(rumo), fy = Math.cos(rumo), agora = performance.now(), cand = [];
+    for (let i = 0; i < lista.length; i++) {
+      const z = lista[i]; if (z.estado === 'falhou') continue;
+      const [d2, dx, dy] = alcance(z, x, y), d = Math.hypot(d2, h * .6), dentro = z.estado === 'dentro';
+      if (dentro && d > SOLTA && i !== principal) { solta(i); continue; }
+      const fora = d2 < 30 ? 0 : (1 - (dx * fx + dy * fy) / (Math.hypot(dx, dy) || 1)) / 2;   // 0 à frente, 1 às costas
+      // no quadro, ou prestes a entrar (cone alargado: dá tempo de montar antes de o giro mostrar)
+      const aqui = viagem ? 1e9 : vista(z, x, y, h, rumo, meio + .5, inc)[0]; if (!viagem && vista(z, x, y, h, rumo, meio, inc)[0] < 250) z.visto = agora;
+      const classe = i === principal ? 0 : viagem ? (fundo.has(i) ? 1 : 2) : aqui < 200 ? 1 : dentro && agora - z.visto < RECENTE ? 1.5 : 2;   // 1.5: esteve à vista há pouco, não dá lugar
+      // entra mais longe a zona grande; de cima do mato se vê menos, e o que não está no rumo espera chegar perto
+      const entra = CARGA * Math.min(1.15, Math.max(.7, Math.sqrt(z.tri / 1e5))) / (1 + Math.max(0, h - 120) / 300) * (1 - .4 * fora);
+      if (classe === 2 && !dentro && z.estado !== 'montando' && (viagem || d >= entra || agora - (z.saiu ?? -1e9) < VOLTA)) continue;   // em viagem só o destino começa
+      cand.push({ i, z, d, classe, p: (d + 20) * (1 + 1.2 * fora) * (dentro || z.estado === 'montando' ? .6 : 1) });
+    }
+    cand.sort((a, b) => a.classe - b.classe || a.p - b.p);
+    const limite = c => teto() * (c.classe < 2 ? DURO : FOLGA);
+    let soma = 0, montado = 0; const quer = new Set();
+    for (const c of cand) { if (c.z.tri < MIUDA) { quer.add(c.i); continue; } if (c.z.estado === 'dentro') montado += c.z.tri; if (soma && c.classe > 0 && soma + c.z.tri > limite(c)) continue; soma += c.z.tri; quer.add(c.i); }
+    essenciais = cand.filter(c => quer.has(c.i) && (c.classe === 0 || viagem && c.classe === 1)).map(c => c.z);
+    const falta = cand.filter(c => quer.has(c.i) && c.z.estado !== 'dentro' && c.z.estado !== 'montando');
+    urgente = !!falta[0] && (falta[0].classe < 2 || falta[0].d < 200);
+    if (ocupado) return;
+    for (const c of falta) {
+      const destino = c.classe === 0 || viagem && c.classe === 1, sobra = c.z.tri < MIUDA ? 0 : montado + c.z.tri - limite(c);
+      if (sobra <= 0) return monta(c.i);
+      // abre espaço: só quem ficou fora da lista; fora o destino, ninguém tira zona nova, à vista e perto, nem troca por ganho pequeno
+      const podem = cand.filter(o => o.z.estado === 'dentro' && !quer.has(o.i) && (destino || agora - o.z.desde > MINIMO && o.classe === 2 && (c.classe < 2 || c.p < o.p * .6))).sort((a, b) => b.p - a.p);
+      if (podem.reduce((n, o) => n + o.z.tri, 0) >= sobra) return solta(podem[0].i);
+      if (c.classe === 0) return podem.length ? solta(podem[0].i) : monta(c.i);      // o principal do destino entra de qualquer jeito
+    }
+    // acima do teto sem primeiro plano que justifique (teto encolheu, ou sobrou de antes): solta o que está fora da lista e fora da vista
+    if (montado > teto() * FOLGA) { const o = cand.filter(o => o.z.estado === 'dentro' && !quer.has(o.i) && o.classe === 2 && agora - o.z.desde > MINIMO).pop(); if (o) solta(o.i); }
+  }
+  const olha = toque ? olhaToque : olhaLivre;
+
   return {
-    lista, olha, monta: i => ocupado ? null : monta(i), solta, ocupada: () => ocupado?.id ?? null,
-    passo(dt, x, y) { const t = performance.now(); quadro += (Math.min(150, t - antes) - quadro) * .15; antes = t; const agora = (tMiudo += dt) > .2; if (agora) tMiudo = 0; for (const z of lista) if (z.estado === 'dentro') { z.vida?.passo?.(dt, x, y); if (agora) ve(z); } },
+    lista, olha, destino: () => alvoId, falta: () => essenciais.some(z => z.estado !== 'dentro' && z.estado !== 'falhou'), orcamento: () => ({ teto: teto(), degrau, montado: lista.reduce((n, z) => n + (z.estado === 'dentro' ? z.tri : 0), 0), quadro }), monta: i => ocupado ? null : monta(i), solta, ocupada: () => ocupado?.id ?? null,
+    passo(dt, x, y) { const t = performance.now(); quadro += (Math.min(150, t - antes) - quadro) * .15; antes = t; ajusta(dt); const agora = (tMiudo += dt) > .2; if (agora) tMiudo = 0; for (const z of lista) if (z.estado === 'dentro') { z.vida?.passo?.(dt, x, y); if (agora) ve(z); } },
   };
 }

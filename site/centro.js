@@ -222,6 +222,22 @@ export function passoTapetes(render, x, y, h, dt) {
 }
 
 export const matObjeto = remendo => remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'rua3d', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));', fLuz: 'if (vMat > .5) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), .14 + .7 * pow(1. - abs(dot(V, nW)), 4.)); }' });
+// sombra pintada sob os carros no celular: preto translúcido de borda suave, assentado nos quatro cantos sobre os triângulos do relevo
+function sombraCarro(lista, chao, x, y, a) {
+  const alt = (x, y) => { const i = Math.floor((x + 5200) / 8) * 8 - 5200, j = Math.floor((y + 5200) / 8) * 8 - 5200, f = (x - i) / 8, g = (y - j) / 8, p = chao(i, j), q = chao(i + 8, j + 8);
+    return f >= g ? p + (chao(i + 8, j) - p) * f + (q - chao(i + 8, j)) * g : p + (q - chao(i, j + 8)) * f + (chao(i, j + 8) - p) * g; };
+  const c = Math.cos(a), s = Math.sin(a), v = [[-2.55, -1.25, 0, 0], [2.55, -1.25, 1, 0], [2.55, 1.25, 1, 1], [-2.55, 1.25, 0, 1]].map(([u, w, U, V]) => { const X = x + u * c - w * s, Y = y + u * s + w * c; return [X, alt(X, Y) + .05, -Y, U, V]; });
+  for (const i of [0, 1, 2, 0, 2, 3]) lista.push(v[i]);
+}
+let matSombra = null;
+function malhaSombra(v) {
+  if (!matSombra) {
+    const t = document.createElement('canvas'); t.width = t.height = 64; const g = t.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.filter = 'blur(5px)'; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(8, 9, 48, 46, 12); g.fill();
+    matSombra = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .38, alphaMap: new THREE.CanvasTexture(t), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10 });
+  }
+  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v.flatMap(p => p.slice(0, 3))), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(v.flatMap(p => p.slice(3))), 2));
+  const m = new THREE.Mesh(ge, matSombra); m.renderOrder = .7; m.matrixAutoUpdate = false; return m;
+}
 export function montaRuas({ vias, cena, chao, remendo, topoPredio, aniso, lado, toque }) {
   const matObj = matObjeto(remendo);
   for (const nome in vias) {
@@ -259,10 +275,11 @@ export function montaRuas({ vias, cena, chao, remendo, topoPredio, aniso, lado, 
       vec2 b = smoothstep(vec2(0.), vec2(.06), q) * smoothstep(vec2(0.), vec2(.06), 1. - q); t.rgb *= .84 + .22 * ru2(vWP.xz * .28) + .10 * ru2(vWP.xz * 1.9) + pt * .16 * (h21(floor(vWP.xz * 18.)) - .5); diffuseColor = vec4(t.rgb, t.a * b.x * b.y * (1. - smoothstep(420., 640., dC)));` });
     const ma = new THREE.Mesh(ge, mt); ma.receiveShadow = true; ma.renderOrder = nome === 'quadras' ? .6 : nome === 'tunel' ? .55 : .5; ma.matrixAutoUpdate = false; ma.visible = false; cena.add(ma); tapetes.push({ ma, tx, cx, cy, m });
     // carros estacionados e postes, só onde cabe
-    const O = new Obra(0, 0, 0, 0), livre = (x, y, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => topoPredio(x + a, y + b) < -1e8), postos = []; let nc = 0;
+    const sombras = [], O = new Obra(0, 0, 0, 0), livre = (x, y, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => topoPredio(x + a, y + b) < -1e8), postos = []; let nc = 0;
     for (const w of carros) { if (w[0] === 'service' || w[0].includes('link') || w[0].startsWith('trunk') || w[1] < 6) continue; const p = pts(w); let falta = 8, sp = 14; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, ang = Math.atan2(uy, ux);
-      for (let s = falta; s < l; s += 5.6) { for (const e of [-1, 1]) { const x = a[0] + ux * s - uy * e * (w[1] / 2 - 1.05), y = a[1] + uy * s + ux * e * (w[1] / 2 - 1.05); if (Math.abs(x - cx) > m * .93 || Math.abs(y - cy) > m * .93 || rn() > (nome === 'centro' ? .62 : nome === 'sede' ? .03 : .3) * (toque ? .7 : 1) || pertoCruz(x, y, 13) || naFila(x, y) || semCarro(x, y) || !livre(x, y, 1.6)) continue; carro(O, x, y, ang + (e > 0 && !w[3] ? Math.PI : 0), chao(x, y) + .03); nc++; } } falta = Math.max(3, 5.6 - (l - falta) % 5.6);
+      for (let s = falta; s < l; s += 5.6) { for (const e of [-1, 1]) { const x = a[0] + ux * s - uy * e * (w[1] / 2 - 1.05), y = a[1] + uy * s + ux * e * (w[1] / 2 - 1.05); if (Math.abs(x - cx) > m * .93 || Math.abs(y - cy) > m * .93 || rn() > (nome === 'centro' ? .62 : nome === 'sede' ? .03 : .3) * (toque ? .7 : 1) || pertoCruz(x, y, 13) || naFila(x, y) || semCarro(x, y) || !livre(x, y, 1.6)) continue; const rumo = ang + (e > 0 && !w[3] ? Math.PI : 0); carro(O, x, y, rumo, chao(x, y) + .03); nc++;
+        if (toque) sombraCarro(sombras, chao, x, y, rumo); } } falta = Math.max(3, 5.6 - (l - falta) % 5.6);
       for (; sp < l; sp += 33) { const x = a[0] + ux * sp - uy * (w[1] / 2 + .6), y = a[1] + uy * sp + ux * (w[1] / 2 + .6); if (Math.abs(x - cx) > m || Math.abs(y - cy) > m || pertoCruz(x, y, 6) || naFila(x, y, 3.6) || semCarro(x, y) || livreTunel(x, y) || Math.hypot(x + 60, y + 218) < 26 || !livre(x, y, .5) || postos.some(q => Math.hypot(q[0] - x, q[1] - y) < 18)) continue; postos.push([x, y]); poste(O, x, y, ang - Math.PI / 2, chao(x, y)); } sp -= l; } }
-    if (O.p.length) cena.add(O.malha(matObj)); (window.ruas3d ||= {})[nome] = [nc, postos.length, O.p.length / 9];
+    if (O.p.length) { const ob = O.malha(matObj); if (toque) ob.castShadow = false; cena.add(ob); } /* no celular os carros e postes não projetam sombra: seriam desenhados duas vezes */ if (sombras.length) cena.add(malhaSombra(sombras)); (window.ruas3d ||= {})[nome] = [nc, postos.length, O.p.length / 9];
   }
 }

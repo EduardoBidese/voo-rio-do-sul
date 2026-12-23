@@ -61,15 +61,20 @@ for (const chave of chaves) {
   for (let so = 0; so < (partes ?? 1); so++) {
     const feitos = [], outros = [], op = { chao, so: partes === undefined ? undefined : so };
     let destino = feitos; const reg = (r, zt) => { destino.push({ r: r.map(p => [p[0], p[1]]), zt }); };
+    let tri = 0, trocas = 0;
     const cena = new THREE.Group(), k = {
-      obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => O,
-      bate: (O, x0, x1, y0, y1, z) => reg([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z), bateP: reg, troca() {}, solta() {}, placas: [], cena,
+      obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (tri += O.p.length / 9, O),
+      bate: (O, x0, x1, y0, y1, z) => reg([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z), bateP: reg, troca() { trocas++; }, solta() {}, placas: [], cena,
     };
     drena(mod['monta' + nome](op)(k));
     destino = outros;
     const topo = (x, y) => [...feitos, ...outros].reduce((t, f) => f.zt > t && dentro(f.r, x, y) ? f.zt : t, -1e9);
     drena(mod['vida' + nome]({ ...op, cena, remendo, registra: reg, topoPredio: topo, toque: false }));
 
+    // custo para o orçamento de detalhe (zonas.js): triângulos e memória de textura em kB (com mipmaps; mais os mapas de sombra suave, contados a 768)
+    let tex = trocas * 768 * 768 * 8; const vistas = new Set();
+    cena.traverse(m => { if (!m.isMesh) return; const g = m.geometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1);
+      for (const t of Object.values(m.material)) if (t?.isTexture && !t.userData.fixa && !vistas.has(t)) { vistas.add(t); tex += (t.image?.width || 0) * (t.image?.height || 0) * 4 * 4 / 3; } });
     const todos = [...feitos, ...outros], cr = limites(todos.flatMap(f => f.r));
     const meios = feitos.map(f => ({ r: f.r, m: meio(f.r), c: limites(f.r) }));
     const g = []; genericos.forEach((p, i) => { if (p && meios.some(f => f.c[2] >= p.c[0] && f.c[0] <= p.c[2] && f.c[3] >= p.c[1] && f.c[1] <= p.c[3] && (dentro(f.r, p.m[0], p.m[1]) || dentro(p.r, f.m[0], f.m[1])))) g.push(i); });
@@ -80,8 +85,8 @@ for (const chave of chaves) {
     // contornos sem repetir: 1 = feito (árvore), 2 = colisão (carro e poste)
     const p = new Map(), poe = (f, marca) => { const q = f.r.map(([x, y]) => [Math.round(x * 10), Math.round(y * 10)]), v = q.flatMap(([x, y], i) => i ? [x - q[i - 1][0], y - q[i - 1][1]] : [x, y]), c = v.join(); p.set(c, [(p.get(c)?.[0] || 0) | marca, ...v]); };
     for (const f of feitos) poe(f, f.zt > -1e8 ? 3 : 1); for (const f of outros) if (f.zt > -1e8) poe(f, 2);
-    zonas.push({ id: partes === undefined ? chave : chave + so, m: chave, so: op.so, c: caixa, g: g.map((v, i) => i ? v - g[i - 1] : v), pinta, a: livre.m, s: carro.m, p: [...p.values()] });
-    console.log(zonas.at(-1).id.padEnd(12), 'caixa', caixa.join(' '), '| genéricos', g.length, '| contornos', p.size, '| pinta', pinta.join(',') || '-', '|', JSON.stringify(zonas.at(-1)).length, 'bytes');
+    zonas.push({ id: partes === undefined ? chave : chave + so, m: chave, so: op.so, c: caixa, t: Math.round(tri), x: Math.round(tex / 1024), g: g.map((v, i) => i ? v - g[i - 1] : v), pinta, a: livre.m, s: carro.m, p: [...p.values()] });
+    console.log(zonas.at(-1).id.padEnd(12), 'caixa', caixa.join(' '), '| genéricos', g.length, '| tri', Math.round(tri), '| tex kB', Math.round(tex / 1024), '| contornos', p.size, '| pinta', pinta.join(',') || '-', '|', JSON.stringify(zonas.at(-1)).length, 'bytes');
   }
 }
 // resumos para a página avisar quando o json ficar para trás
