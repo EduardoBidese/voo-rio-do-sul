@@ -18,6 +18,7 @@ export const MODULOS = {
   z01: ['Z01', () => import('./z01.js')],            // Centro: Avenida Oscar Barcelos, Praça Nereu Ramos, ponte Curt Hering
   z02: ['Z02', () => import('./z02.js')],                   // Centro: Avenida 7 de Setembro
   z03: ['Z03', () => import('./z03.js')],                    // Canoas: Rodovia Ingo Hering
+  z04: ['Z04', () => import('./z04.js')],                    // Centro: Ruy Barbosa, XV de Novembro, Ponte dos Arcos e elevado
 };
 
 let ZONAS = [], VIZ = new Map();
