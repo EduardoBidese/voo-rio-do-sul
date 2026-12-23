@@ -1,5 +1,5 @@
 """Exporta a cidade 3D (projeto mapa-3d-rio-do-sul) para os arquivos leves do site.
-python -X utf8 _scripts/exportar.py [relevo entorno predios arvores agua fachada ruas fotos vias]   (sem argumento faz tudo)
+python -X utf8 _scripts/exportar.py [relevo entorno predios arvores agua fachada ruas fotos vias malha]   (sem argumento faz tudo)
 Coordenadas: metros, x = leste, y = norte, origem no centro da cena (UTM 22S 633603, 6989862). Arquivos .bin = gzip."""
 import gzip, io, json, math, sys, urllib.request
 from pathlib import Path
@@ -12,7 +12,7 @@ FONTE = AQUI.parent / "Instagram inova" / "reels_2027-01" / "mapa-3d-rio-do-sul"
 D = AQUI / "site" / "dados"; F = AQUI / "site" / "fotos"; CACHE = AQUI / "cache"
 for p in (D, F, CACHE): p.mkdir(parents=True, exist_ok=True)
 R, CX, CY = 5200, 633603, 6989862
-fazer = set(sys.argv[1:]) or {"relevo", "entorno", "predios", "arvores", "agua", "fachada", "ruas", "fotos", "vias"}
+fazer = set(sys.argv[1:]) or {"relevo", "entorno", "predios", "arvores", "agua", "fachada", "ruas", "fotos", "vias", "malha"}
 UNI = dict(urbana=(1098, -521), tec=(-560, -436), sede=(-1000, 2550))
 
 def grava(nome, *partes):
@@ -116,3 +116,255 @@ if "vias" in fazer:      # ruas com largura em volta dos pontos marcados: o site
                 l.append(["service", w, 1, 0, [float(v) for a in q.split() for v in a.split(",")]])
         sai[nome] = dict(c=[cx, cy, m], v=l); print(nome, len(l))
     (D / "vias.json").write_text(json.dumps(sai, separators=(",", ":")), encoding="utf8")
+
+if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400 m baixados sob demanda (site/malha.js)
+    import re
+    from collections import defaultdict
+    from rasterio.warp import transform
+    LM = 400
+    LARGM = dict(trunk=11, primary=10, secondary=10, tertiary=9, unclassified=7.5, residential=7.5, living_street=7.5, service=4.5, pedestrian=5, track=3, trunk_link=6, primary_link=6, secondary_link=6.5, tertiary_link=6)
+    TIPOS = list(LARGM); GRANDE = ("trunk", "primary", "secondary", "tertiary")
+    osm = json.load(open(FONTE / "osm.json", encoding="utf8"))["elements"]
+    vs = [e for e in osm if e["type"] == "way" and e.get("tags", {}).get("highway") in LARGM and e["tags"].get("area") != "yes"]
+    ids, pos = [], {}
+    for e in vs:
+        for i, p in zip(e["nodes"], e["geometry"]):
+            if i not in pos: pos[i] = (p["lon"], p["lat"]); ids.append(i)
+    X, Y = transform("EPSG:4326", "EPSG:32722", [pos[i][0] for i in ids], [pos[i][1] for i in ids])
+    pos = {i: (a - CX, b - CY) for i, a, b in zip(ids, X, Y)}
+    W = []
+    for e in vs:
+        t = e["tags"]; h = t["highway"]; s = t.get("surface")
+        piso = 1 if s in ("sett", "paving_stones", "pebblestone", "cobblestone") else 2 if s in ("unpaved", "gravel", "dirt", "ground", "compacted", "fine_gravel", "earth") or h == "track" else 0
+        larg = LARGM[h]
+        try: larg = min(14, max(3, float(t["width"])))
+        except (KeyError, ValueError): pass
+        W.append(dict(n=e["nodes"], p=[pos[i] for i in e["nodes"]], h=h, w=larg, piso=piso, mao=1 if t.get("oneway") == "yes" or t.get("junction") == "roundabout" else 0, nome=t.get("name"), ar=1 if ("bridge" in t and t["bridge"] != "no") or ("tunnel" in t and t["tunnel"] != "no") else 0, rot=t.get("junction") == "roundabout"))
+    braços = defaultdict(list)          # nó -> [(via, índice, vizinho)]
+    for k, w in enumerate(W):
+        for i, no in enumerate(w["n"]):
+            for j in (i - 1, i + 1):
+                if 0 <= j < len(w["n"]): braços[no].append((k, i, j))
+    cruz = {no for no, l in braços.items() if len(l) >= 3}
+    # área urbana: pelo menos 3 prédios a menos de 60 m
+    from scipy.spatial import cKDTree
+    c_ = np.load(FONTE / "foto.npz"); n_ = c_["n"]; off = np.r_[0, np.cumsum(n_)[:-1]]; cen = np.add.reduceat(c_["P"], off) / n_[:, None]; arv = cKDTree(cen)
+    urbano = lambda a, b: len(arv.query_ball_point(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 60)) >= 3
+    def direcao(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]; d = math.hypot(dx, dy) or 1; return dx / d, dy / d
+    def anda(k, i, passo, dist):
+        """ponto a `dist` metros do vértice i da via k, andando no sentido `passo`; devolve ponto, direção e quanto andou"""
+        p = W[k]["p"]; feito = 0; u = (1, 0); a = p[i]
+        while 0 <= i + passo < len(p):
+            a, b = p[i], p[i + passo]; d = math.dist(a, b); u = direcao(a, b) if d > .01 else u
+            if feito + d >= dist: return (a[0] + u[0] * (dist - feito), a[1] + u[1] * (dist - feito)), u, dist
+            feito += d; i += passo
+        return p[i], u, feito
+    def ate_cruz(k, i, passo):
+        p = W[k]["p"]; n = W[k]["n"]; feito = 0
+        while 0 <= i + passo < len(p):
+            feito += math.dist(p[i], p[i + passo]); i += passo
+            if n[i] in cruz: return feito, n[i]
+        return 1e9, None
+    def meia_outra(no, k):
+        u = None
+        for a, i, j in braços[no]:
+            if a == k: u = direcao(W[a]["p"][i], W[a]["p"][j])
+        r = 0
+        for a, i, j in braços[no]:
+            v = direcao(W[a]["p"][i], W[a]["p"][j])
+            if u is None or abs(u[0] * v[0] + u[1] * v[1]) < .8: r = max(r, W[a]["w"] / 2)
+        return r or 3.75
+    # nomes e esquinas (cruzamentos agrupados a 18 m com dois ou mais nomes)
+    # placa só com nome de rua: via `service` costuma levar nome de estacionamento ou de estabelecimento
+    DE_RUA = re.compile(r"(rua|beco|travessa|servidão|ladeira|alameda|estrada|avenida|rodovia|praça|largo)\b", re.I)     # via de serviço só leva placa se o nome for de logradouro
+    for w in W: w["rua"] = w["nome"] if w["nome"] and (w["h"] not in ("service", "track") or DE_RUA.match(w["nome"])) and "estacionamento" not in w["nome"].lower() else None
+    nomes = sorted({w["nome"] for w in W if w["nome"]}); nid = {n: i for i, n in enumerate(nomes)}
+    grupos = []; gg = defaultdict(list)
+    for no in sorted(cruz):
+        x, y = pos[no]; achou = None
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                for g in gg[(int(x // 40) + a, int(y // 40) + b)]:
+                    if not achou and math.dist((x, y), grupos[g][0]) < 18: achou = g
+        if achou is None: gg[(int(x // 40), int(y // 40))].append(len(grupos)); grupos.append([(x, y), [no]])
+        else: grupos[achou][1].append(no)
+    esquinas, juntas = [], []
+    viz = defaultdict(list)
+    for no in cruz: viz[(int(pos[no][0] // 20), int(pos[no][1] // 20))].append(no)
+    for _, nos_ in grupos:
+        quais = {}; meia = 0; multi = []
+        for no in nos_:
+            aqui = set()
+            for k, i, j in braços[no]:
+                w = W[k]; meia = max(meia, w["w"] / 2)
+                if w["rua"]:
+                    aqui.add(w["rua"]); u = direcao(w["p"][i], w["p"][j]); quais.setdefault(w["rua"], round(math.degrees(math.atan2(u[1], u[0])) % 180))
+            if len(aqui) >= 2: multi.append(no)
+        x = sum(pos[n][0] for n in nos_) / len(nos_); y = sum(pos[n][1] for n in nos_) / len(nos_)
+        juntas.append((x, y, meia + max(math.dist((x, y), pos[n]) for n in nos_)))
+        # rua que passa colada no cruzamento mas caiu em outro grupo (cruzamento largo ou desencontrado): o nome dela entra na placa
+        for no in nos_:
+            for gx in (-1, 0, 1):
+                for gy in (-1, 0, 1):
+                    for o_ in viz.get((int(pos[no][0] // 20) + gx, int(pos[no][1] // 20) + gy), ()):
+                        k, i, j = braços[o_][0]
+                        if math.dist(pos[no], pos[o_]) < 14:
+                            for k, i, j in braços[o_]:
+                                w = W[k]
+                                if w["rua"] and len(quais) >= 1: u = direcao(w["p"][i], w["p"][j]); quais.setdefault(w["rua"], round(math.degrees(math.atan2(u[1], u[0])) % 180))
+        if len(quais) >= 2 and not all(W[k]["ar"] for no in nos_ for k, _, _ in braços[no]):
+            q = multi[0] if multi else nos_[0]
+            esquinas.append((pos[q][0], pos[q][1], list(quais.items())[:4]))
+    unicas = []          # mesmos nomes a menos de 35 m: uma placa só
+    for e in sorted(esquinas, key=lambda e: -len(e[2])):
+        n_ = {n for n, _ in e[2]}
+        if not any(n_ <= {n for n, _ in f[2]} and math.dist(e[:2], f[:2]) < 35 for f in unicas): unicas.append(e)
+    esquinas = unicas
+    # pontos de sinalização (nós do OSM) -> geometria pronta: onde fica na rua, para onde vai quem lê, meia largura
+    nos = json.load(open(CACHE / "cidade" / "nos.json", encoding="utf8"))
+    seg = [(k, i) for k, w in enumerate(W) if not w["ar"] for i in range(len(w["p"]) - 1)]
+    cel = defaultdict(list)
+    for k, i in seg:
+        a, b = W[k]["p"][i], W[k]["p"][i + 1]
+        for gx in range(int(min(a[0], b[0]) // 50), int(max(a[0], b[0]) // 50) + 1):
+            for gy in range(int(min(a[1], b[1]) // 50), int(max(a[1], b[1]) // 50) + 1): cel[(gx, gy)].append((k, i))
+    def perto(x, y, raio, serve=lambda w: True):
+        m = None
+        for gx in range(int((x - raio) // 50), int((x + raio) // 50) + 1):
+            for gy in range(int((y - raio) // 50), int((y + raio) // 50) + 1):
+                for k, i in cel.get((gx, gy), ()):
+                    if not serve(W[k]): continue
+                    a, b = W[k]["p"][i], W[k]["p"][i + 1]; dx, dy = b[0] - a[0], b[1] - a[1]; t = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+                    d = math.dist((x, y), (a[0] + dx * t, a[1] + dy * t))
+                    if d < raio and (not m or d < m[0]): m = (d, k, i, t, (a[0] + dx * t, a[1] + dy * t), direcao(a, b))
+        return m
+    ang = lambda u: round(math.degrees(math.atan2(u[1], u[0])) % 360)
+    PLACA = {"stop": 1, "give_way": 2, "traffic_signals": 3}
+    postes, faixas, lombadas, onibus = [], [], [], []   # postes: (x, y, rumo de quem lê, meia largura, tipo)
+    pontes = [(w["p"][i], w["p"][i + 1]) for w in W if w["ar"] for i in range(len(w["p"]) - 1)]
+    def na_ponte(x, y):
+        for a, b in pontes:
+            dx, dy = b[0] - a[0], b[1] - a[1]; f = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+            if math.dist((x, y), (a[0] + dx * f, a[1] + dy * f)) < 5: return True
+        return False
+    def poe_poste(x, y, u, meia, tipo):
+        if any(na_ponte(x - u[0] * d_, y - u[1] * d_) for d_ in range(0, 36, 5)): return      # a ponte não existe no site: nada de sinal virado para o rio
+        a = ang(u)
+        for q in postes:
+            if q[4] == tipo and math.dist((x, y), q[:2]) < (9 if tipo == 3 else 7) and abs((q[2] - a + 180) % 360 - 180) < 40: return
+        postes.append((x, y, a, meia, tipo))
+    for p in nos:
+        t = p["t"]; hw = t.get("highway"); tipo = PLACA.get(hw)
+        if tipo:
+            m = perto(p["x"], p["y"], 6)
+            if not m: continue
+            _, k, i, f, q, u = m; w = W[k]
+            if tipo == 3 and p["id"] in cruz:      # semáforo no meio do cruzamento: um por aproximação
+                for a, i0, j in braços[p["id"]]:
+                    v = W[a]
+                    if v["mao"] and j > i0: continue      # braço de saída de mão única
+                    meio = meia_outra(p["id"], a); pt, d_, andou = anda(a, i0, j - i0, meio + 2)
+                    if andou < 3 or v["ar"]: continue
+                    poe_poste(pt[0], pt[1], (-d_[0], -d_[1]), v["w"] / 2, 3)
+                continue
+            i0 = i if f < .5 else i + 1
+            def lado(passo):
+                d, no = ate_cruz(k, i0, passo); return d
+            dirt = t.get("direction") or t.get("traffic_signals:direction")
+            if w["mao"]: sent = [1]
+            elif dirt == "forward": sent = [1]
+            elif dirt == "backward": sent = [-1]
+            else:
+                a_, b_ = lado(1), lado(-1)
+                sent = [1, -1] if tipo == 3 and min(a_, b_) > 40 else [1 if a_ <= b_ else -1]
+            for s in sent: poe_poste(q[0], q[1], (u[0] * s, u[1] * s), w["w"] / 2, tipo)
+        elif hw == "crossing":
+            if t.get("crossing") in ("unmarked", "no") or t.get("crossing:markings") == "no": continue
+            m = perto(p["x"], p["y"], 5)
+            if m: faixas.append((m[4][0], m[4][1], ang(m[5]), W[m[1]]["w"] / 2, 1 if t.get("traffic_calming") == "table" else 0, 0))
+        elif "traffic_calming" in t:
+            m = perto(p["x"], p["y"], 5)
+            if m: lombadas.append((m[4][0], m[4][1], ang(m[5]), W[m[1]]["w"] / 2, 1 if t["traffic_calming"] == "table" else 0))
+    n_osm = len(faixas)
+    for no in sorted(cruz):     # faixas nos cruzamentos principais (ilustrativas): dois ou mais braços de via grande
+        if sum(W[k]["h"] in GRANDE[1:] for k, _, _ in braços[no]) < 3: continue
+        for k, i, j in braços[no]:
+            w = W[k]
+            if w["ar"] or w["h"] not in GRANDE[1:] or w["rot"]: continue
+            meio = meia_outra(no, k); d0 = meio + 3.4; pt, u, andou = anda(k, i, j - i, d0); resto, _ = ate_cruz(k, i, j - i)
+            if andou < d0 or resto < d0 + 5: continue
+            if any(math.dist(pt, f[:2]) < 16 for f in faixas) or any(math.dist(pt, pos[c]) < meio + 1.5 for c in cruz if abs(pos[c][0] - pt[0]) < 12 and abs(pos[c][1] - pt[1]) < 12 and c != no): continue
+            faixas.append((pt[0], pt[1], ang(u), w["w"] / 2, 0, 1))
+    for p in sorted(nos, key=lambda p: p["t"].get("highway") != "bus_stop"):
+        t = p["t"]
+        if not (t.get("highway") == "bus_stop" or t.get("public_transport") == "platform"): continue
+        m = perto(p["x"], p["y"], 18, lambda w: w["h"] not in ("service", "track", "pedestrian"))
+        if not m: continue
+        d, k, i, f, q, u = m; lado = 1 if d < 1 else (1 if u[0] * (p["y"] - q[1]) - u[1] * (p["x"] - q[0]) > 0 else -1)
+        if d < 1: lado = -1        # ponto marcado no eixo: fica à direita do sentido da via
+        if any(math.dist(q, o[:2]) < 22 and o[4] == lado for o in onibus): continue
+        onibus.append((q[0], q[1], ang(u), W[k]["w"] / 2, lado, 0 if t.get("shelter") == "no" else 1))
+    # o que as áreas feitas à mão já puseram (para não duplicar)
+    am = json.loads(re.search(r"const D = (\{.*\});", (AQUI / "site" / "america.js").read_text(encoding="utf8")).group(1))
+    # blocos
+    blocos = defaultdict(lambda: dict(n=[], v=[], e=[], j=[], s=[], f=[], l=[], o=[]))
+    onde = lambda x, y: (int(x // LM), int(y // LM))
+    def nome_local(b, n):
+        if n not in b["n"]: b["n"].append(n)
+        return b["n"].index(n)
+    d = lambda v: int(round(v * 10))
+    for w in W:
+        p = w["p"]; segs = []
+        for i in range(len(p) - 1):
+            a, b = p[i], p[i + 1]; urb = 1 if urbano(a, b) else 0
+            for gx in range(int((min(a[0], b[0]) - 30) // LM), int((max(a[0], b[0]) + 30) // LM) + 1):
+                for gy in range(int((min(a[1], b[1]) - 30) // LM), int((max(a[1], b[1]) + 30) // LM) + 1): segs.append(((gx, gy), urb, i))
+        por = defaultdict(list)
+        for ch, urb, i in segs: por[ch].append((i, urb))
+        for (gx, gy), l in por.items():
+            corrida = []
+            def fecha():
+                if corrida: blocos[(gx, gy)]["v"].append([TIPOS.index(w["h"]), d(w["w"]), w["piso"], w["mao"], w["ar"] | corrida[0][1] << 1] + [c for q in p[corrida[0][0]:corrida[-1][0] + 2] for c in (d(q[0] - gx * LM), d(q[1] - gy * LM))])
+            for i, urb in l:
+                if corrida and (i != corrida[-1][0] + 1 or urb != corrida[-1][1]): fecha(); corrida = []
+                corrida.append((i, urb))
+            fecha()
+    def rel(x, y):
+        gx, gy = onde(x, y); return blocos[(gx, gy)], d(x - gx * LM), d(y - gy * LM)
+    for x, y, l in esquinas:
+        b, a, c = rel(x, y); b["e"].append([a, c] + [v for n, g in l for v in (nome_local(b, n), g)])
+    for x, y, r in juntas:
+        b, a, c = rel(x, y); b["j"] += [a, c, d(r)]
+    for x, y, g, m, tipo in postes:
+        b, a, c = rel(x, y); b["s"] += [a, c, g, d(m), tipo]
+    for x, y, g, m, mesa, extra in faixas:
+        b, a, c = rel(x, y); b["f"] += [a, c, g, d(m), mesa, extra]
+    for x, y, g, m, mesa in lombadas:
+        b, a, c = rel(x, y); b["l"] += [a, c, g, d(m), mesa]
+    for x, y, g, m, lado, abrigo in onibus:
+        b, a, c = rel(x, y); b["o"] += [a, c, g, d(m), lado, abrigo]
+    saida = D / "malha"; saida.mkdir(exist_ok=True)
+    for f in saida.glob("*.json"): f.unlink()
+    tot = maior = 0; lista = []
+    for (gx, gy), b in sorted(blocos.items()):
+        if not b["v"]: continue
+        s = json.dumps(b, ensure_ascii=False, separators=(",", ":")); (saida / f"{gx}_{gy}.json").write_text(s, encoding="utf8"); n = len(s.encode()); tot += n; maior = max(maior, n); lista.append(f"{gx}_{gy}")
+    b = gzip.decompress((D / "arvores.bin").read_bytes()); na = int(np.frombuffer(b, np.uint32, 1)[0]); o_ = 4 + 2705 * 4
+    def le_(o):
+        h = np.frombuffer(b, np.uint8, na, o).astype(np.uint32); l = np.frombuffer(b, np.uint8, na, o + na).astype(np.uint32); return (np.cumsum((h << 8) | l) & 65535) / 6 - R
+    ax, ay = le_(o_), le_(o_ + 2 * na); sem = []
+    for x, y in zip(ax.tolist(), ay.tolist()):
+        achou = False
+        for gx in range(int((x - 9) // 50), int((x + 9) // 50) + 1):
+            for gy in range(int((y - 9) // 50), int((y + 9) // 50) + 1):
+                for k, i in cel.get((gx, gy), ()):
+                    a, c_ = W[k]["p"][i], W[k]["p"][i + 1]; dx, dy = c_[0] - a[0], c_[1] - a[1]; f = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+                    if math.hypot(x - a[0] - dx * f, y - a[1] - dy * f) < W[k]["w"] / 2 + .8: achou = True; break
+                if achou: break
+            if achou: break
+        if achou: sem += [round(x, 1), round(y, 1)]
+    (saida / "sem_arvore.json").write_text(json.dumps(sem, separators=(",", ":")), encoding="utf8"); print("árvores na pista ou a menos de 0,8 m:", len(sem) // 2, "de", na)
+    ja = dict(placas=[[round(v[0], 1), round(v[1], 1)] for v in am["placas"]], onibus=[[round(v[0], 1), round(v[1], 1)] for v in am["onib"]])
+    (saida / "indice.json").write_text(json.dumps(dict(lado=LM, blocos=lista, ja=ja), separators=(",", ":")), encoding="utf8")
+    print(f"malha: {len(lista)} blocos, {tot/1e6:.2f} MB, maior {maior/1e3:.0f} kB; esquinas {len(esquinas)}, postes de sinal {len(postes)} (pare/preferência/semáforo {[sum(p[4]==i for p in postes) for i in (1,2,3)]}), faixas {n_osm} do OSM + {len(faixas)-n_osm}, lombadas {len(lombadas)}, ônibus {len(onibus)}")
