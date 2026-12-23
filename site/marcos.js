@@ -244,7 +244,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
   O = obra(-1063.3, 2741.2, Math.atan2(.699, .716)); ginasio(O, 52.5, 39); poe(O); bate(O, -27, 27, -19.5, 19.5, 8); bate(O, -27, 27, -13, 13, 12);
 
   // Centro, praça, pista de skate e rua em volta dos pontos (centro.js)
-  const maisPlacas = extra({ obra, poe, bate, troca, placas, cena, solta: () => { mat = material(); grupo = []; } });
+  const maisPlacas = extra({ obra, poe, bate, bateP: (r, zTopo) => registra(r, zTopo), troca, placas, cena, solta: () => { mat = material(); grupo = []; } });
 
   // placas com o logo oficial do IFC
   const LOGO = logo.width / logo.height, tex = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; }, tela = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return tex(new THREE.CanvasTexture(c)); };
