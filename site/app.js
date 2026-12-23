@@ -485,7 +485,9 @@ function alvosMarca() {              // onde o cocô pode grudar: prédios, obra
   if (!alvosP) { alvosP = []; cena.traverse(m => { if (m.isMesh && m.geometry.attributes.position && (m.geometry.attributes.aCor || m.renderOrder >= .5 && m.renderOrder <= .6)) alvosP.push(m); }); for (const q of quadras) if (q.predios && !alvosP.includes(q.predios)) alvosP.push(q.predios); } return alvosP;
 }
 function solta() {
-  if (!meuDrone?.solta || !voando || tempo.value - ultima < .22) return; ultima = tempo.value; meuDrone.solta(); som.abre(); som.solta(); som.bicho?.(piloto); const s = Math.sin(drone.rumo), c = Math.cos(drone.rumo); marcasP.solta(drone.x + s * .45, drone.y - c * .45, drone.z - .3, vel.x, vel.y, drone.vz);
+  if (!meuDrone?.solta || !voando || tempo.value - ultima < .22) return; ultima = tempo.value; meuDrone.solta(); som.abre(); som.solta(); som.bicho?.(piloto); const s = Math.sin(drone.rumo), c = Math.cos(drone.rumo);
+  const k = Math.min(.2, 3 / (Math.hypot(vel.x, vel.y) || 1));   // leva só um pouco do embalo: se levasse tudo, passaria na frente da ave quando ela freia
+  marcasP.solta(drone.x + s * .45, drone.y - c * .45, drone.z - .3, vel.x * k, vel.y * k, Math.min(0, drone.vz));
 }
 const contaMarcas = () => { $('coco').textContent = marcasP.total ? `Cocô ${marcasP.total}` : 'Cocô'; };
 let transito = null;
