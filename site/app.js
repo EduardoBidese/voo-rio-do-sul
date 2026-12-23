@@ -116,6 +116,15 @@ vec3 fotoEm(vec2 p){
 // ---------- cena ----------
 const render = new THREE.WebGLRenderer({ canvas: $('tela'), antialias: true, powerPreference: 'high-performance' });
 render.toneMapping = THREE.NoToneMapping; render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap;
+// o aparelho tirou a placa de vídeo (falta de memória, troca de aplicativo): as fotos já foram soltas do processador, então recarrega.
+// Sozinho uma vez; se cair de novo em seguida, espera o toque.
+$('tela').addEventListener('webglcontextlost', () => {
+  render.setAnimationLoop(null);
+  let antes = 0; try { antes = +sessionStorage.getItem('vooPerdeu') || 0; sessionStorage.setItem('vooPerdeu', Date.now()); } catch { antes = Date.now(); }
+  if (Date.now() - antes > 120000) return location.reload();
+  const b = document.createElement('button'); b.id = 'perdeu'; b.textContent = 'A imagem parou por falta de memória gráfica. Toque para recarregar.'; b.onclick = () => location.reload();
+  b.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(320px,86vw);padding:18px;background:#141d23'; document.body.append(b);
+});
 const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 1, 42000); cam.rotation.order = 'YXZ';
 cena.add(new THREE.HemisphereLight(0xdfeaff, 0x9a917c, 1.25));
 const sol = new THREE.DirectionalLight(0xfff2dc, 3.0); sol.castShadow = true; sol.shadow.mapSize.set(Q.sombra, Q.sombra); sol.shadow.bias = -.0006; sol.shadow.normalBias = .5;
@@ -368,7 +377,7 @@ let baixando = 0;
 function soltaFoto(q) { q.u.uMix.value = 0; q.u.uFoto.value = texBase; q.tex.dispose(); q.tex.image.close?.(); q.tex = null; q.foto = 0; }
 async function carregaFoto(q) {
   q.foto = 1; baixando++;
-  try { const n = `fotos/${q.q % NQ}_${q.q / NQ | 0}.webp`, img = await bitmap(n, TOQUE ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}); q.tex = textura(img); render.initTexture(q.tex); q.u.uFoto.value = q.tex; q.foto = 2; }
+  try { const n = `fotos/${q.q % NQ}_${q.q / NQ | 0}.webp`, img = await bitmap(n, TOQUE ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}); q.tex = textura(img); render.initTexture(q.tex); img.close?.(); q.u.uFoto.value = q.tex; q.foto = 2; }
   catch (e) { q.foto = 0; q.falhou = (q.falhou || 0) + 1; } baixando--;
 }
 function atualizaDetalhe() {
@@ -561,7 +570,7 @@ function confereZonas(h, predios, vias) {
 async function inicio() {
   progresso(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap('fotos/base.webp'), bitmap('dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
-  imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); Z = planos(zz, 0, 1301, 1301);
+  imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); fc.close?.(); fm.close?.(); Z = planos(zz, 0, 1301, 1301);
   escava(Z, zBase); montaRelevo(); await respira(); montaEntorno(en); const vias = JSON.parse(vi), zonasLista = poeZonas(JSON.parse(zo)); zonasLista.forEach((z, i) => { for (const k of z.generos) DONOS.set(k, [...(DONOS.get(k) || []), i]); });
   { const iguais = new Map(); let dobrados = 0; for (const [k, ds] of DONOS) { if (ds.length > 1) dobrados++; const c = ds.join(); if (iguais.has(c)) DONOS.set(k, iguais.get(c)); else iguais.set(c, ds); } if (dobrados) console.warn(`${dobrados} prédios genéricos reivindicados por duas zonas`); }
   const kit = montaMarcos({ extra: k => { const r = montaCentro(chao)(k); montaSede({ chao })(k); return r; }, cena, chao, remendo, logo: lg, aniso: Q.aniso, render, ladoOc: TOQUE ? 512 : 1024, taps: TOQUE ? 6 : 12, registra: (r, zt) => { registra(r, zt); feitos.push({ r, m: meio(r) }); } }); Object.assign(pilotos, { drone: criaDrone(remendo), capivara: criaCapivara(remendo), pombo: criaPombo(remendo), jacu: criaJacu(remendo) }); for (const k in pilotos) cena.add(pilotos[k].G); trocaPiloto(piloto, false);
