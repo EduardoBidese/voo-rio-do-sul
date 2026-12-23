@@ -17,6 +17,7 @@ const LUGARES = {
   prefeitura:  { nome: 'Prefeitura', x: 541, y: -983, dist: 31, alt: 9, az: 114, pino: 19 },
   estatua:     { nome: 'Estátua do fundador', x: 548.2, y: -992.7, dist: 8.5, alt: 3.9, az: 97, perto: 1 },
   praca:       { nome: 'Praça Ermembergo Pellizzetti', x: 712, y: -975, dist: 88, alt: 36, az: 196, pino: 24 },
+  calcadao:    { nome: 'Calçadão Osny Gonçalves', x: 563, y: -1070, dist: 72, alt: 28, az: 356, pino: 16 },
   musico:      { nome: 'Vilson, o cantor', x: 707.05, y: -986.18, dist: 2.9, alt: 2, az: 68, perto: 1, mira: .75 },
   catedral:    { nome: 'Catedral São João Batista', x: 745, y: -869, dist: 105, alt: 42, az: 268, pino: 57 },
   urbana:      { nome: 'Unidade Urbana',      x: 1080,  y: -525,  dist: 78,  alt: 30, az: 262, ifc: 1, pino: 33 },
