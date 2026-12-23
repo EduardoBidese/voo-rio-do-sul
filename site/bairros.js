@@ -16,6 +16,7 @@ export const MODULOS = {
   concordia: ['Concordia', () => import('./concordia.js')],
   postos: ['Postos', () => import('./postos.js')],          // um por posto (PARTES)
   z01: ['Z01', () => import('./z01.js')],            // Centro: Avenida Oscar Barcelos, Praça Nereu Ramos, ponte Curt Hering
+  z02: ['Z02', () => import('./z02.js')],                   // Centro: Avenida 7 de Setembro
   z03: ['Z03', () => import('./z03.js')],                    // Canoas: Rodovia Ingo Hering
 };
 
