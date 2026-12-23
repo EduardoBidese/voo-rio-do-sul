@@ -115,6 +115,7 @@ vec3 fotoEm(vec2 p){
 
 // ---------- cena ----------
 const render = new THREE.WebGLRenderer({ canvas: $('tela'), antialias: true, powerPreference: 'high-performance' });
+render.debug.checkShaderErrors = new URLSearchParams(location.search).has('depura');   // conferir sombreador trava ~0,6 s na primeira zona; ?depura religa
 render.toneMapping = THREE.NoToneMapping; render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap;
 // o aparelho tirou a placa de vídeo (falta de memória, troca de aplicativo): as fotos já foram soltas do processador, então recarrega.
 // Sozinho uma vez; se cair de novo em seguida, espera o toque.
