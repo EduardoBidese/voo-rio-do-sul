@@ -82,9 +82,10 @@ function corpo(G, pol, z0, H, cor, telhado, { mureta = .7, maq = 2 } = {}) {
 }
 
 // ---------- prédios, um a um (E = leste, W = oeste) ----------
-function predios(N, S) {
+function* predios(N, S) {
   const F = (a, b) => frente(a, b, chaoP((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)), fecha = (G, f) => G.junta(f.O);
   BP([[545, -1042], [553, -1042], [553, -1050], [545, -1050]], 0);   // tira um prédio genérico que não existe mais no calçamento (topo no nível do mar: não colide)
+  yield;
   // E1: papelaria de esquina com a Alameda, ocre, um andar acima do térreo
   { const f = F([568, -1015.5], [569, -1036]), { w, L } = f, H = 8, OCRE = [206, 158, 74]; corpo(N, [[568, -1015.5], [569, -1036], [583, -1036], [581.5, -1014]], f.O.z0, H, OCRE, [132, 96, 78]);
     vitrine(f, .4, 6.2, { aro: AMAR, tipo: 'loja' }); vitrine(f, 7, 12.8, { aro: AMAR, tipo: 'loja', porta: .3 }); vitrine(f, 13.6, L - .4, { aro: AMAR, porta: .7 }); for (const u of [6.2, 12.8]) w.caixa(u, u + .8, -.6, 3.1, 0, .12, AMAR);
@@ -92,28 +93,33 @@ function predios(N, S) {
     for (let k = 0; k < 7; k++) janela(w, .7 + k * 2.85, 2.8 + k * 2.85, 5.1, 6.65, { mont: 2, ver: 1, quadro: MADE }); w.caixa(0, L, 4.6, 4.75, 0, .25, BRA); w.caixa(0, L, H - .4, H, 0, .25, BRA); w.ar(3.17, 5.2); w.ar(14.57, 5.2);
     const g = frente([581.5, -1014], [568, -1015.5], f.O.z0), v = g.w, M = g.L; vitrine(g, .6, 6.4, { aro: AMAR, porta: .6, tipo: 'loja' }); vitrine(g, 7.2, M - .5, { aro: AMAR, porta: .4 }); placaFach(v, .4, M - .4, 3.25, 4.35, .3, 'LIVRARIA'); for (let k = 0; k < 4; k++) janela(v, .9 + k * 3.2, 3.1 + k * 3.2, 5.1, 6.65, { mont: 2, ver: 1, quadro: MADE }); v.caixa(0, M, H - .4, H, 0, .25, BRA);
     N.junta(g.O); fecha(N, f); }
+  yield;
   // E2: loja dos arcos: pele de vidro quase preto, muitos arcos brancos finos que se cruzam, faixa estreita alaranjada no lado sul
   { const f = F([569, -1036], [570.7, -1050]), { w, L } = f, H = 14, PTO = [20, 24, 30]; corpo(N, [[569, -1036], [570.7, -1050], [585.5, -1050], [584, -1036]], f.O.z0, H, [44, 44, 48], [168, 168, 170]);
     w.placa(.15, L - 1, 4.3, H - .25, .05, PTO, VIDRO); for (let u = .15; u <= L - .9; u += (L - 1.15) / 10) w.caixa(u - .015, u + .015, 4.3, H - .25, .05, .08, [52, 56, 62]); for (const z of [6.7, 9.2, 11.7]) w.caixa(.15, L - 1, z, z + .03, .05, .08, [52, 56, 62]);
     const m = (L - 1.45) / 7; for (let k = 0; k < 6; k++) { const u0 = .3 + k * m, P = t => [u0 + 2 * m * t, 4.45 + 7.6 * Math.sin(Math.PI * t) ** .6]; for (let i = 0; i < 20; i++) w.barra(...P(i / 20), ...P((i + 1) / 20), .06, .1 + k * .004, .17 + k * .004, BRA); }
     w.caixa(L - .95, L, -.5, H, 0, .16, [204, 118, 62]); w.caixa(.1, L - .95, 4.25, 4.45, 0, .2, BRA);
     w.caixa(0, L - .95, 3.35, 4.25, 0, .3, PRETO); placaFach(w, 3.8, 9.2, 3.45, 4.15, .34, 'MODA & CIA'); marquise(w, .3, L - 1, 3.1, 1.3, CINZAC, PRETO); vitrine(f, .4, 6.4, { aro: PRETO, porta: .8 }); vitrine(f, 6.8, L - 1.2, { aro: PRETO, porta: .22 }); fecha(N, f); }
+  yield;
   // E3: prédio estreito creme com janelas altas
   { const f = F([570.7, -1050], [571.2, -1056.6]), { w, L } = f, H = 11; corpo(N, [[570.7, -1050], [571.2, -1056.6], [585, -1056.6], [585, -1050]], f.O.z0, H, CREME, [190, 112, 66], { maq: 1 });
     vitrine(f, .25, L - .25, { aro: MADE, tipo: 'loja', porta: .72 }); placaFach(w, .3, L - .3, 3.15, 4.05, .2, 'CAFÉ'); toldo(w, .2, L - .2, 3.05, [132, 44, 40], 1.1, 1);
     for (const z of [4.6, 7.4]) for (let k = 0; k < 3; k++) janela(w, .55 + k * 2.05, 1.85 + k * 2.05, z, z + 2, { mont: 1, ver: 1, quadro: MADE }); for (const u of [0, 2.2, 4.35, L - .25]) w.caixa(u, u + .25, 4.2, H - .3, 0, .14, BRA); w.caixa(0, L, H - .45, H, 0, .3, BRA); fecha(N, f); }
+  yield;
   // E4: farmácia, branca, janelas verticais entre pilastras, toldos azuis
   { const f = F([571.2, -1056.6], [571.7, -1068]), { w, L } = f, H = 12.4; corpo(N, [[571.2, -1056.6], [571.7, -1068], [586, -1068], [586, -1056.6]], f.O.z0, H, BRA, [196, 116, 62]);
     vitrine(f, .3, 4, { aro: AZUL, tipo: 'loja' }); vitrine(f, 4.4, 7.4, { aro: AZUL, porta: .5, tipo: 'loja' }); vitrine(f, 7.8, L - .3, { aro: AZUL, tipo: 'loja' }); toldo(w, .2, 4.1, 3.3, AZUL, 1.3); toldo(w, 4.3, 7.5, 3.3, AZUL, 1.3); toldo(w, 7.7, L - .2, 3.3, AZUL, 1.3);
     placaFach(w, .4, L - .4, 3.55, 4.75, .22, 'FARMÁCIA');
     for (const z of [5.35, 7.95]) for (let k = 0; k < 9; k++) janela(w, .55 + k * 1.22, 1.2 + k * 1.22, z, z + 1.9, { mont: 0, ver: 1 }); for (let k = 0; k <= 9; k++) w.caixa(.3 + k * 1.22, .44 + k * 1.22, 5, 10.2, 0, .4, BRA); w.caixa(0, L, 10.2, 10.4, 0, .45, BRA);
     placaFach(w, 2.4, L - 2.4, 10.7, 12, .2, 'FARMÁCIA'); fecha(N, f); }
+  yield;
   // E5: cinza, com colunas no andar de cima, duas lojas
   { const f = F([571.7, -1068], [572.2, -1082.4]), { w, L } = f, H = 9.8; corpo(S, [[571.7, -1068], [572.2, -1082.4], [593, -1082.4], [593, -1068]], f.O.z0, H, CINZA, [96, 94, 98]);
     vitrine(f, .4, 4.2, { aro: PRETO, porta: .7, tipo: 'loja' }); vitrine(f, 4.8, 8.4, { aro: PRETO, porta: .3 }); vitrine(f, 9.6, L - .4, { aro: [200, 60, 50], tipo: 'loja', porta: .35 }); for (const u of [0, 4.3, 8.5, L - .5]) w.caixa(u, u + .5, -.5, 3.1, 0, .16, PRETO);
     placaFach(w, .25, 8.8, 3.2, 4.6, .3, 'ACESSÓRIOS'); placaFach(w, 9.3, L - .2, 3.3, 5, .34, 'LANCHES E SUCOS'); toldo(w, 9.4, L - .3, 3.2, AZUL, 1.2, 1);
     for (let k = 0; k < 6; k++) janela(w, .6 + k * 2.37, 2.1 + k * 2.37, 5.35, 7.6, { mont: 2, ver: 1, quadro: CINZAC }); for (let k = 0; k <= 6; k++) { const [x, y] = w.p(.25 + k * 2.32, 0, .3); f.O.tronco(x, y, .2, .17, 5, 7.9, 10, CINZAC); f.O.caixa(x - .24, x + .24, y - .24, y + .24, 7.9, 8.1, CINZAC); }
     w.caixa(0, L, 4.85, 5.05, 0, .55, CINZAC); w.caixa(0, L, 8.1, 8.45, 0, .55, CINZAC); w.caixa(0, L, H - .3, H, 0, .2, CINZAC); w.ar(3.4, 5.25); fecha(S, f); }
+  yield;
   // E6: salmão art déco, três vãos, sacadas curvas no do meio
   { const f = F([572.2, -1082.4], [572.7, -1095.4]), { w, L } = f, H = 11.8; corpo(S, [[572.2, -1082.4], [572.7, -1095.4], [594, -1095.4], [594, -1082.4]], f.O.z0, H, [238, 222, 200], [92, 92, 98]);
     for (const u of [0, 4.1, 8.6, L - .35]) w.caixa(u, u + .35, 3.9, H - .25, 0, .18, SALM); w.caixa(0, L, H - .6, H - .42, 0, .22, SALM); w.caixa(0, L, H, H + .18, -.1, .2, SALM); w.caixa(4.45, 8.6, H, H + .7, -.1, .15, SALM);
@@ -122,6 +128,7 @@ function predios(N, S) {
       for (let i = 0; i < 8; i++) { const [a, b] = [c[i], c[i + 1]], P = (q, dz) => w.p(q[0], z + dz, q[1]); f.O.pol([P(a, -.55), P(b, -.55), P(b, -.05), P(a, -.05)], BRA); f.O.pol([w.p(6.53, z - .55, .05), P(a, -.55), P(b, -.55)], SALM); tubo(f.O, P(a, .75), P(b, .75), .035, .035, PRETO, 4); tubo(f.O, P(a, -.05), P(a, .75), .018, .018, PRETO, 4); } w.caixa(4.5, 8.55, z + 1.8, z + 1.98, 0, .5, BRA); }
     vitrine(f, .4, 4.2, { aro: MADE, porta: .75 }); vitrine(f, 4.7, 8.4, { aro: MADE, porta: .5 }); vitrine(f, 8.9, L - .4, { aro: BRA, porta: .3, tipo: 'loja' }); for (const u of [0, 4.2, 8.45, L - .4]) w.caixa(u, u + .4, -.5, 3.15, 0, .14, SALM);
     marquise(w, 0, L, 3.2, 1.1, BRA, SALM); placaFach(w, .5, 8.2, 3.55, 4.35, .24, 'MODA FEMININA'); placaFach(w, 8.8, L - .5, 3.55, 4.35, .24, 'PRESENTES'); w.ar(9.9, 6.6); w.ar(2.3, 9.45); fecha(S, f); }
+  yield;
   // E7: torre branca da esquina (cerca de oito pavimentos), coluna de sacadas escuras, marquise larga
   { const f = F([572.7, -1095.4], [573.4, -1118.4]), { w, L } = f, H = 27; corpo(S, [[572.7, -1095.4], [573.4, -1118.4], [586, -1110], [586, -1095.4]], f.O.z0, H, BRA, [104, 104, 108], { mureta: 1 });
     w.caixa(7, 11.4, 4.6, H - 1.2, 0, .04, [58, 52, 50]); for (let z = 5; z < H - 2; z += 3) { janela(w, 7.5, 10.9, z + .1, z + 2.3, { mont: 2, quadro: CINZAC }); w.caixa(6.8, 11.6, z - .28, z, 0, 1.05, BRA); w.caixa(6.85, 11.55, z + 1.02, z + 1.09, 1, 1.05, PRETO); for (let u = 6.9; u < 11.6; u += .58) w.caixa(u - .015, u + .015, z, z + 1.02, 1.01, 1.04, PRETO);
@@ -130,6 +137,7 @@ function predios(N, S) {
     vitrine(f, 10.2, 15.7, { aro: AZUL, porta: .5 }); vitrine(f, 16.2, L - .4, { aro: AZUL, porta: .3, tipo: 'loja' }); toldo(w, 10, 15.9, 3.35, AZUL, 1.25); toldo(w, 16.1, L - .3, 3.35, AZUL, 1.25); placaFach(w, .7, 6, 4.05, 4.7, .2, 'PERFUMARIA'); placaFach(w, 13, 19, 4.05, 4.7, .2, 'CONSULTÓRIOS'); w.caixa(0, L, H - .4, H, 0, .25, CINZAC);
     const g = frente([573.4, -1118.4], [586, -1110], f.O.z0), v = g.w, M = g.L; vitrine(g, .6, 6.6, { aro: AZUL, porta: .7, tipo: 'loja' }); vitrine(g, 7.4, M - .6, { aro: ESC, porta: .4 }); marquise(v, 0, M, 3.75, 1.4); placaFach(v, 1.4, 6, 4.05, 4.75, .2, 'ÓTICA');
     for (let z = 5; z < H - 2; z += 3) for (let k = 0; k < 4; k++) janela(v, 1 + k * 3.55, 2.9 + k * 3.55, z + .8, z + 2.1, { mont: 1 }); v.caixa(0, M, H - .4, H, 0, .25, CINZAC); S.junta(g.O); S.junta(f.O); }
+  yield;
   // W1: galeria moderna ao norte: vidro em dois pisos, pilares pretos altos e cobertura metálica; a esquina norte é recuada (imagem recente)
   { const P = [[554.8, -1068], [554.2, -1054], [548.2, -1051], [546, -1046], [536, -1037]], z0 = chaoP(553, -1058), H = 8.4, GRAF = [38, 40, 44]; corpo(N, [...P, [535.5, -1046], [536, -1068]], z0, H, [214, 212, 206], [178, 180, 182], { mureta: .5, maq: 2 });
     for (let s = 0; s + 1 < P.length; s++) { const f = frente(P[s], P[s + 1], z0), { w, L } = f, n = Math.max(1, Math.round(L / 3.4));
@@ -140,16 +148,19 @@ function predios(N, S) {
       if (s === 0) placaFach(w, 3.6, 10.4, 3.72, 4.5, .66, 'MÓVEIS E DECORAÇÃO'); if (s === 2) placaFach(w, .8, L - .8, 3.72, 4.5, .66, 'MAGAZINE');   /* na frente dos pilares */
      
       N.junta(f.O); } }
+  yield;
   // W2: quatro lojas sob faixa de letreiros, andar de cima e platibanda alta com frisos
   { const f = F([555.5, -1090], [554.8, -1068]), { w, L } = f, H = 10.8; corpo(S, [[555.5, -1090], [554.8, -1068], [536.5, -1068], [537, -1090]], f.O.z0, H, [234, 230, 220], [178, 180, 182], { maq: 3 });
     [[.4, 5.4, 'CHOCOLATES', 'loja'], [5.8, 10.8, 'CELULARES', 'loja'], [11.2, 15.8, 'MODA CENTRO', 'moda'], [16.2, L - .4, 'PRODUTOS NATURAIS', 'loja']].forEach(([a, b, nome, tipo], i) => { vitrine(f, a, b, { aro: i === 2 ? PRETO : BRA, porta: i === 1 ? .5 : i % 2 ? .25 : .75, tipo }); placaFach(w, a - .1, b + .1, 3.4, 4.45, .4, nome); w.caixa(a - .4, a, -.5, 3.2, 0, .16, BRA); }); w.caixa(L - .4, L, -.5, 3.2, 0, .16, BRA);
     marquise(w, 0, L, 3.05, .9, BRA, CINZAC); for (let k = 0; k < 6; k++) janela(w, .9 + k * 3.6, 3.1 + k * 3.6, 5.4, 6.95, { mont: 2, ver: 1 }); w.caixa(0, L, 4.65, 4.85, 0, .2, CINZAC); w.caixa(0, L, 7.45, 7.65, 0, .3, BRA); for (let u = .2; u < L; u += 2.4) w.caixa(u, u + .22, 7.65, H - .2, 0, .12, BRA); w.caixa(0, L, H - .2, H + .06, 0, .22, BRA);
     fecha(S, f); }
+  yield;
   // W3: três pavimentos brancos, ar-condicionado, loja escura no meio
   { const f = F([556.8, -1112], [555.5, -1090]), { w, L } = f, H = 11.6; corpo(S, [[556.8, -1112], [555.5, -1090], [537, -1090], [538.5, -1112]], f.O.z0, H, [240, 236, 224], [184, 104, 56], { maq: 1 });
     vitrine(f, .4, 6.4, { aro: BRA, porta: .65 }); vitrine(f, 7.6, 14.2, { aro: PRETO, porta: .5 }); vitrine(f, 15.2, L - .4, { aro: BRA, porta: .4 }); for (const [a, b] of [[6.4, 7.6], [14.2, 15.2]]) w.caixa(a, b, -.5, 3.1, 0, .14, TIJ);
     w.caixa(7.3, 14.5, 3.05, 4.4, 0, .62, [52, 36, 28]); placaFach(w, 8.2, 13.6, 3.2, 4.25, .66, 'BOUTIQUE'); marquise(w, 0, 7.3, 3.15, 1.05, BRA, CINZAC); marquise(w, 14.5, L, 3.15, 1.05, BRA, CINZAC); placaFach(w, 1, 6, 3.5, 4.2, .2, 'CALÇADOS'); placaFach(w, 15.8, 21, 3.5, 4.2, .2, 'BIJUTERIAS');
     for (const z of [5.1, 8]) { for (let k = 0; k < 6; k++) janela(w, 1 + k * 3.6, 2.8 + k * 3.6, z, z + 1.55, { mont: 1, ver: 1, quadro: [170, 160, 140] }); w.caixa(0, L, z - .55, z - .4, 0, .22, BRA); } for (const [u, z] of [[3.3, 5.3], [13.9, 5.2], [6.9, 8.2], [20.9, 8]]) w.ar(u, z); w.caixa(0, L, H - .3, H + .05, 0, .3, BRA); fecha(S, f); }
+  yield;
   // W4: esquina curva branca com a Rua Carlos Gomes, janelas em faixa
   { const P = [[540.5, -1130.6], [547.2, -1127.6], [551, -1125.2], [554.8, -1121.6], [556.8, -1117], [556.8, -1112]], z0 = chaoP(556, -1119), H = 13.4; corpo(S, [...P, [538.5, -1112], [538, -1127]], z0, H, BRA, [190, 108, 58], { maq: 2 });
     const nomes = [['LIVRARIA', 'loja'], ['ESPORTES', 'loja'], ['INFANTIL', 'moda'], ['FARMÁCIA', 'loja'], ['JOALHERIA', 'loja']];   // a farmácia da esquina está no OSM (way 778556368)
@@ -158,6 +169,7 @@ function predios(N, S) {
       for (const z of [5.3, 8.3, 11]) { const n = Math.max(1, Math.round(L / 2.3)); for (let i = 0; i < n; i++) { const a = L * i / n + .25, b = L * (i + 1) / n - .25; janela(w, a, b, z, z + 1.45, { mont: 1 }); } w.caixa(-.05, L + .05, z + 1.85, z + 2.05, 0, .3, BRA); }
       if (s === 0 || s === 2) placaFach(w, .5, L - .5, 7.15, 7.95, .36, s ? 'ESCOLA DE IDIOMAS' : 'SALAS 2º ANDAR'); w.caixa(-.05, L + .05, H - .25, H + .1, 0, .3, BRA);
       S.junta(f.O); } }
+  yield;
   // do outro lado da Carlos Gomes: sobrado amarelo antigo, janelas de madeira e telhado de barro
   { const f = F([564.6, -1140.8], [558, -1145.6]), { w, L } = f, H = 7.4, OUR = [222, 184, 96], TEL = [176, 104, 66]; corpo(S, [[564.6, -1140.8], [579.2, -1162.4], [567.2, -1173.2], [560.2, -1162.2], [566, -1157.6], [558, -1145.6]], f.O.z0, H, OUR, TEL, { mureta: .1, maq: 0 });
     f.O.aguas4(0, 13, -L, 0, H, 2.6, TEL, .5); vitrine(f, .5, L - .5, { aro: MADE, porta: .3, tipo: 'loja' }); placaFach(w, 1, L - 1, 3.2, 4.1, .2, 'RESTAURANTE'); w.caixa(0, L, 4.35, 4.55, 0, .2, BRA); w.caixa(0, L, H - .3, H, 0, .28, BRA);
@@ -241,11 +253,11 @@ function mobiliario(N, S) {
   for (let y = -1040; y > -1116; y -= 14.5) for (const s of [0, 1]) { const x = xPiso(y)[s] + (s ? -2.45 : 2.45), O = G(y), Q = (a, b, e) => [x + a, y + b, h(x + a, y + b) + PIS + e]; O.pol([Q(-.18, -.45, .008), Q(.18, -.45, .008), Q(.18, .45, .008), Q(-.18, .45, .008)], [44, 44, 46], METAL); for (let i = -3; i <= 3; i++) O.pol([Q(-.15, i * .12 - .02, .012), Q(.15, i * .12 - .02, .012), Q(.15, i * .12 + .02, .012), Q(-.15, i * .12 + .02, .012)], [128, 130, 134], METAL); }
 }
 
-export const montaCalcadao = ({ chao }) => k => {
+export const montaCalcadao = ({ chao }) => function* (k) {
   const t0 = performance.now(); chao0 = chao; BP = k.bateP; sm = 71; LET.length = SENTAR.length = MESAS.length = OBST.length = 0;
   const N = new Obra(0, 0, 0, 0), S = new Obra(0, 0, 0, 0);
-  predios(N, S); mobiliario(N, S);
-  k.poe(N); k.troca(46); k.poe(S); k.troca(62);
+  yield* predios(N, S); mobiliario(N, S); yield;
+  k.poe(N); k.troca(46); yield; k.poe(S); k.troca(62);
   window.calcadao3d = { tri: (N.p.length + S.p.length) / 9, ms: Math.round(performance.now() - t0) };
 };
 
@@ -296,7 +308,7 @@ function letreiros(cena) {
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const P = [], N = [], U = []; for (const [q, n, i] of LET) { const col = i % 4, l = i >> 2, u0 = col / 4 + .003, u1 = (col + 1) / 4 - .003, v0 = 1 - (l + 1) / 16 + .002, v1 = 1 - l / 16 - .002, uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], nl = Math.hypot(...n) || 1; for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...q[k]); N.push(n[0] / nl, 0, n[2] / nl); U.push(...uv[k]); } }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2));
-  const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: .18, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.matrixAutoUpdate = false; cena.add(m); return P.length / 9;
+  const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: .18, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.matrixAutoUpdate = false; m.userData.miudo = 1; cena.add(m); return P.length / 9;
 }
 
 // ---------- pessoas: uma malha só, o passo é feito no shader ----------
@@ -343,12 +355,12 @@ function gente(cena, remendo) {
       transformed.xz = mat2(cs, sn, -sn, cs) * transformed.xz; transformed += aC + aM.xyz * k; }`,
     fCab: 'varying vec3 vCorM;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));',
   });
-  const ma = new THREE.Mesh(g, m); ma.frustumCulled = false; ma.receiveShadow = true; ma.matrixAutoUpdate = false; cena.add(ma); return { ma, n, tri: pos.length / 9 };
+  const ma = new THREE.Mesh(g, m); ma.frustumCulled = false; ma.receiveShadow = true; ma.matrixAutoUpdate = false; ma.userData.miudo = 1; cena.add(ma); return { ma, n, tri: pos.length / 9 };
 }
 
-export function vidaCalcadao({ cena, chao, remendo }) {
+export function* vidaCalcadao({ cena, chao, remendo }) {
   const t0 = performance.now(); chao0 = chao;
-  const tp = piso(cena, remendo), tl = letreiros(cena), G = gente(cena, remendo);
+  const tp = piso(cena, remendo); yield; const tl = letreiros(cena); yield; const G = gente(cena, remendo);
   Object.assign(window.calcadao3d ||= {}, { rotas: ROTAS.length, obst: OBST.length, piso: tp, letreiros: tl, pessoas: G.n, triPessoas: G.tri, msVida: Math.round(performance.now() - t0) });
   return { passo(dt, x, y) { G.ma.visible = (x - 563) ** 2 + (y + 1075) ** 2 < 320 * 320; } };
 }

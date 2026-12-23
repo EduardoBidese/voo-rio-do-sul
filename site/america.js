@@ -176,7 +176,8 @@ function arvore(G, x, y, e, z) {
   const c = um([[74, 112, 48], [92, 126, 52], [62, 100, 50], [112, 134, 56]]); G.tronco(x, y, .14 * e, .09 * e, z - .4, z + 2.1 * e, 5, [96, 76, 58]); G.tronco(x, y, .5 * e, 1.7 * e, z + 1.8 * e, z + 2.8 * e, 6, c, GRAMA, e); G.tronco(x, y, 1.7 * e, .25 * e, z + 2.8 * e, z + 4.3 * e, 6, c, GRAMA, e);
 }
 
-function montaTudo(chao, { obra, poe, bateP, solta }) {
+function* montaTudo(chao, { obra, poe, bateP, solta }) {
+  semente = 41; sinais.length = 0;
   // oito malhas por região, para a placa de vídeo descartar o que está fora da tela
   const cel = Array.from({ length: 8 }, () => new Obra(0, 0, 0, 0)), qual = (x, y) => cel[(x < 930 ? 0 : x < 1095 ? 1 : x < 1290 ? 2 : 3) + (y < -440 ? 4 : 0)];
   const tri = { predios: 0 };
@@ -195,27 +196,29 @@ function montaTudo(chao, { obra, poe, bateP, solta }) {
     else if (st === 7) telhaVermelha(O, p, R, zb, zt, telha);
     else if (st === 8) { laje(O, p, zb - 1, zt - .25, um([CONC, cp, [150, 120, 96]])); laje(O, p, zt - .25, zt - .05, telha, METAL); }
     else { casa(O, p, R, zb, zt, cp, telha, { fill, j }); muro(O, R, j, Math.min(zb, chao(...O.mundo(R[0] - j, (R[2] + R[3]) / 2)) - O.z0 + .1), um([cp, QD, [190, 150, 120]]), rn() < .3); if (j >= 2) for (let i = 0; i < 2; i++) { const a = R[0] - j + .9, b = R[2] + .9 + i * 1.6; O.tronco(a, b, .25, .55, zb - .2, zb + .4, 5, [72, 112, 50], GRAMA); O.tronco(a, b, .55, .1, zb + .4, zb + .95, 5, [88, 126, 54], GRAMA); } }
-    qual(x, y).junta(O);
+    yield; qual(x, y).junta(O);
     bateP(p.map(q => O.mundo(...q)), O.z0 + zt + (st === 0 ? .6 : 0));      // contorno exato: sem parede invisível
   }
   // tira cada genérico substituído (inclusive os que são quadra ou gramado na ortofoto): quadradinho no centro dele, muito abaixo do chão, sem colisão
   for (const [x, y] of D.some) bateP([[x - .3, y - .3], [x + .3, y - .3], [x + .3, y + .3], [x - .3, y + .3]], -5e8);
   // calçadas: árvores, lixeiras, pontos de ônibus, placas de rua
-  for (const [x, y, e] of D.arv) arvore(qual(x, y), x, y, e, chao(x, y));
+  yield;
+  for (const [x, y, e] of D.arv) { arvore(qual(x, y), x, y, e, chao(x, y)); yield; }
   for (const [x, y, a] of D.lix) { const O = new Obra(x, y, a, chao(x, y)); O.caixa(-.04, .04, -.04, .04, -.3, .8, FERRO); O.caixa(-.55, .55, -.3, .3, .8, .84, FERRO); for (const s of [-1, 1]) O.caixa(-.55, .55, s * .3 - .02, s * .3 + .02, .84, 1.15, FERRO); O.caixa(-.35, .05, -.2, .2, .84, 1.12, [44, 100, 68]); qual(x, y).junta(O); }
   for (const [x, y, a] of D.onib) { const O = new Obra(x, y, a, chao(x, y)); for (const s of [-1.5, 1.5]) O.caixa(.35, .45, s - .05, s + .05, -.4, 2.5, FERRO); O.caixa(-.75, .7, -1.8, 1.8, 2.45, 2.57, [70, 110, 140], METAL); O.caixa(.46, .5, -1.5, 1.5, .5, 2.1, [150, 180, 196], VIDRO); O.caixa(0, .4, -1.3, 1.3, .42, .5, [146, 98, 60]); for (const s of [-1.1, 1.1]) O.caixa(.15, .25, s - .04, s + .04, -.3, .42, FERRO); O.caixa(-.6, -.54, 2.05, 2.11, -.3, 2.4, FERRO); O.caixa(-.62, -.52, 1.9, 2.26, 2.1, 2.55, [240, 196, 40]); qual(x, y).junta(O); }
   for (const [x, y, a1, , a2] of D.placas) { const q = chao(x, y), G = qual(x, y); G.tronco(x, y, .045, .045, q - .4, q + 2.95, 6, [150, 154, 158]); void a1; void a2; }
+  yield;
   // praças
   for (const [k, q] of PRACAS.entries()) { const [a, b, l, w, t] = q, O = new Obra(a, b, t, chao(a, b)); O.zc = (x, y) => chao(...O.mundo(x, y)) - O.z0;
     for (let i = 0; i < 8; i++) { const g = i * Math.PI / 4 + .4; banco(O, 6.4 * Math.cos(g), 6.4 * Math.sin(g), g); }
     for (let i = 0; i < 16; i++) { const u = (i % 4 - 1.5) * l / 4.6, v = ((i >> 2) - 1.5) * w / 4.6; if (Math.hypot(u, v) > 8 && !(k === 0 && u > 2 && v > 2)) { const [X, Y] = O.mundo(u + (rn() - .5) * 2, v + (rn() - .5) * 2); arvore(qual(a, b), X, Y, .9 + rn() * .5, chao(X, Y)); } }
     if (k === 0) brinquedos(O, 8, 8); qual(a, b).junta(O); }
   { const G = new Obra(0, 0, 0, 0); quadrasEsportivas(G, chao); qual(900, -320).junta(G); }
-  for (const G of cel) if (G.p.length) { poe(G); tri.predios += G.p.length / 9; }
+  for (const G of cel) if (G.p.length) { yield; poe(G); tri.predios += G.p.length / 9; }
   solta();
   montado = { tri: tri.predios, predios: D.predios.length };
 }
-export const montaAmerica = ({ chao }) => k => { const t = performance.now(); montaTudo(chao, k); montado.ms = Math.round(performance.now() - t); window.america3d = montado; };
+export const montaAmerica = ({ chao }) => function* (k) { const t = performance.now(); yield* montaTudo(chao, k); montado.ms = Math.round(performance.now() - t); window.america3d = montado; };
 
 // ---------- placas e pessoas ----------
 function placas3d(cena, chao, remendo) {
@@ -227,7 +230,7 @@ function placas3d(cena, chao, remendo) {
   for (const [x, y, z, a, w, h, t] of sinais) quadro(x, y, z, a, w, h, t, 1);
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.computeVertexNormals();
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-  const m = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: tx }), 'placaAm', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .3 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' })); m.matrixAutoUpdate = false; cena.add(m);
+  const m = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: tx }), 'placaAm', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .3 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' })); m.matrixAutoUpdate = false; m.userData.miudo = 1; cena.add(m);
 }
 
 function gente(cena, chao, toque) {
@@ -244,7 +247,7 @@ function gente(cena, chao, toque) {
   for (let i = 0; i < N; i++) { const [a, b, c, d] = trechos[(i * 7) % trechos.length], l = Math.hypot(c - a, d - b) || 1; P.push({ a, b, ux: (c - a) / l, uy: (d - b) / l, l, s: rn() * l, v: (i % 7 === 3 ? 0 : .8 + rn() * .6) * (rn() < .5 ? 1 : -1), f: rn() * 6 }); T.setColorAt(i, new THREE.Color(um(roupas))); }
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), qp = new THREE.Quaternion(), pos = new THREE.Vector3(), um1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), o = new THREE.Vector3();
   const poe = () => { for (let i = 0; i < N; i++) { const p = P[i], x = p.a + p.ux * p.s, y = p.b + p.uy * p.s, z = chao(x, y) + .04, r = Math.atan2(p.uy, p.ux) + (p.v < 0 ? Math.PI : 0); q.setFromAxisAngle(Y, r); M.compose(pos.set(x, z, -y), q, um1); T.setMatrixAt(i, M); C.setMatrixAt(i, M); for (const s of [0, 1]) { qp.setFromAxisAngle(Z, p.v ? Math.sin(p.f + s * Math.PI) * .45 : 0); o.set(0, .82, (s ? .09 : -.09)).applyQuaternion(q); M.compose(pos.set(x + o.x, z + o.y, -y + o.z), qp.premultiply(q), um1); Pn.setMatrixAt(i * 2 + s, M); } } T.instanceMatrix.needsUpdate = C.instanceMatrix.needsUpdate = Pn.instanceMatrix.needsUpdate = true; };
-  poe(); for (const m of [T, C, Pn]) { m.computeBoundingSphere(); m.frustumCulled = true; cena.add(m); }
+  poe(); for (const m of [T, C, Pn]) { m.computeBoundingSphere(); m.frustumCulled = true; m.userData.miudo = 1; cena.add(m); }
   return { passo(dt, x, y) { const perto = Math.hypot(x - 1095, y + 500) < 650; T.visible = C.visible = Pn.visible = perto; if (!perto) return; let andou = false; for (const p of P) { if (!p.v || Math.hypot(p.a + p.ux * p.s - x, p.b + p.uy * p.s - y) > 150) continue; p.s += p.v * dt; p.f += dt * 6; if (p.s > p.l) { p.s = p.l; p.v = -p.v; } else if (p.s < 0) { p.s = 0; p.v = -p.v; } andou = true; } if (andou) poe(); } };
 }
 export function vidaAmerica({ cena, chao, remendo, toque }) { placas3d(cena, chao, remendo); return gente(cena, chao, toque); }

@@ -41,7 +41,7 @@ const deque = h => Math.max(h(20, 25.5), h(32.5, 25.5), h(26, 12)) + .14;
 
 const CONC = [162, 159, 151], CONC2 = [132, 129, 122], BRANCO = [236, 236, 232], AZUL = [34, 66, 132], VERDE = [64, 128, 82], ACO = [170, 176, 178], POSTE = [62, 58, 54], MADEIRA = [128, 88, 58], TELHAC = [166, 96, 66], VJ = [44, 56, 70];
 
-export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta }) => {
+export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca, solta }) {
   const t0 = performance.now(), { zd, h: H0 } = nivel(chao), Z = (u, v) => H0(u, v) - .11, nova = () => new Obra(OX, OY, ANG, 0);   // z0 = 0: alturas absolutas
   let O = nova(), tris = 0;
   const cx = (u0, u1, v0, v1, z0, z1, cor, m, ct, mt) => O.caixa(u0, u1, v0, v1, z0, z1, cor, m, ct, mt);
@@ -63,6 +63,7 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
   const contorno = (pts, zt) => bateP(pts.map(p => W(...p)), zt), redondo = (u, v, r, zt) => contorno(Array.from({ length: 14 }, (_, i) => [u + r * Math.cos(i * Math.PI / 7), v + r * Math.sin(i * Math.PI / 7)]), zt);   // colisão pelo contorno exato
   const moita = (u, v, r, cor) => O.esfera(u, v, Z(u, v) + r * .5, r, cor, .75);
 
+  yield;
   // ---------- salão social de concreto aparente, com os quatro arcos virados para a piscina ----------
   {
     const u0 = -2.6, u1 = 44.2, v0 = 58, v1 = 80.4, z = Math.max(Z(u0, v0), Z(u1, v0), Z(u1, v1), Z(u0, v1)), H = 9.6;
@@ -93,6 +94,7 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
     for (const c of [.9, 10.9, 21.8, 33.1, L - 1.4]) bate(O, u0 + c - 1.1, u0 + c + 1.1, v0 - 2, v0, z + 1.8);
   }
 
+  yield;
   // ---------- prédio branco e azul, com a torre redonda (nome do clube na fachada, visto em foto; a placa ACADEMIA foi vista pelo construtor e não confirmada na reauditoria) ----------
   {
     const z = Math.max(...NOVO.map(p => Z(...p)));
@@ -118,9 +120,11 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
     contorno(r, z + 7.75); contorno(beiral(.35), z + 7.75);   redondo(TU, TV, 2.86, z + 11.85);   // paredes, beiral (o radial entra nas reentrâncias) e torre
   }
 
+  yield;
   // ---------- galpão ao norte do Beco São Leopoldo (telhado de duas águas visto de cima; paredes estimadas) ----------
   { const z = Math.max(Z(46, 66.5), Z(70, 79)); cx(46, 70, 66.8, 79, z - 3, z + 3, BRANCO); O.aguas2(46, 70, 66.8, 79, z + 3, 1.7, [150, 148, 144], METAL, .5, BRANCO); const w = O.par(46, 66.8, 1, 0); for (let x = 2; x < 22; x += 3.8) w.fita(x, x + 2, z + 1.2, z + 2.3, 1, { cor: VJ, quadro: BRANCO, div: 0 }); w.placa(22.2, 23.6, z - .3, z + 2.2, .05, AZUL, TINTA); bate(O, 45.5, 70.5, 66.3, 79.5, z + 4.7); }
 
+  yield;
   // ---------- portaria na Rua Abraham Lincoln ----------
   {
     const u0 = -2.2, u1 = 3.6, v0 = -.6, v1 = 13, z = Math.max(Z(u0, v0), Z(u0, v1));
@@ -130,6 +134,7 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
     bate(O, u0 - .22, u1, v0 - .15, v1 + .15, z + 3.5);
       }
 
+  yield;
   // ---------- quiosque de telhas com deque ----------
   {
     const z = deque(H0) - .22;
@@ -143,6 +148,7 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
     bate(O, 20.8, 31.2, 13.3, 24.7, z + 4.95);
   }
 
+  yield;
   // ---------- piscinas: borda, escadas, blocos de partida, bandeirinhas e escorregadores ----------
   const borda = (pts, z, l) => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, h = l / 2; O.prisma([[a[0] - ux * h - uy * h, a[1] - uy * h + ux * h], [a[0] - ux * h + uy * h, a[1] - uy * h - ux * h], [b[0] + ux * h + uy * h, b[1] + uy * h - ux * h], [b[0] + ux * h - uy * h, b[1] + uy * h + ux * h]], z - 1.4, z + (i % 3) * .003, [214, 186, 146]); } };
   const zp = zd + .035, zi = zd + .035;   // bordas rentes ao deque
@@ -153,6 +159,7 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
   for (const [u, v] of [[5.6, 33], [9.6, 33.6]]) { cx(u - .55, u + .55, v - .1, v + .9, zi - .6, zi + 1.35, [204, 44, 40]); O.pol([[u - .4, v - .1, zi + 1.35], [u - .4, v - 2.5, zi + .05], [u + .4, v - 2.5, zi + .05], [u + .4, v - .1, zi + 1.35]], [224, 52, 44]); for (const d of [-.5, .5]) barra([u + d, v + .4, zi + 1.3], [u + d, v + .4, zi + 2.1], .05, [224, 52, 44]); barra([u - .5, v + .4, zi + 2.1], [u + .5, v + .4, zi + 2.1], .05, [224, 52, 44]); }
   cerca([[14.5, 48.2], [46, 48.2]], 1.05, 2.2, 2, 0, BRANCO, BRANCO);
 
+  yield;
   // ---------- guarda-sóis, espreguiçadeiras, mesas e bancos ----------
   const sombra = (u, v, cor) => { const z = Z(u, v); barra([u, v, z], [u, v, z + 2.35], .04, ACO, 5); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, b = a + Math.PI / 4; O.pol([[u + 1.5 * Math.cos(a), v + 1.5 * Math.sin(a), z + 2], [u + 1.5 * Math.cos(b), v + 1.5 * Math.sin(b), z + 2], [u, v, z + 2.55]], k % 2 ? cor : BRANCO); } };
   const deita = (u, v, a) => { const z = Z(u, v), c = Math.cos(a), s = Math.sin(a), q = (x, y, h) => [u + x * c - y * s, v + x * s + y * c, z + h]; O.pol([q(-.6, -.34, .38), q(1, -.34, .38), q(1, .34, .38), q(-.6, .34, .38)], BRANCO); O.pol([q(-1.1, -.34, .86), q(-.6, -.34, .38), q(-.6, .34, .38), q(-1.1, .34, .86)], BRANCO); for (const x of [-.5, .9]) for (const y of [-.3, .3]) barra(q(x, y, 0), q(x, y, .38), .025, ACO, 3); };
@@ -161,6 +168,7 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
   for (const [u, v] of [[10, 45], [13, 47], [52, 9]]) { const z = Z(u, v); O.tronco(u, v, .05, .05, z, z + .72, 5, BRANCO); O.tronco(u, v, .5, .5, z + .72, z + .76, 10, BRANCO); for (const d of [-.85, .85]) { cx(u + d - .25, u + d + .25, v - .25, v + .25, z + .4, z + .46, BRANCO); cx(u + d * 1.25 - .04, u + d * 1.25 + .04, v - .25, v + .25, z + .46, z + .9, BRANCO); barra([u + d, v, z], [u + d, v, z + .42], .04, BRANCO, 4); } }
   for (const u of [12, 23, 52, 76]) { const z = Z(u, 8.5); cx(u - .9, u + .9, 8.2, 8.75, z + .4, z + .48, MADEIRA); cx(u - .9, u + .9, 8.7, 8.78, z + .55, z + .85, MADEIRA); for (const d of [-.7, .7]) cx(u + d - .05, u + d + .05, 8.25, 8.7, z - .2, z + .4, POSTE); }
 
+  yield;
   // ---------- parquinho na grama sintética ----------
   {
     const z = Z(38, 3), CR = [[220, 60, 50], [246, 190, 40], [44, 120, 200], [70, 160, 80], [130, 70, 160], [238, 120, 40]];
@@ -171,6 +179,7 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
     barra([30.2, 3, z + 2.4], [34.4, 3, z + 2.4], .06, CR[3], 6); for (const [u, i] of [[31.2, 1], [32.3, 3], [33.4, 0]]) { for (const d of [-.24, .24]) barra([u + d, 3, z + .55], [u + d, 3, z + 2.4], .012, ACO, 3); cx(u - .3, u + .3, 2.86, 3.14, z + .5, z + .58, CR[i]); }
   }
 
+  yield;
   // ---------- jardim: canteiros, arbustos, árvores e palmeiras de tronco caiado ----------
   const palma = (u, v, h, k) => { const z = Z(u, v); O.tronco(u, v, .2, .18, z - .4, z + 1.4, 6, BRANCO); O.tronco(u, v, .18, .13, z + 1.4, z + h, 6, [150, 142, 122]); O.tronco(u, v, .15, .1, z + h, z + h + .8, 6, [96, 134, 58]); for (let i = 0; i < 10; i++) { const a = i * 2.39996 + k, c = Math.cos(a), s = Math.sin(a), e = [.7, .35, 0][i % 3]; let r = .1, q = z + h + .75, t = e; for (let j = 0; j < 3; j++) { const r1 = r + .85 * Math.cos(t), q1 = q + .85 * Math.sin(t), l = [.12, .34, .24][j], l1 = [.34, .24, .02][j]; O.pol([[u + r * c - l * s, v + r * s + l * c, q], [u + r1 * c - l1 * s, v + r1 * s + l1 * c, q1], [u + r1 * c + l1 * s, v + r1 * s - l1 * c, q1], [u + r * c + l * s, v + r * s - l * c, q]], i % 2 ? [66, 118, 46] : [88, 140, 52]); r = r1; q = q1; t -= .55; } } };
   [[14.5, 22.5, 6.5], [34, 15, 7.5], [34.5, 11.2, 5.8], [14, 12, 6.8], [19, 27.5, 5.2], [29, 27, 6.2], [46.5, 17.5, 4.5], [47.8, 15.5, 3.8], [1, 46, 5], [13.5, 54.5, 4.6], [33, 55, 3.5], [47.1, 32.4, 5.2], [47.6, 31.3, 4.3], [46.9, 30.3, 3.6]].forEach(([u, v, h], i) => palma(u, v, h, i));
@@ -182,8 +191,9 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
   cerca([[-2.8, 13.2], [-2.8, 57.8]], 2.2, 3, 3, 1.4);
   cerca([[76.4, 39.5], [76.4, 60]], 2.4, 4, 2, 2); cerca([[76.4, 67], [76.4, 80]], 2.4, 4, 2, 2);
   for (const [v, s] of [[60, 1], [67, -1]]) { const z = Z(76.4, v); cx(76.15, 76.65, v - .25, v + .25, z - .6, z + 2.6, BRANCO); cx(76.3, 76.42, Math.min(v, v + s * 3.2) , Math.max(v, v + s * 3.2), z + 2.15, z + 2.25, POSTE); for (let q = .25; q < 3.2; q += .28) barra([76.36 + q * .0, v + s * q, z + .15], [76.36, v + s * q, z + 2.2], .02, POSTE, 3); } cerca([[76, 80.2], [46, 80.8]], 2.4, 4, 2, 2); cerca([[76.4, 39.5], [137.2, 38.4]], 2.6, 4, 2, 2);
-  tris += O.p.length / 9; poe(O); troca(62);
+  tris += O.p.length / 9; yield; poe(O); troca(62);
 
+  yield;
   // ---------- quadras de saibro: redes, alambrados, refletores e bancos ----------
   O = nova();
   for (const [i, [ua, ub]] of [...SAIBRO, COB].entries()) {
@@ -212,14 +222,17 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
     for (const v of [v0 + .4, v1 - .4]) { O.pol([[u0 + .3, v, z + h], [u1 - .3, v, z + h], [um, v, z + h + c]], [86, 160, 104]); O.pol([[u0 + .3, v, z + 4.2], [u1 - .3, v, z + 4.2], [u1 - .3, v, z + h], [u0 + .3, v, z + h]], [96, 172, 112]); for (let u = u0 + .3; u < u1; u += 2.1) cx(u - .04, u + .04, v - .04, v + .04, z + 4.2, z + h, TR); }
     bate(O, u0, u1, v0, v1, z + h + c + .2);
   }
+  yield;
   // quadra poliesportiva (piso verde-azulado): traves, tabelas de basquete e alambrado
   for (const [v, s] of [[7.2, 1], [31.3, -1]]) {
     const z = Z(91, v); for (const u of [89.5, 92.5]) barra([u, v, z - .3], [u, v, z + 2.05], .05, BRANCO, 6); barra([89.5, v, z + 2.05], [92.5, v, z + 2.05], .05, BRANCO, 6); for (let u = 89.8; u < 92.5; u += .4) barra([u, v, z + 2.05], [u, v - s * .8, z + .05], .007, BRANCO, 3);
     barra([91, v - s * 1.1, z - .3], [91, v - s * 1.1, z + 3.3], .08, ACO, 6); barra([91, v - s * 1.1, z + 3.1], [91, v - s * .1, z + 3.2], .05, ACO, 4); cx(90.1, 91.9, v - .05, v + .02, z + 2.85, z + 3.9, BRANCO); cx(90.75, 91.25, v + s * .05 - .02, v + s * .05 + .02, z + 3.05, z + 3.1, [214, 88, 36]);
   }
   cerca([[83.8, 4.6], [97.8, 4.6], [97.8, 34.6], [83.8, 34.6], [83.8, 4.6]], 4, 3.5, 4);
+  yield;
   // cobertura de telhas avermelhadas entre a quadra verde e a areia (uso estimado: descanso)
   for (const [a, b] of [[6.8, 14], [14.4, 20], [20.3, 25.8], [26.3, 33.4]]) { const z = Math.max(Z(99, a), Z(108, b)); for (const u of [99.6, 107.2]) for (const v of [a + .3, b - .3]) cx(u - .09, u + .09, v - .09, v + .09, z - 1, z + 2.7, MADEIRA); O.aguas2(99.3, 107.5, a, b, z + 2.7, .9, [150, 76, 62], TELHA, .25, MADEIRA); for (const v of [a + 1.6, b - 1.6]) cx(101.5, 105, v - .25, v + .25, z + .4, z + .48, MADEIRA); bate(O, 99.05, 107.75, a - .25, b + .25, z + 3.7); }
+  yield;
   // quadras de areia: redes, fitas e refletores
   for (const v of AREIAS) {
     const z = Z(120.5, v);
@@ -229,8 +242,9 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
   }
   for (const u of [110, 131]) for (const v of [3, 19.4, 36]) poste(u, v, 7.5);
   cerca([[108.4, 1], [108.4, 37.6]], 1.2, 3.6, 3); for (let v = 10; v < 31; v += 2.6) O.pol([[136.9, v, Z(136.9, v) + 1.75], [136.9, v + 2.4, Z(136.9, v) + 1.75], [136.9, v + 2.4, Z(136.9, v) + 3], [136.9, v, Z(136.9, v) + 3]], (v / 2.6 | 0) % 2 ? [30, 70, 150] : [44, 130, 190]);
-  tris += O.p.length / 9; poe(O); troca(80); solta();
+  tris += O.p.length / 9; yield; poe(O); troca(80); solta();
 
+  yield;
   // tira os prédios genéricos do terreno (inclusive o que o levantamento pôs em cima das quadras): marca ladrilhos abaixo do chão, sem colisão
   const G = new Obra(OX, OY, ANG, -60);
   for (let u = -3; u < 141; u += 9) for (let v = -41; v < 81; v += 9) if (den(LOTE, u + 4.5, v + 4.5)) bate(G, u, u + 9, v, v + 9, 0);
@@ -239,8 +253,8 @@ export const montaConcordia = ({ chao }) => ({ poe, bate, bateP, troca, solta })
 
 // ---------- piso: canvas no eixo do clube, sobre malha de 3 m que acompanha o terreno ----------
 const PU = [-3.6, 142], PV = [-41.6, 82.6];
-function piso(chao, toque) {
-  const { h } = nivel(chao), la = toque ? 1024 : 2048, lu = PU[1] - PU[0], lv = PV[1] - PV[0], cv = document.createElement('canvas'); cv.width = la; cv.height = Math.round(la * lv / lu); const g = cv.getContext('2d'), k = la / lu;
+function* piso(chao, toque) {
+  const { h } = nivel(chao), la = toque ? 1024 : 2048, lu = PU[1] - PU[0], lv = PV[1] - PV[0], cv = document.createElement('canvas'); cv.width = la; cv.height = Math.round(la * lv / lu); const g = cv.getContext('2d', { willReadFrequently: true }), k = la / lu;   // desenho no processador: na placa, os milhares de grãos sob recorte travavam 1,5 s
   g.setTransform(k, 0, 0, -k, -PU[0] * k, PV[1] * k);
   let s = 41; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647);
   const ret = (u0, u1, v0, v1, c) => { g.fillStyle = c; g.fillRect(u0, v0, u1 - u0, v1 - v0); };
@@ -248,22 +262,24 @@ function piso(chao, toque) {
   const grao = (u0, u1, v0, v1, n, c, t) => { for (let i = 0; i < n; i++) { g.fillStyle = c[i % c.length]; g.fillRect(u0 + rn() * (u1 - u0 - t), v0 + rn() * (v1 - v0 - t), t, t); } };
   const grama = (u0, u1, v0, v1) => { ret(u0, u1, v0, v1, '#5d8a3a'); grao(u0, u1, v0, v1, Math.round((u1 - u0) * (v1 - v0) * 3), ['#537f33', '#699643'], .28); };
   g.save(); g.beginPath(); LOTE.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.clip();
-  ret(-4, 143, -42, 83, '#c0ab8b'); grao(-3, 77, 0, 82, 9000, ['#b39d7e', '#cbb797'], .3);
+  ret(-4, 143, -42, 83, '#c0ab8b'); yield; grao(-3, 77, 0, 82, 9000, ['#b39d7e', '#cbb797'], .3); yield;
   risco('rgba(90,72,52,.22)', .06); for (let u = -3; u < 77; u += 1.6) lin(u, 0, u, 58);
   grama(-2.6, 18, 41, 57); grama(46.5, 50, 50, 57.6); grama(13, 20, 22, 29); grama(5, 20, 10, 24); grama(14, 47, 10.2, 11.6); grama(-2.6, 0, 16, 41); grama(77.5, 83.8, 3, 38); grama(9.5, 20, 0, 6); grama(58.5, 72.6, 1, 7.6);
   // piscina: moldura de lajotas claras
   g.save(); risco('#dcc9a6', 3.6); g.lineJoin = 'miter'; for (const p of [PISCINA, INFANTIL]) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.stroke(); } risco('rgba(110,86,58,.35)', .05); for (let u = 19; u < 49; u += .9) for (const [a, b] of [[46, 48], [28.6, 30.8]]) lin(u, a, u, b); g.restore();
   ret(47.5, 76.6, 61.2, 66, '#7d7b76');   // fim do Beco São Leopoldo (OSM), que entra pelo portão nordeste (portão suposto: o beco chega até ali no mapa, mas não foi visto em foto)
+  yield;
   // grama sintética do parquinho
   ret(26, 48, -.6, 6.8, '#6c9446'); grao(26, 48, -.6, 6.8, 900, ['#5f8a3c', '#77a04e'], .2);
   // passeio ao longo das quadras, com grelha de drenagem
   ret(-3, 85, -2.4, -.6, '#b5a083'); risco('#777068', .28); lin(-3, -1.1, 84, -1.1);
   // quadra poliesportiva
   ret(83.8, 97.8, 4.6, 34.6, '#2c6f66'); ret(85.2, 96.6, 6, 33, '#35a383'); risco('rgba(244,244,236,.9)', .12); g.strokeRect(85.8, 7.2, 10.2, 24.1); lin(85.8, 19.25, 96, 19.25); g.beginPath(); g.arc(90.9, 19.25, 2.4, 0, 7); g.stroke(); for (const [v, a] of [[7.2, 0], [31.3, Math.PI]]) { g.beginPath(); g.arc(90.9, v, 4.6, a, a + Math.PI); g.stroke(); g.strokeRect(89.1, a ? v - 4.6 : v, 3.6, 4.6); }
+  yield;
   // areia
   ret(108.4, 136.9, -.6, 38, '#dcc79c'); grao(108.4, 136.8, -.6, 38, 5000, ['#cfb98c', '#e8d6b0', '#c9b285'], .26);
   // saibro e linhas das quadras (sete abertas e a coberta)
-  for (const [a, b] of [[-2.7, 49.4], [50.6, 106.8], [107.2, 137]]) { ret(a, b, -40.7, -2.4, '#c2713f'); grao(a, b, -40.7, -2.4, Math.round((b - a) * 110), ['#b56536', '#cd7e4a', '#c87844'], .32); }
+  for (const [a, b] of [[-2.7, 49.4], [50.6, 106.8], [107.2, 137]]) { ret(a, b, -40.7, -2.4, '#c2713f'); grao(a, b, -40.7, -2.4, Math.round((b - a) * 110), ['#b56536', '#cd7e4a', '#c87844'], .32); yield; }
   for (const [ua, ub] of [...SAIBRO, COB]) {
     const um = (ua + ub) / 2, vm = VREDE, L = 11.885, lg = 5.485, si = 4.115, sv = 6.4;
     g.fillStyle = 'rgba(225,160,110,.22)'; for (const d of [-L, L]) { g.beginPath(); g.ellipse(um, vm + d, 4, 2, 0, 0, 7); g.fill(); }
@@ -273,6 +289,7 @@ function piso(chao, toque) {
   // calçada de pedra em zigue-zague na porta da portaria
   ret(-3.6, -2.2, -.6, 13, '#d8d6d0'); risco('#4a4a4e', .2); for (let v = -.6; v < 13; v += .55) { g.beginPath(); for (let i = 0; i <= 4; i++) g.lineTo(-3.6 + i * .36, v + (i % 2) * .34); g.stroke(); }
   g.restore();
+  yield;
   // recorta o fundo das piscinas (a borda cobre a emenda)
   g.globalCompositeOperation = 'destination-out'; for (const p of [PISCINA, INFANTIL]) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); }
   const P = [], U = [], I = [], nu = Math.ceil(lu / 1.5), nv = Math.ceil(lv / 1.5);
@@ -315,7 +332,7 @@ function letreiros(chao) {
   poe([54.6, 17.36], [56.6, 17.36], zN + 2.9, .5, [192, 256, .25]);
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.computeVertexNormals();
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-  const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide, emissive: 0x333333, emissiveMap: tx })); m.matrixAutoUpdate = false; return m;
+  const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide, emissive: 0x333333, emissiveMap: tx })); m.matrixAutoUpdate = false; m.userData.miudo = 1; return m;
 }
 
 // ---------- pessoas genéricas: duas malhas instanciadas (camisa tingida; pele, cabelo e calção) ----------
@@ -343,12 +360,12 @@ function gente(cena, chao, zp, zi) {
     }
     R.instanceMatrix.needsUpdate = B.instanceMatrix.needsUpdate = true;
   };
-  poe(); for (const m of [R, B]) { m.computeBoundingSphere(); m.boundingSphere.radius += 30; m.castShadow = true; cena.add(m); }
+  poe(); for (const m of [R, B]) { m.computeBoundingSphere(); m.boundingSphere.radius += 30; m.castShadow = true; m.userData.miudo = 1; cena.add(m); }
   return { passo(dt, x, y) { const d = Math.hypot(x - 1060, y + 390); R.visible = B.visible = d < 500; if (d > 150) return; t += dt; poe(); } };
 }
 
-export function vidaConcordia({ cena, chao, remendo, toque }) {   // piso, água, letreiros e pessoas
-  const t0 = performance.now(), a = agua(chao, remendo); cena.add(piso(chao, toque), a.m, letreiros(chao)); const v = gente(cena, chao, a.zp, a.zi);
+export function* vidaConcordia({ cena, chao, remendo, toque }) {   // piso, água, letreiros e pessoas
+  const t0 = performance.now(), a = agua(chao, remendo); yield; cena.add(yield* piso(chao, toque)); yield; cena.add(a.m, letreiros(chao)); yield; const v = gente(cena, chao, a.zp, a.zi);
   if (window.concordia3d) { window.concordia3d.msVida = Math.round(performance.now() - t0); window.concordia3d.malhas += 5; }
   return v;
 }

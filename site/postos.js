@@ -34,9 +34,10 @@ const RAD = Math.PI / 180;
 const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
 const perto = (s, x, y) => Math.abs(x - s.cob[0]) < 60 && Math.abs(y - s.cob[1]) < 60;
 const noRet = (r, a, x, y, folga) => { const c = Math.cos(a * RAD), n = Math.sin(a * RAD), dx = x - r[0], dy = y - r[1]; return Math.abs(dx * c + dy * n) < r[2] / 2 + folga && Math.abs(-dx * n + dy * c) < r[3] / 2 + folga; };
-const noPosto = (x, y, folga) => DADOS.some(s => perto(s, x, y) && (dentro(s.piso, x, y) || noRet(s.cob, s.a, x, y, folga) || noRet(s.loja, s.loja[5] ?? s.a, x, y, folga) || (folga > 0 && [[folga, 0], [-folga, 0], [0, folga], [0, -folga]].some(([a, b]) => dentro(s.piso, x + a, y + b)))));
-export const livrePostos = (x, y) => noPosto(x, y, 1.5);      // true = não nasce árvore genérica aqui
-export const semCarroPostos = (x, y) => noPosto(x, y, 5);     // true = sem carro estacionado nem poste genérico aqui (entradas livres)
+const noPosto = (x, y, folga, so) => DADOS.some((s, i) => (so === undefined || i === so) && perto(s, x, y) && (dentro(s.piso, x, y) || noRet(s.cob, s.a, x, y, folga) || noRet(s.loja, s.loja[5] ?? s.a, x, y, folga) || (folga > 0 && [[folga, 0], [-folga, 0], [0, folga], [0, -folga]].some(([a, b]) => dentro(s.piso, x + a, y + b)))));
+export const PARTES = DADOS.length;                       // cada posto é uma zona: `so` escolhe qual
+export const livrePostos = (x, y, so) => noPosto(x, y, 1.5, so);      // true = não nasce árvore genérica aqui
+export const semCarroPostos = (x, y, so) => noPosto(x, y, 5, so);     // true = sem carro estacionado nem poste genérico aqui (entradas livres)
 export function pintaPostos(g, nome) {}                       // o piso é geometria baixa acompanhando o terreno
 
 // paletas neutras (cor do posto, cor clara da testeira, segunda listra), escolhidas para não repetir a combinação de nenhuma rede
@@ -270,29 +271,32 @@ function piso(G, s, k) {
   G.junta(O);
 }
 
-export const montaPostos = ({ chao }) => k => {   // prédios e mobiliário; k = { obra, poe, bate, troca, placas, solta } de marcos.js
+export const montaPostos = ({ chao, so }) => function* (k) {   // prédios e mobiliário; k = { obra, poe, bate, troca, placas, solta } de marcos.js
   CHAO = chao; P2.length = UV.length = IX.length = DET.length = COL.length = 0;
   const marco = new Obra(0, 0, 0, 0);
-  DADOS.forEach((s, i) => {
+  for (const [i, s] of DADOS.entries()) {
+    if (so !== undefined && i !== so) continue;
     const G = new Obra(0, 0, 0, 0), solidos = [], registros = [], D = { o: new Obra(0, 0, 0, 0), maos: [], hose(O, x, y, z, f) { this.maos.push([O, x, y, z, f]); } };
-    piso(G, s, i); cobertura(G, D, s, i, registros); loja(G, D, s, i, solidos);
+    piso(G, s, i); yield; cobertura(G, D, s, i, registros); yield; loja(G, D, s, i, solidos); yield;
     if (s.lav) lavacao(G, D, s, i, solidos); if (s.oleo) troca(G, D, s, i, solidos); for (const q of s.galpoes || []) galpao(G, s, q, i, solidos); if (s.anexo) anexo(G, s, solidos);
     totem(G, s, i, solidos); if (s.cal) calibrador(G, D, s, i);
     for (const [O, x, y, z, f] of D.maos) { const E = new Obra(O.ox, O.oy, Math.atan2(O.s, O.c), O.z0), P = [[x + .26, y, z + 1.45], [x + .34, y + f * .22, z + 1.15], [x + .2, y + f * .34, z + .55], [x - .08, y + f * .28, z + .5], [x - .12, y + f * .12, z + 1]]; for (let j = 0; j + 1 < P.length; j++) tubo(E, P[j], P[j + 1], .028, .028, PRETO, 4); E.caixa(x - .2, x - .06, y + f * .02 - .06, y + f * .02 + .06, z + .98, z + 1.2, COR[s.cor][2]); D.o.junta(E); }
-    k.poe(G);
+    yield; k.poe(G);
     for (const [x, y] of s.rm) k.bate(marco, x - .2, x + .2, y - .2, y + .2, -1e4);      // tira o prédio genérico do mesmo lugar
     for (const [x, y, a, w, d, zt, O] of solidos) k.bate(new Obra(x, y, a, O.z0), -w / 2, w / 2, -d / 2, d / 2, zt - O.z0);
     DET.push({ c: s.cob, o: D.o, registros, solidos: solidos.map(([x, y, a, w, d, zt]) => [quadro(x, y, a, w, d), zt, i]) });
-  });
+  }
   k.solta(); COL.push(...DET.flatMap(d => d.solidos));
   // sem sombra calculada por posto: seriam 19 texturas grandes na memória
 };
 
+let TEX = null;
 export function vidaPostos({ cena, chao, remendo, registra, topoPredio, toque }) {
   if (!DET.length) return null;
   // placas, testeiras e lâmpadas: um atlas e uma malha
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2)); ge.setIndex(IX); ge.computeVertexNormals();
-  const t = new THREE.CanvasTexture(atlas()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  // o atlas é o mesmo em todos os postos: fica guardado (userData.fixa: zonas.js não solta)
+  if (!TEX) { TEX = new THREE.CanvasTexture(atlas()); TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 4; TEX.userData.fixa = 1; } const t = TEX;
   const pl = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), 'posto_placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .42 * (1. - smoothstep(.35, .9, max(outgoingLight.r, outgoingLight.g)));' })); pl.matrixAutoUpdate = false; cena.add(pl);
   // miudezas (mangueiras, frentistas, mesas, botijões): uma malha por posto, só de perto
   const mat = matObjeto(remendo), alcance = toque ? 150 : 230, finos = [];

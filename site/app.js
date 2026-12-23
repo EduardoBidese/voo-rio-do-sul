@@ -4,7 +4,8 @@ import { montaMarcos, criaDrone } from './marcos.js';
 import { criaCapivara, criaPombo, criaJacu, criaMusico, criaMarcas, criaSom } from './bonecos.js';
 import { montaCentro, montaRuas } from './centro.js';
 import { montaParque, livreParque, arvoresParque } from './parque.js';
-import { livreBairros, montaBairros, vidaBairros } from './bairros.js';
+import { livreBairros, cheioBairros, poeZonas } from './bairros.js';
+import { criaZonas } from './zonas.js';
 import { criaMalha } from './malha.js';
 import { montaSede, naSede, livreSede, arvoresSede } from './sede.js';
 import { escava, montaTunel, placasTransito } from './tunel.js';
@@ -207,13 +208,22 @@ function montaEntorno(b) {          // montanhas reais em volta, sem foto: verde
 const grade = new Map(), feitos = [];
 const SAI = [[-68.4, -212], [-55.6, -215.4], [-951, 2590], [-951, 2560], [-1006, 2572], [-953, 2577], [8, -181], [12, -176], [22, -160], [57, -165], [56, -161], [48, -165]];   // passarelas da Sede e pista de skate, refeitas em marcos.js e centro.js
 const VAZIO = [[121, -727], [196, -734], [209, -760], [201, -866], [178, -877], [122, -871], [112, -850]];   // gramado e pista do estádio: nada de casa genérica nem árvore
-function registra(r, zt, zb) { const reg = { r, zt, zb }, X = r.map(p => p[0]), Y = r.map(p => p[1]), f = v => Math.floor(v / 60); for (let gx = f(Math.min(...X)); gx <= f(Math.max(...X)); gx++) for (let gy = f(Math.min(...Y)); gy <= f(Math.max(...Y)); gy++) { const c = gx * 1000 + gy; (grade.get(c) || grade.set(c, []).get(c)).push(reg); } }
+const casas = r => { const X = r.map(p => p[0]), Y = r.map(p => p[1]), f = v => Math.floor(v / 60), c = []; for (let gx = f(Math.min(...X)); gx <= f(Math.max(...X)); gx++) for (let gy = f(Math.min(...Y)); gy <= f(Math.max(...Y)); gy++) c.push(gx * 1000 + gy); return c; };
+function registra(r, zt, zb) { const reg = { r, zt, zb }; for (const c of casas(r)) (grade.get(c) || grade.set(c, []).get(c)).push(reg); return reg; }
+function retira(regs) { const fora = new Set(regs); for (const c of new Set(regs.flatMap(g => casas(g.r)))) { const l = (grade.get(c) || []).filter(g => !fora.has(g)); if (l.length) grade.set(c, l); else grade.delete(c); } }
+// prédios genéricos que uma zona substitui: índices no fim do quadrante, tirados do desenho e da colisão enquanto o detalhe está montado
+const DONOS = new Map(), trocaveis = [], montadas = new Set();   // índice no predios.bin → zonas; [zonas, colisão]; índices das zonas montadas
+function generico() {
+  const some = donos => donos.some(z => montadas.has(z));
+  for (const [ds, reg] of trocaveis) reg.off = some(ds);
+  for (const Qd of quadras) { const t = Qd.troca; if (!t) continue; let n = t.fixos; for (const [ds, ini, tam] of t.faixas) if (!some(ds)) { t.ix.array.set(t.tudo.subarray(ini, ini + tam), n); n += tam; } t.ix.needsUpdate = true; Qd.predios.geometry.setDrawRange(0, n); }
+}
 const meio = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
 function montaPredios(b) {
   const [N, T] = new Uint32Array(b.slice(0, 8).buffer); let o = 8; const u8 = n => { const a = b.subarray(o, o + n); o += n; return a; }; const u16 = n => { const a = planos(b, o, 1, n); o += 2 * n; return a; };
   const qd = u8(N), nn = u8(N), fl = u8(N), an = u8(N), bs = u16(N), al = u16(N), px = u16(T), py = u16(T);
   let sem = 7; const rnd = () => ((sem = (sem * 1664525 + 1013904223) >>> 0) / 4294967296), entre = (a, c) => a + (c - a) * rnd();
-  let G; const nova = () => ({ p: [], n: [], u: [], i: [], x: [] });
+  let G; const nova = () => { const base = []; return { p: [], n: [], u: [], i: [], x: base, base, k: new Map() }; };
   const vert = (x, y, z, nx, ny, nz, u, v, inf) => { G.p.push(x, z, -y); G.n.push(nx * 127, nz * 127, -ny * 127, 0); G.u.push(u, v); G.i.push(inf[0], inf[1], inf[2], inf[3]); return G.p.length / 3 - 1; };
   const quad = (a, c, d, e) => G.x.push(a, c, d, a, d, e);
   const face = (ps, inf) => { // polígono plano convexo com normal própria
@@ -221,14 +231,16 @@ function montaPredios(b) {
     const k = ps.map(p => vert(p[0], p[1], p[2], nx / l, ny / l, nz / l, 0, 0, inf)); for (let i = 2; i < k.length; i++) G.x.push(k[0], k[i - 1], k[i]);
   };
   const caixa = (c, w, h, cx, cy, u, v, z0, z1, inf) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [cx + s * w * u[0] + t * h * v[0], cy + s * w * u[1] + t * h * v[1]]); for (let i = 0; i < 4; i++) { const a = q[i], d = q[(i + 1) % 4]; face([[...a, z0], [...d, z0], [...d, z1], [...a, z1]], inf); } face(q.map(p => [...p, z1]), inf); };
-  const malhas = () => { if (!G || !G.x.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(G.n), 4, true)); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(G.x), 1));
-    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; };
+  const malhas = () => { if (!G) return; const faixas = []; let tudo = G.base; const fixos = tudo.length; if (G.k.size) { tudo = tudo.slice(); for (const [ds, x] of G.k) { faixas.push([ds, tudo.length, x.length]); for (const v of x) tudo.push(v); } } if (!tudo.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(G.n), 4, true)); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(tudo), 1));
+    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
   let qAtual = -1, ip = 0;
   for (let k = 0; k < N; k++) {
     if (qd[k] !== qAtual) { malhas(); qAtual = qd[k]; G = nova(); }
     const m = nn[k]; let r = []; for (let i = 0; i < m; i++, ip++) r.push([(px[ip] - 32768) / 5, (py[ip] - 32768) / 5]);
     let ar = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m]; ar += a[0] * c[1] - a[1] * c[0]; } if (ar < 0) { r.reverse(); ar = -ar; } ar /= 2; if (ar < 3) continue;
     { const [a, c] = meio(r); if (dentro(VAZIO, a, c) || livreParque(a, c) || naSede(a, c) || feitos.some(f => dentro(f.r, a, c) || dentro(r, f.m[0], f.m[1])) || SAI.some(f => dentro(r, f[0], f[1]))) continue; }   // já tem modelo detalhado
+    // os de zona ficam à parte e com sorteio próprio, para não mudar a aparência dos outros
+    const dono = DONOS.get(k), guardado = sem; if (dono) { sem = k * 7919 + 1; let x = G.k.get(dono); if (!x) G.k.set(dono, x = []); G.x = x; } else G.x = G.base;
     const z0 = bs[k] / 50 - 50, Ht = al[k] / 100, zt = z0 + Ht, tel = fl[k] & 3, ex = fl[k] >> 2 & 1, uni = (fl[k] >> 3) - 1, fh_ = an[k] / 10, nfl = Math.max(1, Math.round((Ht - 1) / fh_)), fh = Math.max(1.8, (Ht - 1) / nfl);
     const est = uni >= 0 ? (uni === 1 ? 1 : 3) : ar > 1100 && nfl <= 3 ? 3 : Ht < 5.5 ? [0, 0, 2, 2, 0][rnd() * 5 | 0] : Ht > 13 && rnd() < .55 ? 1 : [0, 0, 2, 0, 2][rnd() * 5 | 0];
     const ter = (nfl >= 2 && rnd() < .55) || (nfl === 1 && ar > 220 && rnd() < .3) ? 8 : 0, tom = uni >= 0 ? 10 : rnd() * 256 | 0, bw = uni >= 0 ? 3.7 : entre(2.9, 4.4);
@@ -247,14 +259,14 @@ function montaPredios(b) {
     } else if (tel === 0 && ar > 90 && larg > 7 && ar / ret.A > .75 && (!ex || rnd() < .45)) {
       const nd = Math.min(3, 1 + (ar / 260 | 0)); for (let i = 0; i < nd; i++) { const w = i ? entre(.5, .8) : entre(1, 1.7), h = w * entre(.8, 1.2), p = entre(ret.p0 + 2.5 + w, Math.max(ret.p0 + 2.6 + w, ret.p1 - 2.5 - w)), q = entre(ret.q0 + 2.2 + h, Math.max(ret.q0 + 2.3 + h, ret.q1 - 2.2 - h)); caixa(0, w, h, p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], ret.u, ret.w, zt, zt + (i ? entre(.6, 1.2) : entre(2.2, 2.7)), [6, 0, tom, 0]); }
     }
-    registra(r, zt + mureta);
+    const reg = registra(r, zt + mureta); if (dono) { trocaveis.push([dono, reg]); reg.off = true; sem = guardado; }   // a colisão deles só entra depois de postos os carros
   }
   malhas();
 }
 function dentro(r, x, y) { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; }
 function topoPredio(x, y, z) { let t = -1e9;   // z: altura de quem pergunta; por baixo de um elevado (zb) ele não conta
-  for (const p of grade.get(Math.floor(x / 60) * 1000 + Math.floor(y / 60)) || []) if (p.zt > t && !(p.zb !== undefined && z < p.zb) && dentro(p.r, x, y)) t = p.zt; return t; }
-function tetoSobre(x, y, z) { let t = 1e9; for (const p of grade.get(Math.floor(x / 60) * 1000 + Math.floor(y / 60)) || []) if (p.zb !== undefined && z < p.zb && p.zb < t && dentro(p.r, x, y)) t = p.zb; return t; }
+  for (const p of grade.get(Math.floor(x / 60) * 1000 + Math.floor(y / 60)) || []) if (p.zt > t && !p.off && !(p.zb !== undefined && z < p.zb) && dentro(p.r, x, y)) t = p.zt; return t; }
+function tetoSobre(x, y, z) { let t = 1e9; for (const p of grade.get(Math.floor(x / 60) * 1000 + Math.floor(y / 60)) || []) if (!p.off && p.zb !== undefined && z < p.zb && p.zb < t && dentro(p.r, x, y)) t = p.zb; return t; }
 
 let texFach, texFachM;
 function atlas(img) {               // 4 colunas x 5 linhas -> 20 camadas (assim o borrão de longe não mistura fachadas)
@@ -365,6 +377,7 @@ function atualizaDetalhe() {
     if (d < Q.foto && !q.foto && !(q.falhou > 3)) { const cx = q.x0 + 400 - x, cy = q.y0 + 400 - y; fila.push([d - 500 * (cx * fx + cy * fy) / (Math.hypot(cx, cy) + 1), q]); }
     else if (d > Q.foto * 1.35 && q.foto === 2) { q.u.uMix.value = 0; q.u.uFoto.value = texBase; q.tex.dispose(); q.tex.image.close?.(); q.tex = null; q.foto = 0; }
   }
+  if (pronto) zonas?.olha(x, y, h, modo === 'viagem' ? viagem : null);
   fila.sort((a, b) => a[0] - b[0]); for (const [, q] of fila.slice(0, Math.max(0, 4 - baixando))) carregaFoto(q);
   for (const c of celulas) { const d = Math.max(0, Math.hypot(c.x - x, c.y - y, Math.max(0, h - 20)) - 141), v = d < Q.arvLonge, p = d < Q.arvPerto; if (v && p && !c.mp) c.mp = malhaArv(c, true); if (v && !p && !c.ml) c.ml = malhaArv(c, false); if (c.mp) c.mp.visible = v && p; if (c.ml) c.ml.visible = v && !p; }
 }
@@ -494,13 +507,13 @@ function solta() {
   marcasP.solta(drone.x + s * .45, drone.y - c * .45, drone.z - .3, vel.x * k, vel.y * k, Math.min(0, drone.vz));
 }
 const contaMarcas = () => { $('coco').textContent = marcasP.total ? `Cocô ${marcasP.total}` : 'Cocô'; };
-let transito = null, bairros = null, malha = null;
+let transito = null, zonas = null, malha = null;
 // violão do Vilson: refrão sintetizado em bonecos.js (toca sozinho perto dele); o botão aparece a menos de 60 m e só liga/desliga esse violão
 let violaoMudo = false;
 function botaoViolao(d) { const p = voando && d < 60, b = $('mudoV'); if (b.hidden === p) b.hidden = !p; }
 function vida(dt) {                  // música, asas e o que está caindo
   if (!musico) return; const L = LUGARES.musico, dx = L.x - cam.position.x, dy = L.y + cam.position.z, d = Math.hypot(dx, dy, musico.G.position.y - cam.position.y), r = cam.rotation.y, lado = d > .1 ? (dx * Math.cos(r) + dy * Math.sin(r)) / d : 0;
-  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) bairros?.passo(dt, cam.position.x, -cam.position.z); malha?.passo(dt, cam.position.x, -cam.position.z); if (dt > 0) marcasP.passo(dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
+  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) zonas?.passo(dt, cam.position.x, -cam.position.z); malha?.passo(dt, cam.position.x, -cam.position.z); if (dt > 0) marcasP.passo(dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
   if (voando && (piloto === 'pombo' || piloto === 'jacu') && (bichoT -= dt) <= 0) { bichoT = 9 + Math.random() * 7; som.bicho?.(piloto); }
   if (meuDrone.fase && terceira && voando) { const f = Math.floor(meuDrone.fase() / (2 * Math.PI)); if (f !== faseAsa) { faseAsa = f; som.asa(); } }
 }
@@ -526,13 +539,16 @@ function laco() {
 
 // ---------- partida ----------
 async function inicio() {
-  progresso(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt] = await Promise.all([bitmap('fotos/base.webp'), bitmap('dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
+  progresso(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo] = await Promise.all([bitmap('fotos/base.webp'), bitmap('dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
   imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); Z = planos(zz, 0, 1301, 1301);
-  escava(Z, zBase); montaRelevo(); await respira(); montaEntorno(en); const vias = JSON.parse(vi); montaMarcos({ extra: k => { const r = montaCentro(chao)(k); montaSede({ chao })(k); montaBairros({ chao })(k); return r; }, cena, chao, remendo, logo: lg, aniso: Q.aniso, render, ladoOc: TOQUE ? 1024 : 2048, taps: TOQUE ? 6 : 12, registra: (r, zt) => { registra(r, zt); feitos.push({ r, m: meio(r) }); } }); Object.assign(pilotos, { drone: criaDrone(remendo), capivara: criaCapivara(remendo), pombo: criaPombo(remendo), jacu: criaJacu(remendo) }); for (const k in pilotos) cena.add(pilotos[k].G); trocaPiloto(piloto, false);
+  escava(Z, zBase); montaRelevo(); await respira(); montaEntorno(en); const vias = JSON.parse(vi), zonasLista = poeZonas(JSON.parse(zo)); zonasLista.forEach((z, i) => { for (const k of z.generos) DONOS.set(k, [...(DONOS.get(k) || []), i]); });
+  { const iguais = new Map(); for (const [k, ds] of DONOS) { const c = ds.join(); if (iguais.has(c)) DONOS.set(k, iguais.get(c)); else iguais.set(c, ds); } }
+  const kit = montaMarcos({ extra: k => { const r = montaCentro(chao)(k); montaSede({ chao })(k); return r; }, cena, chao, remendo, logo: lg, aniso: Q.aniso, render, ladoOc: TOQUE ? 1024 : 2048, taps: TOQUE ? 6 : 12, registra: (r, zt) => { registra(r, zt); feitos.push({ r, m: meio(r) }); } }); Object.assign(pilotos, { drone: criaDrone(remendo), capivara: criaCapivara(remendo), pombo: criaPombo(remendo), jacu: criaJacu(remendo) }); for (const k in pilotos) cena.add(pilotos[k].G); trocaPiloto(piloto, false);
   marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
   { const L = LUGARES.musico, z = chao(L.x, L.y) + (L.piso || 0), t = L.az * Math.PI / 180; musico = criaMusico(remendo, L.x, L.y, z, L.az); cena.add(musico.G); registra([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [L.x + a * Math.cos(t) + b * Math.sin(t), L.y - a * Math.sin(t) + b * Math.cos(t)]), z + 1.3); }
-  montaPredios(pr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); bairros = vidaBairros({ cena, chao, remendo, registra, topoPredio, toque: TOQUE }); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio, aniso: Q.aniso, lado: TOQUE ? 1024 : 2560, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); montaArvores(ar, JSON.parse(mt));
+  montaPredios(pr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 2560, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); montaArvores(ar, JSON.parse(mt)); generico();
+  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, toque: TOQUE, mudou: () => { alvosP = null; } });
   ruas = JSON.parse(ru).map(([n, l]) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) for (let i = 0; i < s.length; i += 2) { b[0] = Math.min(b[0], s[i]); b[1] = Math.min(b[1], s[i + 1]); b[2] = Math.max(b[2], s[i]); b[3] = Math.max(b[3], s[i + 1]); } return { n, l, b }; });
   for (const L of Object.values(LUGARES)) if (L.pino) {
     const el = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'); el.className = L.ifc ? 'marca ifc' : 'marca'; el.hidden = true; b.append(L.nome); if (L.ifc) b.prepend(document.createElement('i')); b.append(d); el.append(b); $('marcas').append(el);
@@ -567,5 +583,5 @@ $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = clamp
 $('camera').onclick = e => { trocaCamera(); e.target.blur(); }; $('ritmo').onclick = e => { trocaRitmo(1); e.target.blur(); };
 $('ajuda').onclick = () => $('caixaAjuda').showModal(); document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-fecha]')) d.close(); }));
 $('cheia').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
-window.voo = { trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
+window.voo = { get zonas() { return zonas; }, trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
 inicio().catch(e => { console.error(e); $('estado').textContent = 'Não consegui montar a cidade neste navegador. Tente no Chrome, no Edge ou no Safari atualizados.'; });

@@ -221,14 +221,22 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
         outgoingLight *= mix(.80, 1., vis); outgoingLight += diffuseColor.rgb * (.03 + .50 * nl * vis); }
       if (vMat > .5 && vMat < 1.5 || vMat > 2.5 && vMat < 3.5) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .12 + .75 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), fr); }`,
   }); m.userData.oc = u; return m; };
+  const basico = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const assa = (mat, ms, r) => {
-    const c = new THREE.Vector3(), b = new THREE.Box3(); for (const m of ms) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox); } b.getCenter(c); const k = new THREE.OrthographicCamera(-r, r, r, -r, 1, 400), cn = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(ladoOc, ladoOc, { depthTexture: new THREE.DepthTexture(ladoOc, ladoOc, THREE.UnsignedIntType) }), basico = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const c = new THREE.Vector3(), b = new THREE.Box3(); for (const m of ms) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox); } b.getCenter(c); const k = new THREE.OrthographicCamera(-r, r, r, -r, 1, 400), cn = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(ladoOc, ladoOc, { depthTexture: new THREE.DepthTexture(ladoOc, ladoOc, THREE.UnsignedIntType) });
     k.position.copy(c).addScaledVector(CEU2, 200); k.lookAt(c); k.updateMatrixWorld(); for (const m of ms) { const e = new THREE.Mesh(m.geometry, basico); cn.add(e); } const at = render.shadowMap.enabled; render.shadowMap.enabled = false; render.setRenderTarget(rt); render.clear(); render.render(cn, k); render.setRenderTarget(null); render.shadowMap.enabled = at;
     const u = mat.userData.oc; u.uOc.value = rt.depthTexture; u.uOcR.value = .16 / (2 * r); u.uOcM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+    return rt;
   };
-  let mat = material(), grupo = []; const troca = r => { assa(mat, grupo, r); mat = material(); grupo = []; };
-  const placas = [], poe = O => { const m = O.malha(mat); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
-  const bate = (O, x0, x1, y0, y1, z) => registra([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z);
+  // ferramentas de construção: as da partida e, depois, um jogo por zona (zonas.js), que guarda os mapas de sombra para soltar
+  const kit = (cena, registra, placas = []) => {
+    let mat = material(), grupo = []; const sombras = [];
+    const troca = r => { sombras.push(assa(mat, grupo, r)); mat = material(); grupo = []; };
+    const poe = O => { const m = O.malha(mat); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
+    const bate = (O, x0, x1, y0, y1, z) => registra([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z);
+    return { obra, poe, bate, bateP: (r, zTopo) => registra(r, zTopo), troca, placas, cena, sombras, solta: () => { mat = material(); grupo = []; } };
+  };
+  const placas = [], K = kit(cena, registra, placas), { obra, poe, bate, troca } = K;
 
   let O = obra(726.7, -879.8, Math.atan2(.4319, .9019), 25, 0); catedral(O); poe(O); bate(O, -3.4, 8.2, -14.3, 14.3, 20); bate(O, 8, 50, -7.6, 7.6, 21); bate(O, 8, 49, -14.3, 14.3, 15.5); bate(O, 49, 59.5, -9, 9, 10); bate(O, 49, 56, -6, 6, 20); for (const y of [-10.35, 10.35]) { bate(O, 1, 7.5, y - 3.2, y + 3.2, 28); bate(O, 1.7, 6.8, y - 2.5, y + 2.5, 40); bate(O, 3.3, 5.2, y - .9, y + .9, 50); } troca(46);
   O = obra(1077.7, -527.2, Math.atan2(.428, .904), 5, 0); urbana(O, placas); poe(O); bate(O, 0, 14.2, -12.6, 12.6, 19); bate(O, 21.4, 34.6, -11.8, 12.6, 19); bate(O, 14.2, 21.4, 8.6, 12.2, 14); bate(O, -7.4, .2, -4.3, 4.3, 23.8); bate(O, -12.2, 0, -11, 11, 4.9); troca(32);
@@ -244,7 +252,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
   O = obra(-1063.3, 2741.2, Math.atan2(.699, .716)); ginasio(O, 52.5, 39); poe(O); bate(O, -27, 27, -19.5, 19.5, 8); bate(O, -27, 27, -13, 13, 12);
 
   // Centro, praça, pista de skate e rua em volta dos pontos (centro.js)
-  const maisPlacas = extra({ obra, poe, bate, bateP: (r, zTopo) => registra(r, zTopo), troca, placas, cena, solta: () => { mat = material(); grupo = []; } });
+  const maisPlacas = extra(K);
 
   // placas com o logo oficial do IFC
   const LOGO = logo.width / logo.height, tex = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; }, tela = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return tex(new THREE.CanvasTexture(c)); };
@@ -259,6 +267,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
     if (k === 'logo') { const h = (u1 - u0) / (1024 / 290); z1 = z0 + h; } const g = new THREE.BufferGeometry(), q = [w.p(u0, z0, .1), w.p(u1, z0, .1), w.p(u1, z1, .1), w.p(u0, z1, .1)].map(e => w.o.v(e)); if (!VAZADA.has(k)) { w.caixa(u0, u1, z0, z1, 0, .08); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.flat()), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); const m = new THREE.Mesh(g, M[k]); m.receiveShadow = true; m.renderOrder = 1; cena.add(m);
   }
+  return kit;
 }
 
 // ---------- drone ----------

@@ -171,14 +171,14 @@ function floreira(O, x, y, z, rn) { O.tronco(x, y, .42, .55, z - .1, z + .5, 8, 
 function semaforo(O) { O.tronco(0, 0, .13, .09, -.4, 5.6, 8, [70, 74, 80], METAL); O.caixa(0, 3.6, -.05, .05, 5.35, 5.46, [70, 74, 80], METAL); for (const [x, z] of [[3.4, 4.45], [0, 2.6]]) { O.caixa(x - .17, x + .17, -.14, .14, z, z + .95, [26, 28, 30]); const w = O.par(x - .17, -.14, 1, 0), k = O.par(x + .17, .14, -1, 0); for (const q of [w, k]) [[[200, 44, 36], .74], [[226, 170, 40], .46], [[50, 170, 80], .18]].forEach(([c, h]) => q.disco(.17, z + h + .03, .1, .012, c, TINTA, 8)); } }
 function estatuaSimples(O, cor) { O.caixa(-1.3, 1.3, -1.3, 1.3, -.4, .22, [168, 164, 156]); O.caixa(-1, 1, -1, 1, .22, .44, [176, 172, 164]); O.caixa(-.6, .6, -.6, .6, .44, 1.9, [150, 148, 140]); O.caixa(-.7, .7, -.7, .7, 1.9, 2.05, [176, 172, 164]); O.liso([[0, 0, 2.05, .34, .42], [0, 0, 2.9, .27, .3], [0, 0, 3.45, .24, .34], [0, 0, 3.68, .12, .14]], cor, { n: 10 }); O.esfera(0, 0, 3.92, .2, cor, 1.15); }
 
-export const montaQuadras = ({ chao }) => ({ poe, bate, troca, solta }) => {
+export const montaQuadras = ({ chao }) => function* ({ poe, bate, troca, solta }) {
   let s = 4711; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), lista = predios(), conta = { tri: 0 };
   const registraPol = p => { for (const t of THREE.ShapeUtils.triangulateShape(p.r.map(q => new THREE.Vector2(...q)), [])) { const q = t.map(i => p.r[i]), M = { z0: 0, mundo: (x, y) => q[x && !y ? 1 : y ? 2 : 0] }; bate(M, 0, 1, 0, 1, p.topo + (TELHADOS[p.id] ? 1.6 : .75)); } };
   const fecha = (G, raio) => { poe(G); conta.tri += G.p.length / 9; troca(raio); };
   for (const [grupo, raio] of [['oeste', 70], ['praca', 55], ['gomes', 62], ['leste', 52], ['alameda', 65], ['salesiano', 70], ['dombosco', 42], ['sul', 45]]) {
-    const G = new Obra(0, 0, 0, 0); for (const p of lista) if (p.grupo === grupo) { predio(G, p, chao, rn); registraPol(p); }
+    const G = new Obra(0, 0, 0, 0); for (const p of lista) if (p.grupo === grupo) { predio(G, p, chao, rn); registraPol(p); yield; }
     if (grupo === 'salesiano') patios(G, chao, rn, bate); if (grupo === 'alameda') terminal(G, chao, bate);
-    fecha(G, raio);
+    yield; fecha(G, raio); yield;
   }
   const M = new Obra(0, 0, 0, 0); mobiliario(M, chao, rn, bate); poe(M); conta.tri += M.p.length / 9; solta(); window.quadras3d = conta;
 };
@@ -248,11 +248,11 @@ function placasRua(cena, chao, remendo) {
   cena.add(O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'rua3d', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' })));
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.setIndex(X); ge.computeVertexNormals();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const m = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .30 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' })); m.receiveShadow = true; cena.add(m);
+  const m = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .30 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' })); m.receiveShadow = true; m.userData.miudo = 1; cena.add(m);
 }
 
-export function vidaQuadras({ cena, chao, remendo, topoPredio }) {
-  placasRua(cena, chao, remendo);
+export function* vidaQuadras({ cena, chao, remendo, topoPredio }) {
+  POSTES.length = 0; placasRua(cena, chao, remendo); yield;
   // pessoas genéricas andando nas calçadas e no adro: [de, até]
   const TR = [];
   for (const [ri, lado, de, ate, n] of [[0, -1, 20, 110, 5], [0, 1, 75, 115, 2], [3, -1, 165, 300, 7], [3, 1, 240, 300, 4], [4, -1, 10, 90, 5], [4, 1, 45, 95, 3], [5, -1, 15, 70, 3], [8, 1, 115, 180, 2]]) {
@@ -261,7 +261,7 @@ export function vidaQuadras({ cena, chao, remendo, topoPredio }) {
   TR.length = Math.min(TR.length, 30);
   TR.push([[701, -874], [713, -892]], [[709, -880], [719, -873]], [[712, -900], [722, -913]], [naSal(-58, -8), naSal(-68, 4)], [naSal(-20, -2), naSal(30, -18)], [naSal(0, 2), naSal(40, -3)], [[861, -924.5], [915, -898]], [[870, -917.5], [900, -902.5]]);
   { const livre = (x, y) => !naPista(x, y, .2) && [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].every(([s, t]) => topoPredio(x + s, y + t) < chao(x + s, y + t) + .4), boas = [];
-    for (const [a, b] of TR) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / .5), P4 = i => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]; let ini = -1, m = [0, -1]; for (let i = 0; i <= n + 1; i++) { if (i <= n && livre(...P4(i))) { if (ini < 0) ini = i; } else if (ini >= 0) { if (i - 1 - ini > m[1] - m[0]) m = [ini, i - 1]; ini = -1; } } if ((m[1] - m[0]) * L / n >= 5) boas.push([P4(m[0]), P4(m[1])]); }
+    for (const [a, b] of TR) { yield; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / .5), P4 = i => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]; let ini = -1, m = [0, -1]; for (let i = 0; i <= n + 1; i++) { if (i <= n && livre(...P4(i))) { if (ini < 0) ini = i; } else if (ini >= 0) { if (i - 1 - ini > m[1] - m[0]) m = [ini, i - 1]; ini = -1; } } if ((m[1] - m[0]) * L / n >= 5) boas.push([P4(m[0]), P4(m[1])]); }
     for (let i = 0, n = boas.length; n && boas.length < 38; i++) boas.push(boas[i % n]); TR.length = 0; TR.push(...boas); window.quadrasRotas = boas; window.quadrasPostes = POSTES; }
   const ROUPA = [[182, 52, 48], [46, 92, 158], [56, 120, 84], [222, 176, 60], [230, 230, 226], [50, 52, 60], [150, 76, 140], [214, 122, 60]], PELE = [[232, 190, 156], [196, 142, 104], [134, 92, 66], [244, 208, 178]], CAB = [[40, 30, 24], [92, 62, 40], [180, 140, 80], [150, 150, 146], [24, 22, 22]];
   let s = 977; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), O = new Obra(0, 0, 0, 0), G = [];
@@ -270,10 +270,10 @@ export function vidaQuadras({ cena, chao, remendo, topoPredio }) {
     for (const l of [-1, 1]) { const i0 = Q.p.length / 3; Q.caixa(-.07, .07, l * .1 - .07, l * .1 + .07, 0, .82, [52, 56, 74]); pernas.push([i0, Q.p.length / 3, l]); }
     Q.frusto([-.11, .11, -.18, .18], .8, [-.12, .12, -.23, .23], 1.45, c); for (const l of [-1, 1]) Q.caixa(-.05, .05, l * .27 - .045, l * .27 + .045, .82, 1.42, c);
     Q.tronco(0, 0, .09, .11, 1.48, 1.62, 6, pe); Q.tronco(0, 0, .11, .11, 1.62, 1.7, 6, pe); Q.tronco(0, 0, .12, .03, 1.68, 1.8, 6, CAB[rn() * CAB.length | 0]);
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]); G.push({ a, b, l, h, i0: O.p.length / 3, loc: Float32Array.from(Q.p), pernas, t: rn() * l * 2, v: .8 + rn() * .6 }); O.junta(Q);
+    yield; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); G.push({ a, b, l, h, i0: O.p.length / 3, loc: Float32Array.from(Q.p), pernas, t: rn() * l * 2, v: .8 + rn() * .6 }); O.junta(Q);
   }
   const m = O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'rua3d', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' }));
-  m.castShadow = false; m.frustumCulled = false; cena.add(m);
+  m.castShadow = false; m.frustumCulled = false; m.userData.miudo = 1; cena.add(m);
   const at = m.geometry.attributes.position, nat = m.geometry.attributes.normal, V = at.array, N0 = nat.array.slice();
   // Obra guarda (leste, altura, -norte): no referencial da pessoa x local = V[0] e y local = -V[2]
   const move = (q, dt) => {

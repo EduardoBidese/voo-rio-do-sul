@@ -1,12 +1,44 @@
-// Junta as áreas detalhadas do Centro e do Jardim América, o Clube Concórdia e os postos; cada uma mora no próprio arquivo.
-import * as C from './calcadao.js';
-import * as Q from './quadras.js';
-import * as A from './america.js';
-import * as K from './concordia.js';
-import * as P from './postos.js';
+// Registro das zonas detalhadas. Cada uma mora no próprio arquivo, que só é baixado quando a câmera chega perto (zonas.js).
+// O que a partida precisa saber sem rodar o módulo vem de dados/zonas.json (feito por _scripts/zonas.mjs): onde não nasce árvore nem carro,
+// contornos das construções e quais prédios genéricos cada zona substitui.
+// Zona nova: acrescentar aqui e rodar `node _scripts/zonas.mjs`. O arquivo exporta livreX, semCarroX, pintaX, montaX e vidaX, com X = o sufixo abaixo.
+export const MODULOS = {
+  calcadao: ['Calcadao', () => import('./calcadao.js')],
+  quadras: ['Quadras', () => import('./quadras.js')],
+  america: ['America', () => import('./america.js')],
+  concordia: ['Concordia', () => import('./concordia.js')],
+  postos: ['Postos', () => import('./postos.js')],          // um por posto (PARTES)
+};
 
-export const livreBairros = (x, y) => C.livreCalcadao(x, y) || Q.livreQuadras(x, y) || A.livreAmerica(x, y) || K.livreConcordia(x, y) || P.livrePostos(x, y);
-export const semCarro = (x, y) => C.semCarroCalcadao(x, y) || Q.semCarroQuadras(x, y) || A.semCarroAmerica(x, y) || K.semCarroConcordia(x, y) || P.semCarroPostos(x, y);
-export function pintaBairros(g, nome) { for (const f of [Q.pintaQuadras, C.pintaCalcadao, A.pintaAmerica, K.pintaConcordia, P.pintaPostos]) { g.save(); f(g, nome); g.restore(); } }
-export const montaBairros = o => k => { for (const f of [K.montaConcordia, P.montaPostos, C.montaCalcadao, Q.montaQuadras, A.montaAmerica]) f(o)(k); };
-export function vidaBairros(o) { const l = [C.vidaCalcadao(o), Q.vidaQuadras(o), A.vidaAmerica(o), K.vidaConcordia(o), P.vidaPostos(o)].filter(Boolean); return { passo(dt, x, y) { for (const v of l) v.passo?.(dt, x, y); } }; }
+let ZONAS = [], VIZ = new Map();
+export const telas = [];            // tapetes de rua já pintados: a zona pinta o dela por cima quando entra
+const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+// máscara de 1 m por linhas: [x0, y0, [[quantas linhas iguais, ini, fim, ini, fim…], …]]
+function mascara([x0, y0, grupos]) { const linhas = []; for (const [n, ...t] of grupos) for (let i = 0; i < n; i++) linhas.push(t); return { x0, y0, linhas }; }
+// (chamada para cada árvore da cidade na partida: sem desmontar listas e sem funções por chamada)
+function marcado(tipo, x, y) {
+  for (let n = 0; n < ZONAS.length; n++) {
+    const z = ZONAS[n], c = z.caixa; if (x < c[0] || x > c[2] || y < c[1] || y > c[3]) continue;
+    const m = z[tipo], j = Math.floor(y - m.y0); if (j < 0 || j >= m.linhas.length) continue;
+    const l = m.linhas[j], i = x - m.x0; for (let k = 0; k < l.length; k += 2) if (i >= l[k] && i < l[k + 1]) return true;
+  }
+  return false;
+}
+// contorno em decímetros: [marca, x, y, dx, dy, …]; marca 1 = afasta árvore genérica, 2 = colisão (afasta carro e poste)
+function contorno(v) { const r = []; for (let i = 1, x = 0, y = 0; i < v.length; i += 2) r.push([(x += v[i]) / 10, (y += v[i + 1]) / 10]); return { marca: v[0], r, m: [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length] }; }
+
+export function poeZonas(json) {
+  VIZ = new Map();
+  ZONAS = json.z.map(z => {
+    const Z = { id: z.id, m: z.m, so: z.so, caixa: z.c, generos: z.g.reduce((a, d) => (a.push((a.at(-1) ?? 0) + d), a), []), pinta: z.pinta, livre: mascara(z.a), semCarro: mascara(z.s) };
+    for (const v of z.p) { const p = contorno(v), X = p.r.map(q => q[0]), Y = p.r.map(q => q[1]); for (let i = Math.floor((Math.min(...X) - 3) / 60); i <= Math.floor((Math.max(...X) + 3) / 60); i++) for (let j = Math.floor((Math.min(...Y) - 3) / 60); j <= Math.floor((Math.max(...Y) + 3) / 60); j++) { const c = i * 1000 + j; (VIZ.get(c) || VIZ.set(c, []).get(c)).push(p); } }
+    return Z;
+  });
+  return ZONAS;
+}
+const viz = (x, y) => VIZ.get(Math.floor(x / 60) * 1000 + Math.floor(y / 60)) || [];
+export const livreBairros = (x, y) => marcado('livre', x, y) || viz(x, y).some(p => p.marca & 1 && Math.abs(p.m[0] - x) < 45 && Math.abs(p.m[1] - y) < 45 && [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => dentro(p.r, x + a, y + b)));
+export const semCarro = (x, y) => marcado('semCarro', x, y);
+/** há construção de zona detalhada ali, montada ou não */
+export const cheioBairros = (x, y) => viz(x, y).some(p => p.marca & 2 && dentro(p.r, x, y));
+export function pintaBairros(g, nome) { telas.push([g, nome]); }
