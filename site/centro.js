@@ -206,6 +206,21 @@ export function carro(G, x, y, a, z, inc, fixo) {   // fixo: { tipo 0 hatch, 1 u
 }
 function poste(G, x, y, a, z) { const O = new Obra(x, y, a, z), c = [158, 156, 150]; O.tronco(0, 0, .17, .1, -.5, 9, 8, c); O.caixa(-.05, .05, -1, 1, 8.3, 8.42, [110, 92, 74]); for (const s of [-.9, -.3, .4, .9]) O.tronco(0, s, .04, .04, 8.42, 8.6, 6, [210, 206, 196]); O.caixa(0, 1.9, -.03, .03, 6.9, 6.97, ACO); O.caixa(1.7, 2.35, -.13, .13, 6.84, 6.96, [224, 226, 222]); G.junta(O); }
 
+export const tapetes = [];   // a textura de cada área só fica na placa de vídeo com a câmera perto; o canvas fica, com o que as zonas pintaram
+let esperaT = 0;
+/** a cada quadro: solta as texturas longe (o sombreador já não desenha além de 640 m) e devolve as que chegaram perto, uma por vez, num quadro folgado */
+export function passoTapetes(render, x, y, h, dt) {
+  let quer = null, melhor = 1e9;
+  for (const t of tapetes) {
+    const d = Math.hypot(Math.max(Math.abs(x - t.cx) - t.m, 0), Math.max(Math.abs(y - t.cy) - t.m, 0), h);
+    if (t.ma.visible && d > 860) { t.ma.visible = t.tx.userData.viva = false; t.tx.dispose(); }
+    else if (!t.ma.visible && d < 760 && d < melhor) { melhor = d; quer = t; }
+  }
+  if (!quer) { esperaT = 0; return; }
+  if ((esperaT += dt) < .4 && dt > .024 && melhor > 640) return;
+  esperaT = 0; render.initTexture(quer.tx); quer.ma.visible = quer.tx.userData.viva = true;
+}
+
 export const matObjeto = remendo => remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'rua3d', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));', fLuz: 'if (vMat > .5) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), .14 + .7 * pow(1. - abs(dot(V, nW)), 4.)); }' });
 export function montaRuas({ vias, cena, chao, remendo, topoPredio, aniso, lado, toque }) {
   const matObj = matObjeto(remendo);
@@ -242,7 +257,7 @@ export function montaRuas({ vias, cena, chao, remendo, topoPredio, aniso, lado, 
     const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setIndex(X); ge.computeVertexNormals();
     const mt = remendo(new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 'tapete', { uP: { value: tx }, uA: { value: new THREE.Vector3(cx - m, -(cy + m), 2 * m) } }, { fCab: 'uniform sampler2D uP; uniform vec3 uA;', fCor: `vec2 q = (vWP.xz - uA.xy) / uA.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) discard; vec4 t = texture2D(uP, q); if (t.a < .02) discard; float dC = distance(vWP, cameraPosition), pt = 1. - smoothstep(20., 140., dC);
       vec2 b = smoothstep(vec2(0.), vec2(.06), q) * smoothstep(vec2(0.), vec2(.06), 1. - q); t.rgb *= .84 + .22 * ru2(vWP.xz * .28) + .10 * ru2(vWP.xz * 1.9) + pt * .16 * (h21(floor(vWP.xz * 18.)) - .5); diffuseColor = vec4(t.rgb, t.a * b.x * b.y * (1. - smoothstep(420., 640., dC)));` });
-    const ma = new THREE.Mesh(ge, mt); ma.receiveShadow = true; ma.renderOrder = nome === 'quadras' ? .6 : nome === 'tunel' ? .55 : .5; ma.matrixAutoUpdate = false; cena.add(ma);
+    const ma = new THREE.Mesh(ge, mt); ma.receiveShadow = true; ma.renderOrder = nome === 'quadras' ? .6 : nome === 'tunel' ? .55 : .5; ma.matrixAutoUpdate = false; ma.visible = false; cena.add(ma); tapetes.push({ ma, tx, cx, cy, m });
     // carros estacionados e postes, só onde cabe
     const O = new Obra(0, 0, 0, 0), livre = (x, y, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => topoPredio(x + a, y + b) < -1e8), postos = []; let nc = 0;
     for (const w of carros) { if (w[0] === 'service' || w[0].includes('link') || w[0].startsWith('trunk') || w[1] < 6) continue; const p = pts(w); let falta = 8, sp = 14; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, ang = Math.atan2(uy, ux);

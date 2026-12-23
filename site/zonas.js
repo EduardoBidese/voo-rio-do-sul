@@ -54,8 +54,8 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
         if (b.max.x < x0 - 40 || b.min.x > x1 + 40 || -b.min.z < y0 - 40 || -b.max.z > y1 + 40) { console.warn(`zona ${z.id}: malha miúda com caixa fora da zona; fica sempre visível`); continue; }
         const g = new THREE.Group(); g.add(m); grupo.add(g); miudos.push([g, b]);
       }
-      // tapete das ruas: a pintura da zona vai por cima, uma vez só (fica mesmo depois de solta)
-      if (!z.pintada) { for (const [g, n] of telas) if (z.pinta.includes(n)) { await cede(); g.save(); mod['pinta' + nome](g, n); g.restore(); g.canvas.tx.needsUpdate = true; render.initTexture(g.canvas.tx); } z.pintada = true; }
+      // tapete das ruas: a pintura da zona vai por cima, uma vez só (fica mesmo depois de solta; área fora da placa de vídeo sobe já pintada quando a câmera voltar)
+      if (!z.pintada) { for (const [g, n] of telas) if (z.pinta.includes(n)) { await cede(); g.save(); mod['pinta' + nome](g, n); g.restore(); g.canvas.tx.needsUpdate = true; if (g.canvas.tx.userData.viva) render.initTexture(g.canvas.tx); } z.pintada = true; }
       await folga();
       // a troca
       z.grupo = grupo; z.miudos = miudos; z.regs = regs.map(g => registra(...g)); montadas.add(i); generico(); ve(z); cena.add(grupo); mudou(); z.estado = 'dentro'; z.versao++; if (z.escondidas) { marcas().mostra(z.escondidas); z.escondidas = null; }
