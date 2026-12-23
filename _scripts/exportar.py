@@ -100,7 +100,7 @@ if "fotos" in fazer:
 
 if "vias" in fazer:      # ruas com largura em volta dos pontos marcados: o site pinta asfalto, calçada e faixas por cima da foto
     from rasterio.warp import transform
-    AREAS = dict(centro=(640, -940, 210), terminal=(940, -910, 105), urbana=(1095, -525, 120), tecnologica=(-590, -455, 130), sede=(-1010, 2660, 260), skate=(15, -185, 110), estadio=(140, -775, 130), parque=(372, -376, 172), elevado=(75, -335, 150), tunel=(-85, -215, 80), boaesp=(-285, -20, 196))
+    AREAS = dict(centro=(640, -940, 210), terminal=(940, -910, 105), urbana=(1095, -525, 120), tecnologica=(-590, -455, 130), sede=(-1010, 2660, 260), skate=(15, -185, 110), estadio=(140, -775, 130), parque=(372, -376, 172), elevado=(75, -335, 150), tunel=(-85, -215, 80), boaesp=(-285, -20, 196), america_oeste=(810, -420, 165), america_leste=(1400, -400, 185), america_norte=(1095, -285, 120), america_sul=(855, -705, 120))
     LARG = dict(trunk=11, primary=10, secondary=10, tertiary=9, unclassified=7.5, residential=7.5, service=4.5, pedestrian=5, footway=1.8, path=1.4, trunk_link=6, primary_link=6, secondary_link=6.5, tertiary_link=6)
     o = json.load(open(FONTE / "osm.json", encoding="utf8"))["elements"]; sai = {}
     vs = [e for e in o if e["type"] == "way" and e.get("tags", {}).get("highway") in LARG and "bridge" not in e["tags"] and e["tags"].get("area") != "yes"]
