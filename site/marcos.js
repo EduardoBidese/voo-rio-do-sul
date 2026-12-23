@@ -204,8 +204,8 @@ const ALOJ = [[-1067.4, 2796.4, -1075.6, 2803.5, -1083.2, 2794.6], [-1080.6, 280
 export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render, ladoOc, taps, extra }) {
   // luz difusa do céu do lado oposto ao sol, com sombra própria calculada uma vez por obra: dá relevo às fachadas que ficam na sombra
   const CEU2 = new THREE.Vector3(-.62, .52, .59).normalize(), vazio = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); vazio.needsUpdate = true;
-  const material = () => { const u = { uOc: { value: vazio }, uOcM: { value: new THREE.Matrix4() }, uOcR: { value: 0 } }, m = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'marco', u, {
-    vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR;',
+  const material = () => { const u = { uOc: { value: vazio }, uOcM: { value: new THREE.Matrix4() }, uOcR: { value: 0 }, uOcB: { value: 1 } }, m = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'marco', u, {
+    vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR, uOcB;',
     fCor: `
       vec3 c = pow(vCorM, vec3(2.2)); float dC = distance(vWP, cameraPosition), pt = 1. - smoothstep(25., 160., dC);
       if (vMat < .5) c *= .90 + .10 * ru3(vWP * vec3(.5, .16, .5)) + pt * .06 * (ru3(vWP * 5.) - .5);
@@ -217,16 +217,16 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
       else { float s = abs(fract(vWP.x * .9 + vWP.z * .4) - .5) * 2.; c *= .93 + .07 * mix(1., smoothstep(0., .3, s), pt); }
       diffuseColor.rgb = c;`,
     fLuz: `{ vec3 nO = normalize((vec4(normal, 0.) * viewMatrix).xyz); const vec3 C2 = vec3(${CEU2.toArray().map(v => v.toFixed(4))}); float vis = 1., nl = max(dot(nO, C2), 0.);
-        if (uOcR > 0.) { vec4 q = uOcM * vec4(vWP + nO * .07 + C2 * .05, 1.); int nt = dC < 220. ? ${taps} : 3; vis = 0.; for (int i = 0; i < nt; i++) { float a = float(i) * 2.4, r = sqrt(float(i) + .5) * uOcR; vis += step(q.z, texture2D(uOc, q.xy + r * vec2(cos(a), sin(a))).r); } vis /= float(nt); }
+        if (uOcR > 0.) { vec4 q = uOcM * vec4(vWP + (nO * .07 + C2 * .05) * uOcB, 1.); int nt = dC < 220. ? ${taps} : 3; vis = 0.; for (int i = 0; i < nt; i++) { float a = float(i) * 2.4, r = sqrt(float(i) + .5) * uOcR; vis += step(q.z, texture2D(uOc, q.xy + r * vec2(cos(a), sin(a))).r); } vis /= float(nt); }
         outgoingLight *= mix(.80, 1., vis); outgoingLight += diffuseColor.rgb * (.03 + .50 * nl * vis); }
       if (vMat > .5 && vMat < 1.5 || vMat > 2.5 && vMat < 3.5) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .12 + .75 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), fr); }`,
   }); m.userData.oc = u; return m; };
   const basico = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  // o raio da sombra suave nunca é menor que 1,2 ponto do mapa, senão a borda fica serrilhada
+  // o raio da sombra suave nunca é menor que 1,2 ponto do mapa, senão a borda fica serrilhada; o afastamento da superfície cresce junto (senão pontilha)
   const assa = (mat, ms, r) => {
     const c = new THREE.Vector3(), b = new THREE.Box3(); for (const m of ms) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox); } b.getCenter(c); const k = new THREE.OrthographicCamera(-r, r, r, -r, 1, 400), cn = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(ladoOc, ladoOc, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(ladoOc, ladoOc, THREE.UnsignedShortType) });   // a cor não é lida (1 byte por ponto); 16 bits dão 6 mm em 400 m
     k.position.copy(c).addScaledVector(CEU2, 200); k.lookAt(c); k.updateMatrixWorld(); for (const m of ms) { const e = new THREE.Mesh(m.geometry, basico); cn.add(e); } const at = render.shadowMap.enabled; render.shadowMap.enabled = false; render.setRenderTarget(rt); render.clear(); render.render(cn, k); render.setRenderTarget(null); render.shadowMap.enabled = at;
-    const u = mat.userData.oc; u.uOc.value = rt.depthTexture; u.uOcR.value = Math.max(.16 / (2 * r), 1.2 / ladoOc); u.uOcM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+    const u = mat.userData.oc; u.uOc.value = rt.depthTexture; u.uOcR.value = Math.max(.16 / (2 * r), 1.2 / ladoOc); u.uOcB.value = Math.max(1, 2 * r / ladoOc / .12); u.uOcM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
     return rt;
   };
   // ferramentas de construção: as da partida e, depois, um jogo por zona (zonas.js), que guarda os mapas de sombra para soltar
