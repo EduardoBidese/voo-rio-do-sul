@@ -50,6 +50,9 @@ export const semCarro = (x, y) => marcado('semCarro', x, y);
 export const cheioBairros = (x, y) => viz(x, y).some(p => p.marca & 2 && dentro(p.r, x, y));
 export function pintaBairros(g, nome) { telas.push([g, nome]); }
 /** como cheioBairros, só de uma zona */
+export const zonaMontada = m => ZONAS.some(z => z.m === m && z.estado === 'dentro');
 export const cheioZona = (n, x, y) => viz(x, y).some(p => p.zona === n && p.marca & 2 && dentro(p.r, x, y));
 /** muda quando uma zona que toca o retângulo entra ou sai: quem monta algo consultando topoPredio guarda o número e refaz se mudar */
-export const versaoZonas = (x0, y0, x1, y1) => ZONAS.reduce((s, { caixa: c, versao = 0 }) => c[2] >= x0 && c[0] <= x1 && c[3] >= y0 && c[1] <= y1 ? s + versao : s, 0);
+const toca = (c, x0, y0, x1, y1) => c[2] >= x0 && c[0] <= x1 && c[3] >= y0 && c[1] <= y1;
+export const versaoZonas = (x0, y0, x1, y1) => ZONAS.reduce((s, z) => toca(z.caixa, x0, y0, x1, y1) ? s + (z.versao || 0) : s, 0);
+export const zonaEntrando = (x0, y0, x1, y1) => ZONAS.some(z => z.estado === 'montando' && toca(z.caixa, x0, y0, x1, y1));

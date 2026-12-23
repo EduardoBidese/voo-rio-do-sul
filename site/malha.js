@@ -1,2 +1,477 @@
-// Malha da cidade inteira: asfalto, calçada, faixas, placas de esquina e sinalização, montados por blocos perto da câmera (em construção)
-export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, toque, vias }) { return { passo(dt, x, y) {} }; }
+// Malha da cidade inteira: asfalto, calçada, faixas, placas de esquina e sinalização, montados por blocos de 400 m perto da câmera.
+// Dados em dados/malha/ (passo `malha` do _scripts/exportar.py, a partir do OpenStreetMap). Semáforos, placas de pare, faixas, lombadas e pontos de
+// ônibus seguem os nós do OSM; a posição exata na calçada, o desenho, os postes, os carros e as faixas extras nas avenidas são ilustrativos.
+// Dentro das áreas de dados/vias.json o `montaRuas` (centro.js) já pinta asfalto e põe carros e postes: aqui só entra o que falta lá.
+import * as THREE from './vendor/three.min.js';
+import { Obra, VIDRO, METAL } from './marcos.js';
+import { naFila, livreTunel } from './tunel.js';
+import { livreParque } from './parque.js';
+import { naSede } from './sede.js';
+import { semCarro, cheioBairros, zonaMontada, versaoZonas, zonaEntrando } from './bairros.js';
+
+const TIPOS = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'track', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'];
+const MARGEM = 6, RAD = Math.PI / 180;
+// o que as áreas feitas à mão já têm (quadras.js e calcadao.js); o de america.js vem no índice. Só vale com a zona montada: solta, a malha põe o dela
+const JA = {
+  placas: [[713.7, -942.9], [729.7, -922.9], [729, -961], [758.5, -983], [735.9, -1006.7], [668.5, -1066.5], [771, -1000], [664.7, -801.7], [655, -817]],
+  calcadao: [[564, -1029.6], [567.2, -1021.8], [575.6, -1010.6], [568, -1119]],
+  semaforos: [[714.5, -942.5], [728.3, -923.6], [760.5, -983], [770, -1001.5], [737.5, -1003]],
+  onibus: [[795, -890.4], [777, -914.6], [684.5, -879], [890.5, -911.6]],
+  faixas: [[750, -919.3], [674.6, -840], [700, -789.6]],
+};
+const perto = (l, x, y, r) => l.some(([a, b]) => (x - a) ** 2 + (y - b) ** 2 < r * r);
+const reservado = (x, y, r = 5.5) => naSede(x, y) || livreTunel(x, y) || livreParque(x, y) || x > -480 && x < 100 && y > -380 && y < 150 && naFila(x, y, r);    // as filas só passam dentro dessa caixa
+
+export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, toque, vias }) {
+  const Q = toque ? { entra: 420, sai: 650, max: 7, tex: 512, atlas: 512, some: [290, 400], obj: 220, placa: 140, carro: 160, maxCarros: 130, maxPostes: 170, densidade: .6 }
+    : { entra: 600, sai: 900, max: 10, tex: 768, atlas: 768, some: [430, 580], obj: 300, placa: 190, carro: 220, maxCarros: 210, maxPostes: 260, densidade: 1 };
+  const areas = Object.entries(vias).filter(([, a]) => a.v.length).map(([nome, a]) => ({ nome, x: a.c[0], y: a.c[1], m: a.c[2] }));
+  const emArea = (x, y, f = 1) => areas.find(a => Math.abs(x - a.x) < a.m * f && Math.abs(y - a.y) < a.m * f);
+  const vivos = new Map(), cache = new Map(), abrigos = new Map();
+  const telas = [], fila = [];
+  let tela = null;                  // um canvas só para o chão: os pontos são copiados para a textura na própria montagem
+  let marco = 0, indice = null, pedindo = false, ant = null, vx = 0, vy = 0, espera = 0, solto = null, lado = 400, baixando = 0, montando = null, relogio = 1, mudou = false, assinatura = '';
+
+  // ---------- materiais (um por bloco, reaproveitados: o programa não é recompilado) ----------
+  const vazia = new THREE.DataTexture(new Uint8Array(4), 1, 1); vazia.needsUpdate = true;
+  const tapetes = [], letreiros = [];
+  function matTapete() {
+    if (tapetes.length) return tapetes.pop();
+    const u = { uP: { value: vazia }, uA: { value: new THREE.Vector3(0, 0, 1) } };
+    const m = remendo(new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 'malha-chao', u, {
+      vCab: 'attribute float aM; flat varying float vM;', vPos: 'vM = aM;',
+      fCab: 'uniform sampler2D uP; uniform vec3 uA; flat varying float vM;',
+      // textura de dois canais: R = asfalto, G = calçada; o limiar em .5 deixa a borda nítida. Terra e pedra são geometria (vM 4 e 5).
+      fCor: `
+        float dC = distance(vWP, cameraPosition), some = 1. - smoothstep(${Q.some[0]}., ${Q.some[1]}., dC), pt = 1. - smoothstep(20., 140., dC); if (some <= 0.) discard;
+        vec3 cor; float alfa = 1.;
+        if (vM < .5) {
+          vec2 q = (vWP.xz - uA.xy) / uA.z; vec2 t = texture2D(uP, q).rg; vec2 fw = clamp(fwidth(t) * .75, .04, .5);
+          float asf = smoothstep(.5 - fw.r, .5 + fw.r, t.r), cal = smoothstep(.5 - fw.g, .5 + fw.g, t.g);
+          alfa = max(asf, cal); if (alfa < .02) discard;
+          cor = mix(vec3(.431, .427, .416), vec3(.667, .647, .608), cal * (1. - asf));
+        } else cor = vM < 1.5 ? vec3(.88, .71, .235) : vM < 2.5 ? vec3(.914, .906, .875) : vM < 3.5 ? vec3(.60, .34, .27) : vM < 4.5 ? vec3(.616, .541, .424) : vec3(.553, .529, .486);
+        cor = pow(cor, vec3(2.2)) * (.84 + .22 * ru2(vWP.xz * .28) + .10 * ru2(vWP.xz * 1.9) + pt * .16 * (h21(floor(vWP.xz * 18.)) - .5));
+        diffuseColor = vec4(cor, alfa * some);` });
+    m.userData.u = u; return m;
+  }
+  // placas, postes de sinal, semáforos e abrigos do bloco numa malha só: cor por vértice e o atlas (os sólidos usam a célula branca dele)
+  function matLetreiro(tx) {
+    const m = letreiros.pop() || remendo(new THREE.MeshLambertMaterial({ map: vazia, alphaTest: .5, vertexColors: true, side: THREE.DoubleSide }), 'malha-placa', {}, { fCor: '#include <map_fragment>', fLuz: 'if (vColor.r > .999 && vColor.g > .999 && vColor.b > .999) outgoingLight += diffuseColor.rgb * .3 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' });
+    m.map = tx; return m;
+  }
+  // postes e carros: uma malha instanciada de cada para a cidade toda; o corpo do carro (material 9) usa a cor da instância
+  const matInst = remendo(new THREE.MeshLambertMaterial(), 'malha-inst', {}, {
+    vCab: 'attribute vec4 aCor; attribute vec3 aTinta; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.a > 8.5 ? aTinta : aCor.rgb / 255.; vMat = aCor.a;',
+    fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));',
+    fLuz: 'if (vMat > .5 && vMat < 1.5) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), .14 + .7 * pow(1. - abs(dot(V, nW)), 4.)); }' });
+  { const antes = matInst.onBeforeCompile; matInst.onBeforeCompile = s => { antes(s); s.vertexShader = s.vertexShader.replace('vWP = (modelMatrix * vec4(transformed, 1.)).xyz;', 'vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;'); }; }
+  function instanciada(obra, max) {
+    const g = obra.malha(matInst).geometry, m = new THREE.InstancedMesh(g, matInst, max);
+    g.setAttribute('aTinta', new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3));
+    m.count = 0; m.visible = false; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); return m;
+  }
+  let carros = null, postes = null;
+  function criaInstancias() {
+    const C = new Obra(0, 0, 0, 0), K = [255, 255, 255], PNEU = [28, 29, 32];
+    C.frusto([-2.05, 2.05, -.86, .86], .28, [-1.95, 1.92, -.8, .8], .86, K, 9);
+    C.frusto([-1.55, .85, -.77, .77], .86, [-1.2, .25, -.64, .64], 1.42, [30, 38, 48], VIDRO, K, 9);
+    C.pol([[-2.3, -1.05, .02], [2.3, -1.05, .02], [2.3, 1.05, .02], [-2.3, 1.05, .02]], [44, 44, 46]);      // sombra pintada: a de verdade custaria outra passada
+    for (const x of [-1.33, 1.33]) for (const y of [-.8, .8]) C.caixa(x - .31, x + .31, y - .1, y + .1, 0, .5, PNEU);
+    for (const y of [-.55, .55]) { C.pol([[2.02, y - .17, .58], [2.02, y + .17, .58], [1.99, y + .17, .72], [1.99, y - .17, .72]], [240, 242, 236]); C.pol([[-2.02, y + .16, .6], [-2.02, y - .16, .6], [-1.99, y - .16, .76], [-1.99, y + .16, .76]], [168, 26, 28]); }
+    const P = new Obra(0, 0, 0, 0), c = [158, 156, 150], aco = [206, 208, 210];
+    P.tronco(0, 0, .17, .1, -.6, 9, 6, c); P.caixa(-.05, .05, -1, 1, 8.3, 8.42, [110, 92, 74]); for (const s of [-.85, -.35, .35, .85]) P.caixa(-.03, .03, s - .03, s + .03, 8.42, 8.6, [210, 206, 196]);
+    P.caixa(0, 1.9, -.03, .03, 6.9, 6.97, aco, METAL); P.caixa(1.7, 2.35, -.13, .13, 6.84, 6.96, [224, 226, 222]);
+    carros = instanciada(C, Q.maxCarros); postes = instanciada(P, Q.maxPostes);      // sem sombra projetada: dobraria chamadas e triângulos
+  }
+
+  // compilar um sombreador no meio do voo engasga (~150 ms): na chegada do índice cada material desenha um triângulo nulo, ainda na tela de abertura
+  let aquece = null, quadros = 0;
+  function aquecimento() {
+    const g = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['aM', 1]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * k), k));
+    aquece = [matTapete(), matLetreiro(vazia)].map(m => { const a = new THREE.Mesh(g, m); a.frustumCulled = false; a.receiveShadow = true; cena.add(a); return a; });
+    carros.count = postes.count = 1; carros.visible = postes.visible = true; for (const m of [carros, postes]) { m.instanceMatrix.array.fill(0, 0, 16); m.instanceMatrix.needsUpdate = true; }
+  }
+  function esfria() { for (const a of aquece) cena.remove(a); aquece[0].geometry.dispose(); tapetes.push(aquece[0].material); letreiros.push(aquece[1].material); aquece = null; mudou = true; }
+
+  // ---------- leitura de um bloco ----------
+  function le(d, bx, by) {
+    const ways = d.v.map(([t, w, piso, mao, fl, ...c]) => ({ t: TIPOS[t], w: w / 10, piso, mao, ar: fl & 1, urb: fl >> 1, p: Array.from({ length: c.length / 2 }, (_, i) => [bx + c[2 * i] / 10, by + c[2 * i + 1] / 10]) }));
+    const S = []; for (const w of ways) for (let i = 0; i + 1 < w.p.length; i++) { const [ax, ay] = w.p[i], [cx, cy] = w.p[i + 1], dx = cx - ax, dy = cy - ay, l = Math.hypot(dx, dy); if (l > .05) S.push({ w, ax, ay, l, ux: dx / l, uy: dy / l }); }
+    const grupos = (a, n, f) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(f(...a.slice(i, i + n))); return o; }, X = v => bx + v / 10, Y = v => by + v / 10;
+    const ponto = (x, y, g, m) => ({ x: X(x), y: Y(y), a: g * RAD, m: m / 10 });
+    return {
+      nomes: d.n, ways, S,
+      esquinas: d.e.map(([x, y, ...r]) => ({ x: X(x), y: Y(y), r: grupos(r, 2, (n, g) => [n, g * RAD]) })),
+      juntas: grupos(d.j, 3, (x, y, r) => [X(x), Y(y), r / 10]),
+      sinais: grupos(d.s, 5, (x, y, g, m, t) => ({ ...ponto(x, y, g, m), t })),
+      faixas: grupos(d.f, 6, (x, y, g, m, mesa) => ({ ...ponto(x, y, g, m), mesa })),
+      lombadas: grupos(d.l, 5, (x, y, g, m, mesa) => ({ ...ponto(x, y, g, m), mesa })),
+      onibus: grupos(d.o, 6, (x, y, g, m, lado, abrigo) => ({ ...ponto(x, y, g, m), lado, abrigo })),
+    };
+  }
+
+  // ---------- montagem de um bloco, em etapas (um gerador: cada yield pode passar o quadro) ----------
+  function* monta(B) {
+    const { x0, y0 } = B, D = le(B.dados, x0, y0);
+    B.versao = versao(B);
+    const q = zonaMontada('quadras'), am = zonaMontada('america'), tem = { placas: [...(q ? JA.placas : []), ...(zonaMontada('calcadao') ? JA.calcadao : [])], semaforos: q ? JA.semaforos : [], onibus: q ? JA.onibus : [] }, ja = am ? indice.ja : { placas: [], onibus: [] };
+    let sem = (x0 * 31 + y0 * 7) % 2147483647; if (sem <= 0) sem += 2147483646; const rn = () => ((sem = sem * 16807 % 2147483647) / 2147483647);
+    const dentro = (x, y) => x >= x0 && x < x0 + lado && y >= y0 && y < y0 + lado;
+    /** folga até a pista mais próxima (negativo = em cima dela; 1e9 = nenhuma por perto); a grade de 20 m evita olhar todos os trechos */
+    const grade = new Map(); for (const s of D.S) { const r = s.w.w / 2 + 3, bx = s.ax + s.ux * s.l, by = s.ay + s.uy * s.l; for (let i = Math.floor((Math.min(s.ax, bx) - r) / 20); i <= Math.floor((Math.max(s.ax, bx) + r) / 20); i++) for (let j = Math.floor((Math.min(s.ay, by) - r) / 20); j <= Math.floor((Math.max(s.ay, by) + r) / 20); j++) { const c = i * 4096 + j; (grade.get(c) || grade.set(c, []).get(c)).push(s); } }
+    const folga = (x, y) => { let m = 1e9; for (const s of grade.get(Math.floor(x / 20) * 4096 + Math.floor(y / 20)) || []) { if (s.w.t === 'pedestrian') continue; let t = (x - s.ax) * s.ux + (y - s.ay) * s.uy; t = t < 0 ? 0 : t > s.l ? s.l : t; const d = Math.hypot(x - s.ax - s.ux * t, y - s.ay - s.uy * t) - s.w.w / 2; if (d < m) m = d; } return m; };
+    const vago = (x, y, r = .4) => { const z = chao(x, y) + 1; return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => !cheioBairros(x + a, y + b) && topoPredio(x + a, y + b, z) < -1e8); };   // prédio de zona conta mesmo antes de ela entrar
+    const noPredio = (x, y) => { const z = chao(x, y); return cheioBairros(x, y) || topoPredio(x, y, z + 1) > z + 2; };      // tabuleiro de elevado (com vão por baixo) não conta
+    const cansou = () => performance.now() - marco > 2;     // passou de 2 ms desde o último respiro: devolve o quadro
+    const pertoJunta = (x, y, f) => D.juntas.some(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < (r + f) ** 2);
+
+    // 1) máscara do chão (asfalto e calçada); as cores são do sombreador
+    yield; marco = performance.now();
+    const tam = lado + 2 * MARGEM; tela ||= Object.assign(document.createElement('canvas'), { width: Q.tex, height: Q.tex }); const g = tela.getContext('2d', { alpha: false, willReadFrequently: true }), k = Q.tex / tam;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#000'; g.fillRect(0, 0, Q.tex, Q.tex); g.setTransform(k, 0, 0, -k, -(x0 - MARGEM) * k, (y0 - MARGEM + tam) * k); g.lineJoin = g.lineCap = 'round';
+    const celulas = new Uint8Array(2500), marca = (x, y, r) => { for (let i = Math.max(0, Math.floor((x - r - x0) / 8)); i <= Math.min(49, Math.floor((x + r - x0) / 8)); i++) for (let j = Math.max(0, Math.floor((y - r - y0) / 8)); j <= Math.min(49, Math.floor((y + r - y0) / 8)); j++) celulas[j * 50 + i] = 1; };
+    const camadas = new Map(), poe = (cor, larg, junta, a, b) => { const c = cor + '|' + larg.toFixed(1) + '|' + junta; let l = camadas.get(c); if (!l) camadas.set(c, l = { cor, larg, junta, p: new Path2D(), ult: '' }); if (l.ult !== a.join()) l.p.moveTo(...a); l.p.lineTo(...b); l.ult = b.join(); };
+    const terras = [];                   // trechos de terra e de pedra: desenhados como geometria
+    for (const w of D.ways) {
+      if (cansou()) { yield; marco = performance.now(); }
+      if (w.ar) continue; const trunk = w.t.startsWith('trunk'), cal = w.urb && w.w > 5 && !trunk && w.piso !== 2;
+      for (let i = 0; i + 1 < w.p.length; i++) {
+        const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 3));
+        for (let j = 0; j < n; j++) {
+          const p = [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n], q = [a[0] + (b[0] - a[0]) * (j + 1) / n, a[1] + (b[1] - a[1]) * (j + 1) / n], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+          if (noPredio(mx, my)) continue;       // o asfalto para na parede em vez de atravessar o prédio
+          if (cal) poe('#00ff00', w.w + 4.6, 'source-over', p, q);
+          if (w.piso !== 2) poe('#ff0000', w.w + (trunk ? 1.2 : 0), 'lighter', p, q); if (w.piso && l > .05) terras.push([p, q, w]);
+          marca(mx, my, w.w / 2 + (cal ? 3 : 1.2) + l / n / 2);
+        }
+      }
+    }
+    yield; marco = performance.now();
+    for (const junta of ['source-over', 'lighter']) for (const l of camadas.values()) if (l.junta === junta) { g.globalCompositeOperation = junta; g.strokeStyle = l.cor; g.lineWidth = l.larg; g.stroke(l.p); }
+    // cabeceira de ponte: a ponte não é pintada, então a rua termina reta ali, sem a ponta redonda com calçada
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000';
+    const pontas = D.ways.filter(w => w.ar).flatMap(w => [w.p[0], w.p.at(-1)]);
+    for (const w of D.ways) if (!w.ar) for (const [fim, antes] of [[w.p[0], w.p[1]], [w.p.at(-1), w.p.at(-2)]]) {
+      if (!pontas.some(q => Math.hypot(q[0] - fim[0], q[1] - fim[1]) < .4) || D.ways.some(o => o !== w && !o.ar && o.p.some(q => Math.hypot(q[0] - fim[0], q[1] - fim[1]) < .4))) continue;
+      const larg = w.w + 5.6; g.save(); g.translate(...fim); g.rotate(Math.atan2(fim[1] - antes[1], fim[0] - antes[0])); g.fillRect(0, -larg / 2, larg / 2 + 1, larg); g.restore();
+    }
+    // nas áreas feitas à mão quem pinta é o montaRuas; a calçada daqui para 1,5 m antes, senão a borda dela vira uma risca clara atravessada na emenda
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ff00ff';
+    for (const a of areas) g.fillRect(a.x - a.m * .9 - 1.5, a.y - a.m * .9 - 1.5, a.m * 1.8 + 3, a.m * 1.8 + 3);
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000';
+    for (const a of areas) g.fillRect(a.x - a.m * .9, a.y - a.m * .9, a.m * 1.8, a.m * 1.8);
+    yield; marco = performance.now();
+    const rgba = g.getImageData(0, 0, Q.tex, Q.tex).data;
+    yield; marco = performance.now();
+    const dois = new Uint8Array(Q.tex * Q.tex * 2); for (let i = 0, n = Q.tex * Q.tex; i < n; i++) { dois[2 * i] = rgba[4 * i]; dois[2 * i + 1] = rgba[4 * i + 1]; }
+    yield; marco = performance.now();
+
+    // 2) geometria do chão: células de 8 m do relevo (mesma diagonal) e as marcas recortadas nos mesmos triângulos, para colar sem piscar
+    const P = [], N = [], M = [];
+    // normal suave (diferença central no relevo): com a normal de cada triângulo o asfalto saía facetado
+    const vert = (x, y, z, m) => { const nx = (chao(x + 8, y) - chao(x - 8, y)) / 16, ny = (chao(x, y + 8) - chao(x, y - 8)) / 16, l = Math.hypot(nx, ny, 1); P.push(x - x0, z, -(y - y0)); N.push(-nx / l, 1 / l, ny / l); M.push(m); };
+    /** os dois triângulos do relevo na célula (x, y): pontos anti-horários, alturas e plano */
+    const celula = (x, y, sobe) => { const a = chao(x, y) + sobe, b = chao(x + 8, y) + sobe, c = chao(x, y + 8) + sobe, d = chao(x + 8, y + 8) + sobe; return [{ p: [[x, y], [x + 8, y], [x + 8, y + 8]], z: [a, b, d], a, nx: (b - a) / 8, ny: (d - b) / 8 }, { p: [[x, y], [x + 8, y + 8], [x, y + 8]], z: [a, d, c], a, nx: (d - c) / 8, ny: (c - a) / 8 }]; };
+    for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) { if (celulas[j * 50 + i]) for (const t of celula(x0 + i * 8, y0 + j * 8, .02)) for (let n = 0; n < 3; n++) vert(t.p[n][0], t.p[n][1], t.z[n], 0); if (i === 49 && cansou()) { yield; marco = performance.now(); } }
+    const corta = (pol, a, b) => { const o = []; for (let i = 0; i < pol.length; i++) { const p = pol[i], q = pol[(i + 1) % pol.length], dp = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), dq = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]); if (dp >= 0) o.push(p); if (dp * dq < 0) { const t = dp / (dp - dq); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; };
+    /** quadrilátero convexo no chão, no sentido anti-horário */
+    function pinta(q, m) {
+      const X = q.map(p => p[0]), Y = q.map(p => p[1]), G = v => Math.floor((v + 5200) / 8);
+      for (let i = G(Math.min(...X)); i <= G(Math.max(...X)); i++) for (let j = G(Math.min(...Y)); j <= G(Math.max(...Y)); j++) {
+        const x = i * 8 - 5200, y = j * 8 - 5200;
+        for (const t of celula(x, y, .035)) {
+          let r = corta(q, t.p[0], t.p[1]); if (r.length > 2) r = corta(r, t.p[1], t.p[2]); if (r.length > 2) r = corta(r, t.p[2], t.p[0]); if (r.length < 3) continue;
+          for (let n = 2; n < r.length; n++) for (const p of [r[0], r[n - 1], r[n]]) vert(p[0], p[1], t.a + t.nx * (p[0] - x) + t.ny * (p[1] - y), m);
+        }
+      }
+    }
+    /** retângulo no eixo (u = ao longo, v = para a esquerda) a partir de (x, y) com direção (ux, uy) */
+    const noEixo = (x, y, ux, uy, u0, u1, v0, v1, m, torto = 0) => pinta([[u0, v0], [u1, v0], [u1 + torto, v1], [u0 + torto, v1]].map(([u, v]) => [x + ux * u - uy * v, y + uy * u + ux * v]), m);
+    const onde = [];       // faixas pintadas aqui (sem linha de eixo nem carro em cima)
+    for (const f of D.faixas) {
+      if (cansou()) { yield; marco = performance.now(); }
+      if (!dentro(f.x, f.y) || noPredio(f.x, f.y)) continue; onde.push([f.x, f.y]);
+      const a = emArea(f.x, f.y, .93); if (perto(JA.faixas, f.x, f.y, 9) || a && /^(centro|urbana|america)/.test(a.nome) && pertoJunta(f.x, f.y, 11)) continue;
+      const ux = Math.cos(f.a), uy = Math.sin(f.a);
+      if (f.mesa) noEixo(f.x, f.y, ux, uy, -2.6, 2.6, -f.m, f.m, 3);
+      for (let v = -f.m + .5; v < f.m - .6; v += .95) noEixo(f.x, f.y, ux, uy, -1.5, 1.5, v, v + .45, 2);
+    }
+    for (const l of D.lombadas) {
+      if (!dentro(l.x, l.y) || noPredio(l.x, l.y) || perto(onde, l.x, l.y, 4)) continue; onde.push([l.x, l.y]); const ux = Math.cos(l.a), uy = Math.sin(l.a);
+      if (l.mesa) noEixo(l.x, l.y, ux, uy, -2, 2, -l.m, l.m, 3);
+      else for (let v = -l.m; v < l.m - .5; v += 1.1) noEixo(l.x, l.y, ux, uy, -.8, .2, v, v + .55, 1, .6);
+    }
+    // terra e pedra: retângulos por trecho, com um pouco de sobra nas emendas. A terra é desenhada antes do chão pavimentado (ver o índice), que a cobre nos encontros.
+    const terra0 = M.length; let terra1 = terra0; terras.sort((a, b) => b[2].piso - a[2].piso);
+    for (const [a, b, w] of terras) {
+      if (cansou()) { yield; marco = performance.now(); }
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (!dentro(mx, my) || emArea(mx, my, .9)) continue;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; noEixo(a[0], a[1], ux, uy, -.4, l + .4, -w.w / 2, w.w / 2, w.piso === 2 ? 4 : 5); if (w.piso === 2) terra1 = M.length;
+    }
+    for (const s of D.sinais) if (s.t === 1 && dentro(s.x, s.y) && !emArea(s.x, s.y, .93)) noEixo(s.x, s.y, Math.cos(s.a), Math.sin(s.a), -.2, .2, -s.m + .2, -.15, 2);      // linha de retenção na mão de quem para
+    yield; marco = performance.now();
+    for (const w of D.ways) {
+      if (cansou()) { yield; marco = performance.now(); }
+      const trunk = w.t.startsWith('trunk'); if (w.ar || w.w < 7 || w.piso) continue;
+      const dupla = !w.mao && (trunk || w.t === 'primary' || w.t === 'secondary'); let ac = 0;
+      for (let i = 0; i + 1 < w.p.length; i++) {
+        const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+        const cabe = (s, e) => { const x = a[0] + ux * (s + e) / 2, y = a[1] + uy * (s + e) / 2; return dentro(x, y) && !emArea(x, y, .9) && !pertoJunta(x, y, 1.5) && !perto(onde, x, y, 3.6) && !noPredio(x, y); };
+        /** trechos [s, e] de `cheio` metros a cada `passo`, com a fase contada desde o começo da via */
+        const trechos = (passo, cheio, f) => { for (let s = -(ac % passo); s < l; s += passo) { const s0 = Math.max(0, s), e = Math.min(l, s + cheio); if (e - s0 > .5 && cabe(s0, e)) f(s0, e); } };
+        if (trunk) trechos(8, 8, (s, e) => { for (const v of [-w.w / 2 + .35, w.w / 2 - .5]) noEixo(a[0], a[1], ux, uy, s, e, v, v + .15, 2); });
+        if (w.mao && w.w >= 9 && (trunk || w.t === 'primary' || w.t === 'secondary')) trechos(6, 3, (s, e) => noEixo(a[0], a[1], ux, uy, s, e, -.07, .07, 2));      // divisa entre faixas
+        if (!w.mao) { if (dupla) trechos(8, 8, (s, e) => { for (const v of [-.21, .07]) noEixo(a[0], a[1], ux, uy, s, e, v, v + .14, 1); }); else trechos(6, 3, (s, e) => noEixo(a[0], a[1], ux, uy, s, e, -.08, .08, 1)); }
+        ac += l;
+      }
+    }
+    if (P.length) {
+      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); ge.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(M), 1)); ge.computeBoundingSphere();
+      if (terra1 > terra0) { const ix = new Uint32Array(M.length); let n = 0; for (const [de, ate] of [[terra0, terra1], [0, terra0], [terra1, M.length]]) for (let i = de; i < ate; i++) ix[n++] = i; ge.setIndex(new THREE.BufferAttribute(ix, 1)); }
+      const tx = new THREE.DataTexture(dois, Q.tex, Q.tex, THREE.RGFormat); tx.anisotropy = aniso; tx.generateMipmaps = true; tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.needsUpdate = true;
+      const mt = matTapete(); mt.userData.u.uP.value = tx; mt.userData.u.uA.value.set(x0 - MARGEM, -(y0 - MARGEM + tam), tam);
+      const ma = new THREE.Mesh(ge, mt); ma.position.set(x0, 0, -y0); ma.updateMatrix(); ma.matrixAutoUpdate = false; ma.receiveShadow = true; ma.renderOrder = .65; ma.userData.dono = B; B.chao = ma; B.tx = tx; fila.push(ma);
+    }
+    yield; marco = performance.now();
+
+    // 3) o que fica em pé
+    const O = new Obra(0, 0, 0, 0), quadros = [], usados = new Map(), postados = [], paradasPostas = [], cantos = [];
+    // nada na frente do abrigo (entre ele e a rua) nem colado nele; no abrigo, x corre ao longo da rua e -y é a rua
+    const naFrente = (x, y) => paradasPostas.some(([a, b, c, s]) => { const u = (x - a) * c + (y - b) * s, v = -(x - a) * s + (y - b) * c; return Math.abs(u) < 3.5 && v > -4 && v < 1.5; });
+    const nome = i => { if (!usados.has(i)) usados.set(i, usados.size); return usados.get(i); };
+    /** ponto da via `dist` metros antes do sinal (contra o sentido de quem chega), seguindo as curvas */
+    const recua = (s, dist) => {
+      let x = s.x, y = s.y, ux = Math.cos(s.a), uy = Math.sin(s.a), m = s.m;
+      for (let t = 0; t < dist; t++) {
+        const qx = x - ux, qy = y - uy; let melhor = null;
+        for (const g of grade.get(Math.floor(qx / 20) * 4096 + Math.floor(qy / 20)) || []) { const c = g.ux * ux + g.uy * uy; if (Math.abs(c) < .6) continue; let k = (qx - g.ax) * g.ux + (qy - g.ay) * g.uy; k = k < 0 ? 0 : k > g.l ? g.l : k; const px = g.ax + g.ux * k, py = g.ay + g.uy * k, d = Math.hypot(qx - px, qy - py); if (d < 3 && (!melhor || d < melhor.d)) melhor = { d, px, py, g, c }; }
+        if (melhor) { x = melhor.px; y = melhor.py; const e = melhor.c > 0 ? 1 : -1; ux = melhor.g.ux * e; uy = melhor.g.uy * e; m = melhor.g.w.w / 2; } else { x = qx; y = qy; }
+      }
+      return { x, y, a: Math.atan2(uy, ux), m };
+    };
+    /** quadro virado para (cos a, sin a); reg = célula do atlas */
+    const quadro = (x, y, z, a, l, h, reg) => quadros.push([x, y, z, a, l, h, reg]);
+    const livreDe = (x, y, f = .4) => folga(x, y) > f && vago(x, y) && !reservado(x, y, 6);
+    // pontos de ônibus
+    for (const b of D.onibus) {
+      if (cansou()) { yield; marco = performance.now(); }
+      if (!dentro(b.x, b.y) || perto(tem.onibus, b.x, b.y, 28) || perto(ja.onibus, b.x, b.y, 28)) continue;
+      const dobra = perto(JA.onibus, b.x, b.y, 28) || perto(indice.ja.onibus, b.x, b.y, 28);      // lugar que uma zona também atende: o abrigo daqui sai quando ela entra, então não põe colisão
+      const a = b.lado > 0 ? b.a : b.a + Math.PI, id = Math.round(b.x) + ',' + Math.round(b.y) + ',' + b.lado, c = Math.cos(a), sn = Math.sin(a);   // local: x = ao longo da rua, -y = a rua
+      let feito = abrigos.get(id);      // a posição se decide uma vez: o abrigo registra colisão e não pode se rejeitar na volta
+      for (let desl = 0; !feito && desl <= 12; desl += 4) for (const d of desl ? [desl, -desl] : [0]) {
+        const f = b.m + 1.6, x = b.x + c * d - sn * f, y = b.y + sn * d + c * f, W = (u, v) => [x + u * c - v * sn, y + u * sn + v * c];
+        if (![[-2, -.6], [0, -.6], [2, -.6], [-2, .8], [0, .8], [2, .8], [2.6, 0]].every(([u, v]) => livreDe(...W(u, v), .25)) || semCarro(x, y)) continue;
+        feito = { x, y, c: [[-2, -.7], [2, -.7], [2, .85], [-2, .85]].map(([u, v]) => W(u, v)) }; if (b.abrigo && !dobra) registra(feito.c, chao(x, y) + 2.65); abrigos.set(id, feito); break;
+      }
+      if (!feito) continue; const { x, y } = feito, z = chao(x, y); if (cheioBairros(x, y) || topoPredio(x, y, z + 1) > z + 3.2) continue; const A = new Obra(x, y, a, z), F = [66, 70, 76];
+      if (b.abrigo) {
+        for (const u of [-1.8, 1.8]) A.caixa(u - .06, u + .06, .58, .7, -.5, 2.5, F, METAL); A.caixa(-2.05, 2.05, -.65, .85, 2.5, 2.62, [66, 108, 138], METAL); A.caixa(-1.74, 1.74, .62, .66, .65, 2.15, [126, 156, 172], VIDRO);
+        A.caixa(-1.5, 1.5, .18, .55, .45, .52, [146, 98, 60]); for (const u of [-1.3, 1.3]) A.caixa(u - .04, u + .04, .3, .42, -.4, .45, F);
+      }
+      A.tronco(2.5, -.2, .035, .035, -.4, 2.3, 6, [176, 180, 184], METAL); O.junta(A);
+      const [px, py] = A.mundo(2.5, -.2); for (const g2 of [a + Math.PI, a]) quadro(px + Math.cos(g2) * .05, py + Math.sin(g2) * .05, z + 2.3, g2, .46, .46, ['ico', 2]);
+      postados.push([x, y], [x + c * 2.5, y + sn * 2.5], [x - c * 1.8, y - sn * 1.8]); paradasPostas.push([x, y, c, sn]);
+    }
+    // semáforos, pare e dê a preferência: à direita de quem chega, virados para ele
+    for (const s of D.sinais) {
+      if (cansou()) { yield; marco = performance.now(); }
+      if (!dentro(s.x, s.y)) continue;
+      // à direita de quem chega; se o nó está colado na transversal ou num prédio, recua pela própria via, de 2 em 2 até 10 m
+      let x, y, ux, uy, ok = false;
+      for (const [volta, folgaMin] of [[0, .45], [2, .45], [4, .45], [6, .45], [8, .45], [10, .45], [12, .45], [14, .45], [0, .2], [4, .2], [8, .2], [12, .2], [16, .2]]) {
+        const r = volta ? recua(s, volta) : s; ux = Math.cos(r.a); uy = Math.sin(r.a);
+        for (let f = r.m + .6; f < r.m + 3.4 && !ok; f += .4) { x = r.x + uy * f; y = r.y - ux * f; ok = folga(x, y) > folgaMin && vago(x, y, .3) && !naSede(x, y) && !perto(postados, x, y, 1) && !naFrente(x, y) && (folgaMin > .3 || !naFila(x, y, 3)); }
+        if (ok) { s.a = r.a; break; }
+      }
+      if (!ok || s.t === 3 && perto(tem.semaforos, x, y, 18)) continue; const z = chao(x, y), de = s.a + Math.PI;
+      if (s.t === 3) {
+        const P3 = new Obra(x, y, s.a, z), braco = Math.min(3.8, s.m + .2), cor = [70, 74, 80];      // eixo local: x = sentido de quem chega, y = para a pista
+        P3.tronco(0, 0, .13, .09, -.4, 5.6, 8, cor, METAL); P3.caixa(-.05, .05, 0, braco, 5.35, 5.46, cor, METAL);
+        for (const [v, h] of [[braco - .2, 4.4], [0, 2.6]]) { P3.caixa(-.14, .14, v - .17, v + .17, h, h + .95, [26, 28, 30]); for (const [c, dz] of [[[214, 48, 38], .76], [[120, 92, 30], .48], [[30, 92, 52], .2]]) P3.pol([[-.15, v + .11, h + dz - .11], [-.15, v - .11, h + dz - .11], [-.15, v - .11, h + dz + .11], [-.15, v + .11, h + dz + .11]], c); }
+        O.junta(P3);
+      } else {
+        O.tronco(x, y, .04, .04, z - .4, z + 2.2, 6, [176, 180, 184], METAL); const d = s.t === 1 ? .78 : .86, qual = s.t === 1 ? 0 : 1;
+        quadro(x + Math.cos(de) * .06, y + Math.sin(de) * .06, z + 2.25, de, d, d, ['ico', qual]); quadro(x + Math.cos(de) * .05, y + Math.sin(de) * .05, z + 2.25, s.a, d, d, ['ico', qual + 3]);
+      }
+      postados.push([x, y]);
+    }
+    // placas de esquina: no canto mais perto do cruzamento que fique fora da pista
+    for (const e of D.esquinas) {
+      if (cansou()) { yield; marco = performance.now(); }
+      if (!dentro(e.x, e.y) || perto(tem.placas, e.x, e.y, 24) || perto(ja.placas, e.x, e.y, 24) || perto(cantos, e.x, e.y, 12)) continue;
+      const bracos = []; for (const s of D.S) { let t = (e.x - s.ax) * s.ux + (e.y - s.ay) * s.uy; t = t < 0 ? 0 : t > s.l ? s.l : t; if (Math.hypot(e.x - s.ax - s.ux * t, e.y - s.ay - s.uy * t) > 2.5) continue; if (t > 1) bracos.push(Math.atan2(-s.uy, -s.ux)); if (s.l - t > 1) bracos.push(Math.atan2(s.uy, s.ux)); }
+      bracos.sort((a, b) => a - b); if (bracos.length < 2) continue;
+      let melhor = null;      // o canto livre mais perto do cruzamento, fora de estacionamento e entrada
+      for (let i = 0; i < bracos.length; i++) {
+        const vao = (i + 1 < bracos.length ? bracos[i + 1] : bracos[0] + 2 * Math.PI) - bracos[i]; if (vao < .35) continue; const a = bracos[i] + vao / 2;
+        for (let r = 4; r < (melhor ? melhor.r : 22); r += .5) { const x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; if (livreDe(x, y, 1.05) && !semCarro(x, y) && !perto(postados, x, y, 4) && !naFrente(x, y) && e.r.every(([, g]) => vago(x + Math.cos(g), y + Math.sin(g), .05) && vago(x - Math.cos(g), y - Math.sin(g), .05))) /* nem a ponta da placa entra em parede */ { melhor = { r, x, y }; break; } }
+      }
+      if (!melhor) continue; const { x, y } = melhor, z = chao(x, y); postados.push([x, y]); cantos.push([e.x, e.y]);
+      O.tronco(x, y, .045, .045, z - .4, z + 2.62 + e.r.length * .3, 6, [150, 154, 158], METAL);
+      e.r.forEach(([n, a], i) => { const h = z + 2.75 + i * .3, c = nome(n); for (const f of [a + Math.PI / 2, a - Math.PI / 2]) quadro(x + Math.cos(f) * .05, y + Math.sin(f) * .05, h, f, 1.9, .27, ['nome', c]); });
+    }
+    yield; marco = performance.now();
+
+    // 4) postes e carros estacionados (ilustrativos), só fora das áreas que já os têm
+    const mp = [], mc = [], cc = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), cima = new THREE.Vector3(0, 1, 0), um = new THREE.Vector3(1, 1, 1), v3 = new THREE.Vector3(), esc = new THREE.Vector3();
+    const inst = (l, x, y, z, a, e = um) => { m4.compose(v3.set(x, z, -y), q4.setFromAxisAngle(cima, a), e); l.push(...m4.elements); };
+    /** carro assentado: o chão é medido nas quatro rodas, e a matriz leva a subida (e o caimento lateral); a sombra pintada vai junto */
+    const fx = new THREE.Vector3(), fy = new THREE.Vector3(), fz = new THREE.Vector3();
+    const instCarro = (x, y, a, e) => {
+      const ux = Math.cos(a), uy = Math.sin(a), h = (u, v) => chao(x + ux * u - uy * v, y + uy * u + ux * v), fe = h(1.33, .8), fd = h(1.33, -.8), te = h(-1.33, .8), td = h(-1.33, -.8);
+      fx.set(ux, (fe + fd - te - td) / 2 / 2.66, -uy).normalize(); fz.set(uy, -(fe + te - fd - td) / 2 / 1.6, ux); fz.addScaledVector(fx, -fz.dot(fx)).normalize(); fy.crossVectors(fz, fx);
+      m4.makeBasis(fx, fy, fz).scale(e).setPosition(x, (fe + fd + te + td) / 4 + .04, -y); mc.push(...m4.elements);
+    };
+    const CORES = [[236, 238, 240], [236, 238, 240], [200, 204, 208], [128, 132, 138], [36, 38, 42], [36, 38, 42], [158, 34, 36], [38, 68, 120], [208, 204, 190], [92, 32, 36]];
+    const paradas = D.onibus.map(b => [b.x, b.y]);
+    for (const w of D.ways) {
+      if (w.ar || w.w < 7 || w.piso === 2 || !w.urb || w.t.startsWith('trunk') || w.t.endsWith('link')) continue;
+      const comCarro = w.w >= 7.5, chance = (w.w >= 9 ? .16 : .1) * Q.densidade; let falta = 6, sp = 12;
+      for (let i = 0; i + 1 < w.p.length; i++) {
+        if (cansou()) { yield; marco = performance.now(); }
+        const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, ang = Math.atan2(uy, ux);
+        for (; comCarro && falta < l; falta += 5.6) for (const e of [-1, 1]) {
+          const x = a[0] + ux * falta - uy * e * (w.w / 2 - 1.05), y = a[1] + uy * falta + ux * e * (w.w / 2 - 1.05);
+          if (rn() > chance) continue; const r1 = rn(), r2 = rn(), r3 = rn();      // sorteados antes das conferências: refazer o bloco não muda a cor dos outros
+          if (!dentro(x, y) || emArea(x, y) || pertoJunta(x, y, 7) || perto(onde, x, y, 7) || perto(paradas, x, y, 14) || reservado(x, y, 7) || semCarro(x, y) || !vago(x, y, 1.6)) continue;
+          instCarro(x, y, ang + (e > 0 && !w.mao ? Math.PI : 0), esc.set(.92 + r1 * .14, .92 + r2 * .22, 1)); const c = CORES[r3 * CORES.length | 0]; cc.push(c[0] / 255, c[1] / 255, c[2] / 255);
+        }
+        falta -= l;
+        for (; sp < l; sp += 34) {
+          const x = a[0] + ux * sp + uy * (w.w / 2 + .65), y = a[1] + uy * sp - ux * (w.w / 2 + .65);
+          if (!dentro(x, y) || emArea(x, y) || pertoJunta(x, y, 3) || perto(postados, x, y, 3) || semCarro(x, y) || !livreDe(x, y, .35)) continue;
+          inst(mp, x, y, chao(x, y), ang + Math.PI / 2);
+        }
+        sp -= l;
+      }
+    }
+    B.carros = new Float32Array(mc); B.tintas = new Float32Array(cc); B.postes = new Float32Array(mp); mudou = true;
+    yield; marco = performance.now();
+
+    // 5) malha dos objetos e atlas de nomes e ícones do bloco
+    if (O.p.length || quadros.length) {
+      const W = Q.atlas, cw = W / 2, ch = W / 16, ico = W / 8, H = ico + ch * Math.ceil(usados.size / 2 || 1), c2 = telas.pop() || document.createElement('canvas'); c2.width = W; c2.height = H; B.tela = c2;      // atlas desenhado no processador: na placa de vídeo ele engasgava o voo
+      const c = c2.getContext('2d', { willReadFrequently: true }), F = '"Barlow Semi Condensed","Arial Narrow",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const poligono = (cx, cy, r, n, a0, cor) => { c.fillStyle = cor; c.beginPath(); for (let i = 0; i < n; i++) c.lineTo(cx + r * Math.cos(a0 + i * 2 * Math.PI / n), cy + r * Math.sin(a0 + i * 2 * Math.PI / n)); c.fill(); };
+      const m = ico / 2, ret = (x, y, l, h, cor) => { c.fillStyle = cor; c.fillRect(2 * ico + x * ico, y * ico, l * ico, h * ico); };
+      poligono(m, m, m, 8, Math.PI / 8, '#f4f4f0'); poligono(m, m, m * .9, 8, Math.PI / 8, '#c4231f'); c.fillStyle = '#fff'; c.font = `700 ${ico * .3}px ${F}`; c.fillText('PARE', m, m * 1.04);
+      poligono(ico + m, m * .72, m * 1.12, 3, Math.PI / 2, '#c4231f'); poligono(ico + m, m * .72, m * .7, 3, Math.PI / 2, '#f7f7f4');
+      ret(0, 0, 1, 1, '#1f4f9a'); ret(.12, .12, .76, .76, '#fff'); ret(.24, .28, .52, .36, '#22262e'); ret(.28, .32, .44, .14, '#9fc0e0'); for (const e of [.33, .67]) poligono(2 * ico + ico * e, ico * .68, ico * .07, 10, 0, '#22262e');
+      c.fillStyle = '#fff'; c.fillRect(5 * ico, 0, ico, ico); poligono(3 * ico + m, m, m, 8, Math.PI / 8, '#8d9196'); poligono(4 * ico + m, m * .72, m * 1.12, 3, Math.PI / 2, '#8d9196');
+      for (const [n, i] of usados) {
+        const x = (i % 2) * cw, y = ico + (i >> 1) * ch; c.fillStyle = '#1f4f9a'; c.fillRect(x, y, cw, ch); c.strokeStyle = '#fff'; c.lineWidth = W / 340; c.strokeRect(x + ch * .1, y + ch * .1, cw - ch * .2, ch * .8);
+        c.fillStyle = '#fff'; c.font = `700 ${ch * .62}px ${F}`; c.fillText(D.nomes[n], x + cw / 2, y + ch * .54, cw - ch * .5);
+      }
+      yield; marco = performance.now();
+      const P2 = [], N2 = [], U = [], C2 = [], I = [];
+      // sólidos (postes, semáforos, abrigos): coordenadas da Obra, cor linear e a célula branca do atlas
+      for (let i = 0; i < O.p.length / 3; i++) { P2.push(O.p[3 * i] - x0, O.p[3 * i + 1], O.p[3 * i + 2] + y0); N2.push(O.n[4 * i] / 127, O.n[4 * i + 1] / 127, O.n[4 * i + 2] / 127); U.push(5.5 * ico / W, 1 - .5 * ico / H); C2.push((O.k[4 * i] / 255) ** 2.2, (O.k[4 * i + 1] / 255) ** 2.2, (O.k[4 * i + 2] / 255) ** 2.2); I.push(i); }
+      for (const [x, y, z, a, l, h, [tipo, i]] of quadros) {
+        const rx = -Math.sin(a) * l / 2, ry = Math.cos(a) * l / 2, n = P2.length / 3;
+        const [px, py, pw, ph] = tipo === 'ico' ? [i * ico, 0, ico, ico] : [(i % 2) * cw, ico + (i >> 1) * ch, cw, ch];
+        for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P2.push(x + rx * s - x0, z + t * h / 2, -(y + ry * s - y0)); N2.push(Math.cos(a), 0, -Math.sin(a)); U.push((px + (s + 1) / 2 * pw) / W, 1 - (py + (1 - t) / 2 * ph) / H); C2.push(1, 1, 1); }
+        I.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      }
+      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); ge.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N2), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C2), 3)); ge.setIndex(I); ge.computeBoundingSphere();
+      const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+      const ma = new THREE.Mesh(ge, matLetreiro(tx)); ma.position.set(x0, 0, -y0); ma.updateMatrix(); ma.matrixAutoUpdate = false; ma.receiveShadow = true; ma.userData.dono = B; B.placas = ma; B.txp = tx; fila.push(ma);
+    }
+    B.info = { quadros: quadros.length, nomes: usados.size, carros: cc.length / 3, postes: mp.length / 16 };
+  }
+
+  // ---------- entra e sai ----------
+  const tiraDaFila = m => { const i = fila.indexOf(m); if (i >= 0) fila.splice(i, 1); if (solto === m) solto = null; };
+  function tiraChao(B) {
+    const m = B.chao; if (!m) return; B.chao = null; tiraDaFila(m); cena.remove(m); m.geometry.dispose(); B.tx.dispose(); m.material.userData.u.uP.value = vazia; tapetes.push(m.material);
+  }
+  function tiraPlacas(B) {
+    const m = B.placas; if (B.tela) { telas.push(B.tela); B.tela = null; } if (!m) return; B.placas = null; tiraDaFila(m); cena.remove(m); m.geometry.dispose(); B.txp.dispose(); m.material.map = vazia; letreiros.push(m.material);
+  }
+  function solta(chave) {
+    const B = vivos.get(chave); if (!B) return; vivos.delete(chave); mudou = true; if (montando && (montando.B === B || montando.B === B.novo)) montando = null;
+    for (const X of [B, B.velho, B.novo]) if (X) { tiraChao(X); tiraPlacas(X); }
+  }
+  // zona que entrou ou saiu sobre o bloco: monta um novo pela mesma fila e cada malha nova toma o lugar da velha no mesmo quadro
+  const volta = B => [B.x0 - 30, B.y0 - 30, B.x0 + lado + 30, B.y0 + lado + 30], versao = B => versaoZonas(...volta(B));
+  function refaz(B) {
+    B.novo = { chave: B.chave, x0: B.x0, y0: B.y0, ordem: B.ordem, dados: cache.get(B.chave), pronto: false, pedido: true, velho: B };
+  }
+  const dist = (B, x, y) => Math.hypot(Math.max(B.x0 - x, 0, x - B.x0 - lado), Math.max(B.y0 - y, 0, y - B.y0 - lado));
+  async function baixa(B) {
+    baixando++;
+    try { let d = cache.get(B.chave); if (!d) { const r = await fetch(`dados/malha/${B.chave}.json`); if (!r.ok) throw new Error(r.status); cache.set(B.chave, d = await r.json()); } B.dados = d; }
+    catch { B.falhou = performance.now(); }
+    baixando--;
+  }
+  // conjunto vivo: os blocos mais perto do trajeto dos próximos 7 s (até 450 m), para o da frente ficar pronto antes de chegar perto
+  function escolhe(x, y) {
+    const passo = Math.min(1, 450 / (Math.hypot(vx, vy) * 7 || 1)), fx = x + vx * 7 * passo, fy = y + vy * 7 * passo, meio = (x + fx) / 2, my = (y + fy) / 2;
+    /** metros de trajeto até a câmera entrar no bloco (nulo se não passa por ele) */
+    const entrada = B => { const L = Math.hypot(fx - x, fy - y), n = Math.ceil(L / 40) || 1; for (let k = 0; k <= n; k++) if (dist(B, x + (fx - x) * k / n, y + (fy - y) * k / n) < 1) return L * k / n; return null; };
+    const quer = []; for (let i = Math.floor((Math.min(x, fx) - Q.entra) / lado); i <= Math.floor((Math.max(x, fx) + Q.entra) / lado); i++) for (let j = Math.floor((Math.min(y, fy) - Q.entra) / lado); j <= Math.floor((Math.max(y, fy) + Q.entra) / lado); j++) {
+      const c = i + '_' + j; if (!indice.tem.has(c)) continue; const B = { x0: i * lado, y0: j * lado }, d = dist(B, x, y), df = dist(B, fx, fy); if (Math.min(d, df) >= Q.entra) continue;
+      const e = entrada(B); quer.push([e ?? 1000 + Math.min(d + 140, df) + Math.hypot(i * lado + 200 - meio, j * lado + 200 - my) * .05, c, i, j]);
+    }
+    quer.sort((a, b) => a[0] - b[0]); quer.length = Math.min(quer.length, Q.max); const certos = new Set(quer.map(q => q[1]));
+    for (const [c, B] of vivos) if (dist(B, x, y) > Q.sai && !certos.has(c)) solta(c);
+    const sobra = vivos.size + quer.filter(q => !vivos.has(q[1])).length - Q.max;
+    if (sobra > 0) [...vivos.values()].filter(B => !certos.has(B.chave)).sort((a, b) => dist(b, meio, my) - dist(a, meio, my)).slice(0, sobra).forEach(B => solta(B.chave));
+    for (const [ordem, c, i, j] of quer) {
+      let B = vivos.get(c); if (!B) vivos.set(c, B = { chave: c, x0: i * lado, y0: j * lado, dados: null, pronto: false });
+      B.ordem = ordem;
+      if (B.falhou && performance.now() - B.falhou > 5000) B.falhou = B.pedido = false;
+      if (!B.pedido && baixando < 3) { B.pedido = true; baixa(B); }
+    }
+  }
+  function instancias(x, y) {
+    const l = [...vivos.values()].filter(B => B.postes && dist(B, x, y) < Q.carro).sort((a, b) => dist(a, x, y) - dist(b, x, y)), s = l.map(B => B.chave).join();
+    if (!mudou && s === assinatura) return; assinatura = s; mudou = false;
+    let nc = 0, np = 0; const tinta = carros.geometry.attributes.aTinta;
+    for (const B of l) {
+      const c = Math.min(B.carros.length / 16, Q.maxCarros - nc), p = Math.min(B.postes.length / 16, Q.maxPostes - np);
+      carros.instanceMatrix.array.set(B.carros.subarray(0, c * 16), nc * 16); tinta.array.set(B.tintas.subarray(0, c * 3), nc * 3); postes.instanceMatrix.array.set(B.postes.subarray(0, p * 16), np * 16); nc += c; np += p;
+    }
+    carros.count = nc; postes.count = np; carros.visible = nc > 0; postes.visible = np > 0; carros.instanceMatrix.needsUpdate = postes.instanceMatrix.needsUpdate = tinta.needsUpdate = true;
+  }
+
+  return {
+    vivos,
+    passo(dt, x, y) {
+      if (!(dt > 0)) return;           // nada antes da partida
+      if (!indice) {
+        if (!pedindo) { pedindo = true; fetch('dados/malha/indice.json').then(r => r.json()).then(j => { j.tem = new Set(j.blocos); lado = j.lado; criaInstancias(); aquecimento(); indice = j; }).catch(() => setTimeout(() => (pedindo = false), 5000)); }
+        return;
+      }
+      if (aquece) { if (++quadros < 4) return; esfria(); }
+      // velocidade da câmera (suavizada); salto de viagem instantânea não conta
+      if (ant && Math.hypot(x - ant[0], y - ant[1]) / dt < 400) { const k = Math.min(1, dt * 3); vx += ((x - ant[0]) / dt - vx) * k; vy += ((y - ant[1]) / dt - vy) * k; } else vx = vy = 0;
+      ant = [x, y];
+      // no máximo um envio à placa de vídeo por quadro, e só com o quadro folgado (ou depois de meio segundo de espera)
+      if (solto) { solto.frustumCulled = true; solto = null; }
+      if (fila.length && ((espera += dt) > .5 || dt < .024)) {
+        espera = 0; solto = fila.shift(); solto.frustumCulled = false; solto.visible = true; cena.add(solto);
+        const B = solto.userData.dono, v = B.velho; if (v) { solto === B.chao ? tiraChao(v) : tiraPlacas(v); if (!v.chao && !v.placas) B.velho = null; }
+      }
+      if ((relogio += dt) > .25) { relogio = 0; escolhe(x, y); }
+      const t0 = performance.now();
+      while (performance.now() - t0 < (dt < .024 || montando?.B.ordem < 250 ? 3 : 1.5)) {      // bloco logo à frente: monta sem poupar
+        if (!montando) {
+          let B = null, m = 1e9; for (const v of vivos.values()) { const b = v.novo || v, o = v.ordem + (v.novo ? 150 : 0); if (b.dados && !b.pronto && o < m) { m = o; B = b; } }      // bloco que falta passa à frente do que se refaz
+          if (!B) break; montando = { B, g: monta(B) };
+        }
+        const { B, g } = montando; marco = performance.now(); let r; try { r = g.next(); } catch (e) { console.error('malha', B.chave, e); r = { done: true }; }
+        if (r.done) {
+          B.pronto = true; B.dados = null; montando = null; mudou = true;
+          const v = B.velho; if (v) { if (!B.chao) tiraChao(v); if (!B.placas) tiraPlacas(v); if (!v.chao && !v.placas) B.velho = null; v.novo = null; vivos.set(B.chave, B); }
+        }
+      }
+      for (const B of vivos.values()) if (B.pronto && !B.velho && !B.novo && B.versao !== versao(B) && !zonaEntrando(...volta(B))) refaz(B);      // espera a zona que está entrando ali, para refazer uma vez só
+      for (const B of vivos.values()) { const d = dist(B, x, y); if (B.placas && B.placas !== solto) B.placas.visible = d < Q.obj; if (B.chao && B.chao !== solto) B.chao.visible = d < Q.some[1]; }
+      instancias(x, y);
+      window.malhaInfo = { vivos: vivos.size, montando: !!montando || !!fila.length || [...vivos.values()].some(B => !B.pronto || B.novo), carros: carros.count, postes: postes.count };
+    },
+  };
+}
