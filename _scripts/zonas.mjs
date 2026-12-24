@@ -1,8 +1,10 @@
 // Gera site/dados/zonas.json: o que a partida precisa saber de cada zona sem baixar o módulo dela.
 // Roda monta e vida de cada módulo (site/bairros.js) com ferramentas de mentira que só anotam as colisões. Refazer: node _scripts/zonas.mjs
 // `--check`: não grava; sai com erro se o json não bater com o que os módulos dão agora.
+// Zona cujo código (com tudo o que importa), predios.bin, relevo.bin e este script não mudaram sai da memória em <tmp>/voo-zonas; `--tudo` refaz todas.
 // Rodar de novo sempre que mudar uma zona (contorno, livreX, semCarroX, pintaX), dados/predios.bin ou dados/vias.json.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 
@@ -55,10 +57,19 @@ function raster(f, c) {           // máscara de 1 m, linhas iguais juntas
   return { m: [x0, usado.y0 ?? y0, g], usado };
 }
 
+// memória: chave = este script + módulo da zona com todos os que ele importa + dados que entram na conta (vias.json só entra em `pinta`, sempre refeito)
+const sha = (...b) => { const h = createHash('sha1'); for (const x of b) h.update(x).update('|'); return h.digest('hex'); }, guarda = tmpdir() + '/voo-zonas/', tudo = process.argv.includes('--tudo');
+mkdirSync(guarda, { recursive: true });
+const eu = readFileSync(new URL(import.meta.url)), comum = sha(eu, bin('predios.bin'), bin('relevo.bin'));
+const familia = (n, v = new Map()) => { if (v.has(n)) return v; const b = readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n'); v.set(n, b); for (const m of b.matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)) familia(m[1], v); return v; };
 const zonas = [];
 for (const chave of chaves) {
   const [nome, importa] = MODULOS[chave], mod = await importa(), partes = mod.PARTES;
+  const parentes = sha(comum, ...[...familia(chave + '.js'), ...familia('marcos.js'), ...familia('tunel.js')].map(([n, b]) => n + b));
   for (let so = 0; so < (partes ?? 1); so++) {
+    const pintaDe = caixa => Object.entries(vias).filter(([n, { c: [cx, cy, m] }]) => { if (cx + m < caixa[0] || cx - m > caixa[2] || cy + m < caixa[1] || cy - m > caixa[3]) return false; riscos = 0; mod['pinta' + nome](contexto(), n); return riscos > 0; }).map(([n]) => n);
+    const arq = guarda + sha(parentes, chave, String(so)) + '.json';
+    if (!tudo && existsSync(arq)) { const z = JSON.parse(readFileSync(arq, 'utf8')); if (z.so === undefined) z.so = undefined; z.pinta = pintaDe(z.c); zonas.push(z); continue; }
     const feitos = [], outros = [], op = { chao, so: partes === undefined ? undefined : so };
     let destino = feitos; const reg = (r, zt) => { destino.push({ r: r.map(p => [p[0], p[1]]), zt }); };
     let tri = 0, trocas = 0;
@@ -81,11 +92,12 @@ for (const chave of chaves) {
     const livre = raster((x, y) => mod['livre' + nome](x, y, op.so), cr), carro = raster((x, y) => mod['semCarro' + nome](x, y, op.so), cr);
     const caixa = limites([cr, livre.usado, carro.usado, ...g.map(i => genericos[i].c)].filter(c => c[0] < 1e8).flatMap(c => [[c[0], c[1]], [c[2], c[3]]])).map((v, i) => i < 2 ? Math.floor(v) : Math.ceil(v));
     // áreas de ruas em que a zona pinta alguma coisa
-    const pinta = Object.entries(vias).filter(([n, { c: [cx, cy, m] }]) => { if (cx + m < caixa[0] || cx - m > caixa[2] || cy + m < caixa[1] || cy - m > caixa[3]) return false; riscos = 0; mod['pinta' + nome](contexto(), n); return riscos > 0; }).map(([n]) => n);
+    const pinta = pintaDe(caixa);
     // contornos sem repetir: 1 = feito (árvore), 2 = colisão (carro e poste)
     const p = new Map(), poe = (f, marca) => { const q = f.r.map(([x, y]) => [Math.round(x * 10), Math.round(y * 10)]), v = q.flatMap(([x, y], i) => i ? [x - q[i - 1][0], y - q[i - 1][1]] : [x, y]), c = v.join(); p.set(c, [(p.get(c)?.[0] || 0) | marca, ...v]); };
     for (const f of feitos) poe(f, f.zt > -1e8 ? 3 : 1); for (const f of outros) if (f.zt > -1e8) poe(f, 2);
     zonas.push({ id: partes === undefined ? chave : chave + so, m: chave, so: op.so, c: caixa, t: Math.round(tri), x: Math.round(tex / 1024), g: g.map((v, i) => i ? v - g[i - 1] : v), pinta, a: livre.m, s: carro.m, p: [...p.values()] });
+    writeFileSync(arq, JSON.stringify(zonas.at(-1)));
     console.log(zonas.at(-1).id.padEnd(12), 'caixa', caixa.join(' '), '| genéricos', g.length, '| tri', Math.round(tri), '| tex kB', Math.round(tex / 1024), '| contornos', p.size, '| pinta', pinta.join(',') || '-', '|', JSON.stringify(zonas.at(-1)).length, 'bytes');
   }
 }

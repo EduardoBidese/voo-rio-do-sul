@@ -7,7 +7,7 @@ import { Obra, VIDRO, METAL } from './marcos.js';
 import { naFila, livreTunel } from './tunel.js';
 import { livreParque } from './parque.js';
 import { naSede } from './sede.js';
-import { semCarro, cheioBairros, zonaMontada, versaoZonas, zonaEntrando } from './bairros.js';
+import { semCarro, cheioBairros, zonaMontada, zonaMontadaEm, versaoZonas, zonaEntrando } from './bairros.js';
 
 const TIPOS = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'track', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'];
 const MARGEM = 6, RAD = Math.PI / 180;
@@ -197,7 +197,9 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
   function* monta(B) {
     const { x0, y0 } = B, D = le(B.dados, x0, y0);
     B.versao = versao(B);
-    const q = zonaMontada('quadras'), am = zonaMontada('america'), tem = { placas: [...(q ? JA.placas : []), ...(zonaMontada('calcadao') ? JA.calcadao : [])], semaforos: q ? JA.semaforos : [], onibus: q ? JA.onibus : [] }, ja = am ? indice.ja : { placas: [], onibus: [] };
+    const q = zonaMontada('quadras'), tem = { placas: [...(q ? JA.placas : []), ...(zonaMontada('calcadao') ? JA.calcadao : [])], semaforos: q ? JA.semaforos : [], onibus: q ? JA.onibus : [] };
+    // o Jardim América são três zonas: só sai daqui a placa ou o ponto da parte que está montada (a placa é marcada em livre, o ponto em semCarro)
+    const ja = { placas: indice.ja.placas.filter(([a, b]) => zonaMontadaEm('america', 'livre', a, b)), onibus: indice.ja.onibus.filter(([a, b]) => zonaMontadaEm('america', 'semCarro', a, b)) };
     let sem = (x0 * 31 + y0 * 7) % 2147483647; if (sem <= 0) sem += 2147483646; const rn = () => ((sem = sem * 16807 % 2147483647) / 2147483647);
     const dentro = (x, y) => x >= x0 && x < x0 + lado && y >= y0 && y < y0 + lado;
     /** folga até a pista mais próxima (negativo = em cima dela; 1e9 = nenhuma por perto); a grade de 20 m evita olhar todos os trechos */

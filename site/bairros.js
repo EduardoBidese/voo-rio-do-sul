@@ -12,7 +12,9 @@
 export const MODULOS = {
   calcadao: ['Calcadao', () => import('./calcadao.js')],
   quadras: ['Quadras', () => import('./quadras.js')],
-  america: ['America', () => import('./america.js')],
+  america_oeste: ['AmericaOeste', () => import('./america_oeste.js')],          // Jardim América em três (código em america.js): até a Rua Abraham Lincoln
+  america_centro: ['AmericaCentro', () => import('./america_centro.js')],       // entre a Abraham Lincoln e a Duque de Caxias
+  america_leste: ['AmericaLeste', () => import('./america_leste.js')],          // da Duque de Caxias para leste
   concordia: ['Concordia', () => import('./concordia.js')],
   postos: ['Postos', () => import('./postos.js')],          // um por posto (PARTES)
   z01: ['Z01', () => import('./z01.js')],            // Centro: Avenida Oscar Barcelos, Praça Nereu Ramos, ponte Curt Hering
@@ -33,12 +35,14 @@ const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i
 // máscara de 1 m por linhas: [x0, y0, [[quantas linhas iguais, ini, fim, ini, fim…], …]]
 function mascara([x0, y0, grupos]) { const linhas = []; for (const [n, ...t] of grupos) for (let i = 0; i < n; i++) linhas.push(t); return { x0, y0, linhas }; }
 // (chamada para cada árvore da cidade na partida: sem desmontar listas e sem funções por chamada)
+function naMascara(z, tipo, x, y) {
+  const c = z.caixa; if (x < c[0] || x > c[2] || y < c[1] || y > c[3]) return false;
+  const m = z[tipo], j = Math.floor(y - m.y0); if (j < 0 || j >= m.linhas.length) return false;
+  const l = m.linhas[j], i = x - m.x0; for (let k = 0; k < l.length; k += 2) if (i >= l[k] && i < l[k + 1]) return true;
+  return false;
+}
 function marcado(tipo, x, y) {
-  for (let n = 0; n < ZONAS.length; n++) {
-    const z = ZONAS[n], c = z.caixa; if (x < c[0] || x > c[2] || y < c[1] || y > c[3]) continue;
-    const m = z[tipo], j = Math.floor(y - m.y0); if (j < 0 || j >= m.linhas.length) continue;
-    const l = m.linhas[j], i = x - m.x0; for (let k = 0; k < l.length; k += 2) if (i >= l[k] && i < l[k + 1]) return true;
-  }
+  for (let n = 0; n < ZONAS.length; n++) if (naMascara(ZONAS[n], tipo, x, y)) return true;
   return false;
 }
 // contorno em decímetros: [marca, x, y, dx, dy, …]; marca 1 = afasta árvore genérica, 2 = colisão (afasta carro e poste)
@@ -59,8 +63,10 @@ export const semCarro = (x, y) => marcado('semCarro', x, y);
 /** há construção de zona detalhada ali, montada ou não */
 export const cheioBairros = (x, y) => viz(x, y).some(p => p.marca & 2 && dentro(p.r, x, y));
 export function pintaBairros(g, nome) { telas.push([g, nome]); }
+/** como zonaMontada, mas só a parte que marcou aquele ponto (tipo 'livre' ou 'semCarro'): é a que tem a placa ou o ponto de ônibus dali */
+export const zonaMontadaEm = (m, tipo, x, y) => ZONAS.some(z => (z.m === m || z.m.startsWith(m + '_')) && z.estado === 'dentro' && naMascara(z, tipo, x, y));
 /** como cheioBairros, só de uma zona */
-export const zonaMontada = m => ZONAS.some(z => z.m === m && z.estado === 'dentro');
+export const zonaMontada = m => ZONAS.some(z => (z.m === m || z.m.startsWith(m + '_')) && z.estado === 'dentro');     // 'america' vale para qualquer das três partes
 export const cheioZona = (n, x, y) => viz(x, y).some(p => p.zona === n && p.marca & 2 && dentro(p.r, x, y));
 /** muda quando uma zona que toca o retângulo entra ou sai: quem monta algo consultando topoPredio guarda o número e refaz se mudar */
 const toca = (c, x0, y0, x1, y1) => c[2] >= x0 && c[0] <= x1 && c[3] >= y0 && c[1] <= y1;
