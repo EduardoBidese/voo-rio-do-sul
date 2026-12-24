@@ -240,6 +240,9 @@ function galpao(G, p, chao, rn, L) {
 // abrigo aberto (cobertura sobre esteios, sem parede)
 function abrigo(G, p, chao) {
   const c = inscrito(p.r); if (!c) return; const z = chao(...p.m), O = new Obra(c.x, c.y, c.a, z), a = c.L / 2, b = c.W / 2;
+  // sobre barranco, um arrimo leva o piso até o chão mais baixo do contorno
+  const fundo = Math.min(...p.r.map(q => chao(...q))) - z;
+  if (fundo < -1) O.caixa(-a, a, -b, b, fundo - .4, .06, [150, 146, 138]);
   for (const x of [-a + .2, 0, a - .2]) for (const y of [-b + .2, b - .2]) O.caixa(x - .07, x + .07, y - .07, y + .07, -.6, 2.3, p.cor);
   O.pol([[-a, -b, 2.3], [a, -b, 2.3], [a, b, 2.55], [-a, b, 2.55]], p.tel, METAL); G.junta(O); p.zt = z + 2.65;
 }

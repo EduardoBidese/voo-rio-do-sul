@@ -21,7 +21,9 @@ export function ferramentasFachada(cena, chao) {
   zera();
 
   /** paredes de um contorno (sem tampa: o telhado é da zona), de z0 a z0 + altura; piso = cota do 1º andar (abaixo dele, porão liso).
-   *  faces(i, a, b) falso, ou vizinho a menos de ~1 m, deixa a parede lisa. estilo: 0 e 2 casa, 1 prédio com sacada, 3 galpão */
+   *  faces(i, a, b) falso, ou vizinho a menos de ~1 m, deixa a parede lisa. vizinhos: anéis, ou { r: anel, topo: cota do alto da parede };
+   *  com topo, só a parte encoberta fica lisa e os andares acima do vizinho ganham janela.
+   *  terreno: true faz cada face contar os andares a partir do chão do seu lado (ladeira: sem porão liso alto nem janela enterrada). estilo: 0 e 2 casa, 1 prédio com sacada, 3 galpão */
   function parede(anel, z0, altura, op = {}) {
     let r = anel, area = 0; const m = r.length;
     for (let i = 0; i < m; i++) { const a = r[i], b = r[(i + 1) % m]; area += a[0] * b[1] - a[1] * b[0]; }
@@ -40,13 +42,29 @@ export function ferramentasFachada(cena, chao) {
     for (let i = 0; i < m; i++) {
       const j = (i + 1) % m, a = r[virado ? j : i], b = r[virado ? i : j], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue;
       const nx = dy / l, ny = -dx / l;
-      let cega = op.faces ? !op.faces(i, anel[i], anel[j]) : false;
-      if (!cega && op.vizinhos) cega = [.25, .5, .75].filter(t => op.vizinhos.some(v => v !== anel && dentro(v, a[0] + dx * t + nx * .9, a[1] + dy * t + ny * .9))).length > 1;
-      const nb = Math.max(1, Math.round(l / bw)), du = cega || l < 1.6 ? .02 : nb, n0 = P.length / 3;
-      for (const [q, u, z] of [[a, vao, z0], [b, vao + du, z0], [b, vao + du, zt], [a, vao, zt]]) {
-        P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, 0); U.push(u, (z - piso) / fh); I.push(0, estilo | terreo, tom, cega ? 0 : andares);
+      let pf = piso, af = andares, hf = fh;                                   // 1º andar, andares e pé-direito desta face
+      if (op.terreno) {
+        const solo = [.25, .5, .75].map(t => chao(a[0] + dx * t + nx * .4, a[1] + dy * t + ny * .4)).sort((p, q) => p - q)[1], serve = p => p - solo < 1.2 && solo - p < .9;
+        if (!serve(piso)) {
+          const k = [1, 2, 3, 4, 5, -1, -2, -3, -4, -5].find(k => serve(piso - k * fh) && andares + k > 0);
+          if (k) { pf = piso - k * fh; af = andares + k; } else { pf = Math.min(solo, zt); af = Math.max(1, Math.round((zt - pf) / 3)); hf = Math.max(.1, zt - pf) / af; }
+        }
       }
-      X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3); vao += nb;
+      let zc = op.faces && !op.faces(i, anel[i], anel[j]) || zt - pf < 2 ? zt : pf > piso ? pf : z0;   // lisa de z0 a zc, com janelas de zc a zt
+      if (zc < zt && op.vizinhos) {
+        const alto = [.25, .5, .75].map(t => op.vizinhos.reduce((m, v) => { const c = v.r || v; return c !== anel && dentro(c, a[0] + dx * t + nx * .9, a[1] + dy * t + ny * .9) ? Math.max(m, v.topo ?? zt) : m; }, z0)).sort((p, q) => p - q)[1];
+        if (alto > pf + .8) zc = Math.max(zc, Math.min(zt, pf + Math.ceil((alto - pf - .8) / hf) * hf)); if (zt - zc < 2) zc = zt;
+      }
+      const nb = Math.max(1, Math.round(l / bw));
+      for (const [de, ate, lisa] of [[z0, zc, 1], [zc, zt, 0]]) {
+        if (ate - de < .01) continue;
+        const du = lisa || l < 1.6 ? .02 : nb, n0 = P.length / 3;
+        for (const [q, u, z] of [[a, vao, de], [b, vao + du, de], [b, vao + du, ate], [a, vao, ate]]) {
+          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, 0); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo, tom, lisa ? 0 : af);
+        }
+        X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
+      }
+      vao += nb;
     }
     return { rgb: rgbDoTom(tom), tom, estilo, piso, fh };
   }
