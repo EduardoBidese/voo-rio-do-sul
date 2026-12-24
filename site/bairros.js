@@ -32,6 +32,7 @@ export const MODULOS = {
   z12: ['Z12', () => import('./z12.js')],                    // Santana: Avenida Oscar Barcelos e Alameda Aristiliano Ramos
   z24: ['Z24', () => import('./z24.js')],                    // Budag: Rodovia Ingo Hering, Igreja São Francisco de Assis e praças
   z25: ['Z25', () => import('./z25.js')],                    // Budag: Rua Dom Pedro II
+  z16: ['Z16', () => import('./z16.js')],                    // Sumaré: Rua XV de Novembro, parque e bosque
 };
 
 let ZONAS = [], VIZ = new Map();
