@@ -55,6 +55,7 @@ const LUGARES = {
   cultural:    { nome: 'Centro Cultural', x: 1455, y: -95, dist: 95, alt: 42, az: 165, pino: 24 },
   colegio:     { nome: 'Colégio Henrique Fontes', x: 2258, y: 150, dist: 84, alt: 40, az: 196, pino: 16 },
   igreja:      { nome: 'Igreja Luterana', x: 82, y: -2012, dist: 58, alt: 24, az: 46, pino: 20 },
+  barba:       { nome: 'Escola Aníbal de Barba', x: 1735, y: 343, dist: 85, alt: 36, az: 270, pino: 14 },
 };
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
