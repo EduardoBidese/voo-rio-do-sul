@@ -114,7 +114,7 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
     const op = { estilo, junta: true, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
       vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })) };
     let F;
-    for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { ...op, semente: p.n * 31 + f.i * 101 + 1 }) || F;
+    for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { ...op, semente: p.n * 31 + f.i * 101 + 1, porao: [325, 45, 1].includes(p.n) ? naRua(p, f) : null }) || F;
     p.cor = F.rgb;
     // casas em que a grade não põe nada na face da rua (terreno alto): janela baixa e pequena em cada vão sem janela
     if (CEGAS.some(([x, y]) => Math.hypot(p.m[0] - x, p.m[1] - y) < 1.5)) for (const f of faces) if (f.rua && f.L >= 4) {
@@ -128,6 +128,14 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
     }
   }
   return { faces, base, topo, zmin, frente: faces[p.frente] || faces[0] };
+}
+// porta ou galpão na base alta de face para a rua sem muro na frente (opção porao de site/grade.js)
+function naRua(p, f) {
+  const nx = (f.b[1] - f.a[1]) / f.L, ny = -(f.b[0] - f.a[0]) / f.L, mx = (f.a[0] + f.b[0]) / 2, my = (f.a[1] + f.b[1]) / 2, em = d => [mx + nx * d, my + ny * d];
+  if (![2, 5, 9, 14].some(d => naPista(...em(d), .5)) || [1, 2.5].some(d => ocupado(...em(d), p))) return null;
+  if (MUROS.some(([, l]) => l.some((b, i) => i && [1.5, 3, 5].some(d => dSeg(...em(d), ...l[i - 1], ...b) < 1.2)))) return null;
+  let d = 1; while (d < 15 && !naPista(...em(d), .5)) d++;
+  return { porta: d <= 8, galpao: p.tipo === 's' };
 }
 // cobertura de telha: laje na cor do telhado sobre o contorno exato e águas só no retângulo inscrito (beiral de 0,35 m)
 function cobre(G, p, topo, cor, quatro, m = TELHA, max = 2.6, k = .27, frente) {
