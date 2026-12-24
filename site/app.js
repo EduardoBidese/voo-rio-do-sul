@@ -467,6 +467,7 @@ function vaiPara(id) {
 function vaiPara2(L, x, y, z, r, zc, dist) {
   const t = Math.atan2(zc + (L.mira || (L.perto ? 3.1 : 8)) - z, L.dist);
   viagem = { alvo: L, t: 0, dur: clamp(2.2 + dist / 900, 2.5, 7), de: { ...drone }, x, y, z, r: drone.rumo + Math.atan2(Math.sin(r - drone.rumo), Math.cos(r - drone.rumo)), tl: t, arco: Math.min(260, dist * .09), pe: Math.min(4, L.alt) };
+  malha?.vai(viagem);      // o chão do destino começa no clique
   if (pronto) zonas?.olha(cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), viagem, viagem.r, viagem.tl);   // a zona do destino começa no clique
 }
 function viaja(dt) {
@@ -513,7 +514,7 @@ function botaoJato() {
 const RITMO = [['½×', .5, 'lenta'], ['1×', 1, 'normal'], ['2×', 2, 'rápida']]; let ritmo = 1, terceira = true, zoom = 58, recuo = 7.5;
 function trocaRitmo(d) { ritmo = (ritmo + d + 3) % 3; $('ritmo').textContent = 'Vel. ' + RITMO[ritmo][0]; $('ritmo').setAttribute('aria-label', 'Velocidade ' + RITMO[ritmo][2] + ', tocar para mudar'); }
 function trocaCamera() { terceira = !terceira; $('camera').textContent = terceira ? '3ª pessoa' : '1ª pessoa'; }
-function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; sinc(); } }
+function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; malha?.vai(null); sinc(); } }
 
 // comandos
 const usadas = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyV', 'KeyX', 'KeyB', 'KeyP']);
