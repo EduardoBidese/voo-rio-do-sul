@@ -1,0 +1,80 @@
+// Fachada e árvore dos prédios genéricos para as zonas usarem. Chegam prontas nas ferramentas de montaX (k):
+//   k.parede(anel, z0, altura, { andares, estilo, terreo, tom, cor, faces, vizinhos, piso, semente })  ->  { rgb, tom, estilo, piso, fh }
+//   k.arvore(x, y, { altura, raio, cor })
+//   k.acaba()  no fim de montaX: põe na cena uma malha de paredes e uma de árvores (sem chamar k.troca)
+// O sombreador, o atlas e a copa são os de app.js (defineFachadas); aqui só se montam os atributos. Cada malha ganha um material
+// próprio (o programa é o mesmo, já compilado), para zonas.js poder soltá-lo sem mexer nos genéricos; as texturas são do app.js.
+import * as THREE from './vendor/three.min.js';
+
+let FAB = null, PAL = [[.84, .82, .76], [.80, .72, .56], [.82, .82, .80], [.78, .70, .56], [.64, .68, .70], [.88, .86, .82], [.70, .50, .40], [.80, .76, .60], [.66, .71, .62], [.82, .75, .66], [.86, .86, .88], [.70, .62, .53]];
+/** app.js: { pal, parede: () => material, copa: () => ({ mat, prof, geo: { p, n, u } }) }. Sem isso (node, zonas.mjs) vão materiais lisos */
+export function defineFachadas(f) { FAB = f; PAL = f.pal || PAL; }
+
+// o mesmo tom do sombreador: PAL[tom % 12] * (.86 + .28 * fract(tom * .0913)), a conta em linear
+const rgbDoTom = tom => { const f = Math.pow(.86 + .28 * (tom * .0913 % 1), 1 / 2.2); return PAL[tom % 12].map(v => Math.min(255, v * f * 255)); };
+const maisPerto = cor => { let m = 0, d = 1e18; for (let t = 0; t < 256; t++) { const c = rgbDoTom(t), q = (c[0] - cor[0]) ** 2 + (c[1] - cor[1]) ** 2 + (c[2] - cor[2]) ** 2; if (q < d) { d = q; m = t; } } return m; };
+const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+
+export function ferramentasFachada(cena, chao) {
+  let P, N, U, I, X, ARV;
+  const zera = () => { P = []; N = []; U = []; I = []; X = []; ARV = []; };
+  zera();
+
+  /** paredes de um contorno (sem tampa: o telhado é da zona), de z0 a z0 + altura; piso = cota do 1º andar (abaixo dele, porão liso).
+   *  faces(i, a, b) falso, ou vizinho a menos de ~1 m, deixa a parede lisa. estilo: 0 e 2 casa, 1 prédio com sacada, 3 galpão */
+  function parede(anel, z0, altura, op = {}) {
+    let r = anel, area = 0; const m = r.length;
+    for (let i = 0; i < m; i++) { const a = r[i], b = r[(i + 1) % m]; area += a[0] * b[1] - a[1] * b[0]; }
+    const virado = area < 0; area = Math.abs(area / 2);
+    let s = ((op.semente ?? Math.round(r[0][0] * 13 + r[0][1] * 7)) * 7919 + 1) >>> 0;
+    const rn = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 3; i++) rn();
+    const zt = z0 + altura;
+    let piso = op.piso;
+    if (piso === undefined) { const h = r.map((a, i) => { const b = r[(i + 1) % m]; return chao((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }).sort((a, b) => a - b); piso = h[h.length >> 1]; }
+    piso = Math.max(z0, Math.min(piso, zt - 2.4));
+    const util = zt - piso, andares = Math.max(1, Math.round(op.andares ?? util / 3)), fh = util / andares;
+    const estilo = op.estilo ?? (andares >= 4 ? 1 : area > 1100 && andares <= 3 ? 3 : [0, 0, 2, 2, 0][rn() * 5 | 0]);
+    const terreo = op.terreo ? 8 : 0, tom = op.cor ? maisPerto(op.cor) : op.tom ?? (rn() * 256 | 0), bw = 2.9 + 1.5 * rn();
+    let vao = rn() * 40 | 0;
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m, a = r[virado ? j : i], b = r[virado ? i : j], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue;
+      const nx = dy / l, ny = -dx / l;
+      let cega = op.faces ? !op.faces(i, anel[i], anel[j]) : false;
+      if (!cega && op.vizinhos) cega = [.25, .5, .75].filter(t => op.vizinhos.some(v => v !== anel && dentro(v, a[0] + dx * t + nx * .9, a[1] + dy * t + ny * .9))).length > 1;
+      const nb = Math.max(1, Math.round(l / bw)), du = cega || l < 1.6 ? .02 : nb, n0 = P.length / 3;
+      for (const [q, u, z] of [[a, vao, z0], [b, vao + du, z0], [b, vao + du, zt], [a, vao, zt]]) {
+        P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, 0); U.push(u, (z - piso) / fh); I.push(0, estilo | terreo, tom, cega ? 0 : andares);
+      }
+      X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3); vao += nb;
+    }
+    return { rgb: rgbDoTom(tom), tom, estilo, piso, fh };
+  }
+
+  /** árvore com folha (a mesma copa da cidade): altura total em m, raio da copa, cor [r, g, b] 0..255 */
+  function arvore(x, y, { altura = 6, raio = 0, cor = [66, 92, 44] } = {}) { ARV.push([x, y, altura, raio, cor]); }
+
+  function acaba() {
+    if (X.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 4, true));
+      g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(I), 4));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(X), 1));
+      const malha = new THREE.Mesh(g, FAB ? FAB.parede() : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
+      malha.castShadow = malha.receiveShadow = true; malha.matrixAutoUpdate = false; cena.add(malha);
+    }
+    if (ARV.length) {
+      const c = FAB ? FAB.copa() : null, n = ARV.length, g = new THREE.InstancedBufferGeometry(), Pos = new Float32Array(n * 4), Cor = new Float32Array(n * 4), caixa = new THREE.Box3(), v = new THREE.Vector3();
+      if (c) { g.setAttribute('position', c.geo.p.clone()); g.setAttribute('normal', c.geo.n.clone()); g.setAttribute('aFol', c.geo.u.clone()); }
+      else { g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(150 * 9), 3)); }
+      ARV.forEach(([x, y, h, raio, cor], i) => { const z = chao(x, y); Pos.set([x, z, -y, h], i * 4); Cor.set([cor[0] / 255, cor[1] / 255, cor[2] / 255, raio || h * .28], i * 4); caixa.expandByPoint(v.set(x, z, -y)); caixa.expandByPoint(v.set(x, z + h, -y)); });
+      g.instanceCount = n; g.setAttribute('iPos', new THREE.InstancedBufferAttribute(Pos, 4)); g.setAttribute('iCor', new THREE.InstancedBufferAttribute(Cor, 4));
+      caixa.expandByScalar(6); g.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere()); g.boundingBox = caixa;
+      const malha = new THREE.Mesh(g, c ? c.mat : new THREE.MeshLambertMaterial());
+      if (c) malha.customDepthMaterial = c.prof;
+      malha.castShadow = malha.receiveShadow = true; malha.matrixAutoUpdate = false; cena.add(malha);
+    }
+    zera();
+  }
+  return { parede, arvore, acaba };
+}

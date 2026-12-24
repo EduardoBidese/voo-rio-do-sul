@@ -3,6 +3,7 @@ import * as THREE from './vendor/three.min.js';
 import { montaMarcos, criaDrone } from './marcos.js';
 import { criaCapivara, criaPombo, criaJacu, criaMusico, criaMarcas, criaSom } from './bonecos.js';
 import { montaCentro, montaRuas, passoTapetes } from './centro.js';
+import { defineFachadas } from './fachadas.js';
 import { montaParque, livreParque, arvoresParque } from './parque.js';
 import { livreBairros, cheioBairros, poeZonas } from './bairros.js';
 import { criaZonas } from './zonas.js';
@@ -346,7 +347,7 @@ function matPredio(u) {
 }
 
 // ---------- árvores ----------
-const celulas = []; let matArv, profArv, geoPerto, geoLonge;
+const celulas = []; let matArv, profArv, geoPerto, geoLonge, copaZona;
 function geoCopa(cartas, tam, miolo, tronco) {   // copa = cartões com ramos de folhas virados para fora + miolo escuro + tronco
   const p = [], n = [], u = []; let sm = 11; const rn = () => ((sm = (sm * 16807) % 2147483647) / 2147483647);
   const V = (P, N, U) => { p.push(...P); n.push(...N); u.push(...U); };
@@ -379,7 +380,7 @@ function montaArvores(b, mata) {
   const NA = new Uint32Array(b.slice(0, 4).buffer)[0], ini = new Uint32Array(b.slice(4, 4 + 2705 * 4).buffer); let o = 4 + 2705 * 4; const X = planos(b, o, 1, NA); o += 2 * NA; const Y = planos(b, o, 1, NA); o += 2 * NA; const h = b.subarray(o, o += NA), r = b.subarray(o, o += NA), c = [0, 1, 2].map(() => b.subarray(o, o += NA));
   geoPerto = geoCopa(TOQUE ? 34 : 60, .46, .62, true); geoLonge = geoCopa(TOQUE ? 7 : 13, .78, .66, false);
   const lim = { value: Q.arvLonge }, extra = { uOlho: olho, uLim: lim, uFolha: { value: texFolhas() } };
-  matArv = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'arvore', extra, {
+  const novaCopa = () => remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'arvore', extra, {
     vCab: 'uniform vec3 uOlho; uniform float uLim;' + COPA_V, vNormal: '', vPos: 'float some; transformed = copa(position, some); vCor = iCor.rgb; vAlto = position.y; vFol = aFol; if (some < .01) transformed = vec3(0., -9999., 0.);',
     fCab: 'varying vec3 vCor; varying float vAlto; varying vec2 vFol; uniform sampler2D uFolha;',
     fCor: `
@@ -390,6 +391,7 @@ function montaArvores(b, mata) {
       c *= mix(.45, 1.15, smoothstep(-.95, .8, vAlto)) * (.8 + .4 * ru3(vWP * .35));
       diffuseColor.rgb = c;`,
     fNormal: 'normal = normalize(vNormal);' });
+  matArv = novaCopa(); copaZona = () => ({ mat: novaCopa(), prof: profArv, geo: geoPerto });
   profArv = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); profArv.onBeforeCompile = s => { Object.assign(s.uniforms, extra, { uTempo: tempo }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTempo; uniform vec3 uOlho; uniform float uLim;' + COPA_V).replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat some; transformed = copa(position, some); vFol = aFol;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFol; uniform sampler2D uFolha;').replace('#include <map_fragment>', 'if (vFol.x > -.5 && texture2D(uFolha, vFol).a < .5) discard;'); };
   const extras = [...arvoresParque(chao), ...arvoresSede(mata)]; for (let q = 0; q < 2704; q++) {
     const a = ini[q], f = ini[q + 1], mais = extras.filter(e => Math.floor((e[0] + R) / 200) + 52 * Math.floor((e[1] + R) / 200) === q); if (f <= a && !mais.length) continue; let P = new Float32Array((f - a + mais.length) * 4), C = new Float32Array((f - a + mais.length) * 4), zm = 0, i = 0;
@@ -604,6 +606,7 @@ function confereZonas(h, predios, vias) {
 async function inicio() {
   progresso(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap('fotos/base.webp'), bitmap('dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
+  defineFachadas({ pal: PAL, parede: () => matPredio({ uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2() }, uMix: { value: 0 } }), copa: () => copaZona() });
   imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); fc.close?.(); fm.close?.(); Z = planos(zz, 0, 1301, 1301);
   escava(Z, zBase); montaRelevo(); await respira(); montaEntorno(en); const vias = JSON.parse(vi), zonasLista = poeZonas(JSON.parse(zo)); zonasLista.forEach((z, i) => { for (const k of z.generos) DONOS.set(k, [...(DONOS.get(k) || []), i]); });
   { const iguais = new Map(); let dobrados = 0; for (const [k, ds] of DONOS) { if (ds.length > 1) dobrados++; const c = ds.join(); if (iguais.has(c)) DONOS.set(k, iguais.get(c)); else iguais.set(c, ds); } if (dobrados) console.warn(`${dobrados} prédios genéricos reivindicados por duas zonas`); }
