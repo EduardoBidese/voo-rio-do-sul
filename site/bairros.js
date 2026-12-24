@@ -24,6 +24,7 @@ export const MODULOS = {
   z07: ['Z07', () => import('./z07.js')],                    // Centro e Jardim América: Tiradentes, Nilo Marchi, batalhão
   z08: ['Z08', () => import('./z08.js')],                    // Eugênio Schneider: Rua Botânico Kuhlmann
   z09: ['Z09', () => import('./z09.js')],                    // Santana: Rua Eufrázia Tomio e ladeiras vizinhas
+  z10: ['Z10', () => import('./z10.js')],                    // Eugênio Schneider: Rua Pará
 };
 
 let ZONAS = [], VIZ = new Map();
