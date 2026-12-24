@@ -206,7 +206,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
   // luz difusa do céu do lado oposto ao sol, com sombra própria calculada uma vez por obra: dá relevo às fachadas que ficam na sombra
   const CEU2 = new THREE.Vector3(-.62, .52, .59).normalize(), vazio = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); vazio.needsUpdate = true;
   const material = () => { const u = { uOc: { value: vazio }, uOcM: { value: new THREE.Matrix4() }, uOcR: { value: 0 }, uOcB: { value: 1 } }, m = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'marco', u, {
-    vCab: 'attribute vec4 aCor; attribute vec2 aJan; varying vec3 vCorM; varying vec2 vJan; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a; vJan = aJan / 256.;', fCab: 'varying vec3 vCorM; varying vec2 vJan; flat varying float vMat; float gVid; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR, uOcB;',
+    vCab: 'attribute vec4 aCor; attribute vec2 aJan; varying vec3 vCorM; varying vec2 vJan; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a; vJan = aJan;', fCab: 'varying vec3 vCorM; varying vec2 vJan; flat varying float vMat; float gVid; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR, uOcB;',
     fCor: `
       vec3 c = pow(vCorM, vec3(2.2)); float dC = distance(vWP, cameraPosition), pt = 1. - smoothstep(25., 160., dC);
       vec2 lJ = max(fwidth(vJan), 1e-4); gVid = vMat > .5 && vMat < 1.5 || vMat > 2.5 && vMat < 3.5 ? 1. : 0.;
