@@ -44,7 +44,7 @@ const ocupado = (x, y, p) => (p ? vizinhos(p) : predios()).some(q => perto(q, x,
 const naZona = (x, y) => x > -505 && x < -115 && y > -725 && y < -155;
 const pertoDe = (p, x, y, m) => den(p.r, x, y) || p.r.some((b, i) => { const a = p.r[(i + p.r.length - 1) % p.r.length]; return dSeg(x, y, a[0], a[1], b[0], b[1]) < m; });
 
-export const livreZ27 = (x, y) => naZona(x, y) && (PATIOS.some(t => t[0] !== 'r' && den(t[1], x, y)) || [ARVORES, MATA].some(L => L.some(a => Math.abs(a[0] - x) < a[2] + 1 && Math.abs(a[1] - y) < a[2] + 1)) || predios().some(p => perto(p, x, y, 2) && pertoDe(p, x, y, 2)));
+export const livreZ27 = (x, y) => naZona(x, y) && (PISCINAS.some(q => pertoDe({ r: q }, x, y, 3.5)) || PATIOS.some(t => t[0] !== 'r' && den(t[1], x, y)) || [ARVORES, MATA].some(L => L.some(a => Math.abs(a[0] - x) < a[2] + 1 && Math.abs(a[1] - y) < a[2] + 1)) || predios().some(p => perto(p, x, y, 2) && pertoDe(p, x, y, 2)));
 export const semCarroZ27 = (x, y) => naZona(x, y) && (PATIOS.some(t => den(t[1], x, y)) || predios().some(p => perto(p, x, y, 0) && den(p.r, x, y)));
 export function pintaZ27() {}
 
