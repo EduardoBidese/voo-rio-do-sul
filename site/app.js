@@ -35,6 +35,7 @@ const LUGARES = {
   humaita:     { nome: 'Rua Humaitá', x: 1296, y: -1353, dist: 60, alt: 27, az: 325, pino: 30 },
   parque_sumare: { nome: 'Parque Samuel José Köhler', x: 424, y: -2606, dist: 75, alt: 40, az: 105, pino: 22 },
   saojose:     { nome: 'Igreja São José Operário', x: 615, y: -3049, dist: 74, alt: 32, az: 262, pino: 24 },
+  gracas:      { nome: 'Igreja N. Sra. das Graças', x: 1501, y: -1380, dist: 62, alt: 26, az: 0, pino: 18 },
   bicicross:   { nome: 'Pista de bicicross', x: -142, y: -1627, dist: 62, alt: 30, az: 152, pino: 8 },
   saojudas:    { nome: 'Igreja São Judas Tadeu', x: 1825, y: -618, dist: 58, alt: 24, az: 340, pino: 16 },
   saofrancisco: { nome: 'Igreja São Francisco', x: -1052, y: -1855, dist: 85, alt: 40, az: 180, pino: 30 },

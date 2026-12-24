@@ -19,7 +19,7 @@ NOMES = {"MUROS": "muro (m)", "CARROS": "carro", "CAMINHOES": "caminhão", "PORT
 P = {"MUROS", "PATIOS", "VERDE_Z", "ARVORES"}
 CORTA = {"z01": {"MUROS", "TERRENOS"}, "z02": {"MUROS", "LOTES"}, "z03": {"MUROS", "CARROS", "ARVORES", "LOTES"}, "z04": {"MUROS", "TERRENOS"},
          "z05": {"MUROS", "TERRENOS"}, "z06": {"MUROS", "TERRENOS", "MATA"}, "z07": P | {"CARROS"}, "z08": P | {"CARROS", "PORTOES"},
-         "z09": P, "z10": P, "z11": P, "z12": P | {"CARROS"}, "z13": P | {"CARROS"}, "z14": {"MUROS", "ARVORES", "PISOS", "CARROS"}, "z15": P | {"CARROS"}, "z16": P, "z29": P | {"CARROS", "MATA"}, "z22": P | {"CARROS", "MATA"}, "z25": P | {"CARROS"}, "z17": P | {"CARROS", "MATA"}, "z18": P,
+         "z09": P, "z10": P, "z11": P, "z12": P | {"CARROS"}, "z13": P | {"CARROS"}, "z14": {"MUROS", "ARVORES", "PISOS", "CARROS"}, "z15": P | {"CARROS"}, "z16": P, "z26": P | {"CARROS", "MATA"}, "z29": P | {"CARROS", "MATA"}, "z22": P | {"CARROS", "MATA"}, "z25": P | {"CARROS"}, "z17": P | {"CARROS", "MATA"}, "z18": P,
          "z24": P | {"CARROS"}, "z28": P}
 # listas que a zona não desenha soltas (o portão sai junto com o muro)
 JUNTO = ("PORTOES",)
