@@ -7,6 +7,7 @@
 // As linhas "const D", "RUAS", "MUROS", "NOMES" e "TERRENOS" são geradas por cache/bairros/Z04/gen.py (não editar à mão).
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
+import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -590,7 +591,7 @@ export const montaZ04 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
   let s = 40427; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   const lista = predios(); yield;
   let marco = performance.now();
-  const fecha = G => { if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
+  const fecha = function* (G) { yield* tapaCegas('z04', G, chao); if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 6; c++) {
     const G = new Obra(0, 0, 0, 0), cx = [1e9, -1e9, 1e9, -1e9];
     for (const p of lista) {
@@ -602,14 +603,14 @@ export const montaZ04 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }
       if (performance.now() - marco > 5) { yield; marco = performance.now(); }
     }
-    yield; fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 * 1.2 + 10); yield; marco = performance.now();
+    yield; yield* fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 * 1.2 + 10); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico cujo centro cai fora do contorno desenhado
-  const P = new Obra(0, 0, 0, 0); yield* ponte(P, chao); yield; fecha(P); solta(); yield;
+  const P = new Obra(0, 0, 0, 0); yield* ponte(P, chao); yield; yield* fecha(P); solta(); yield;
   const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield;
   for (const [h, , , pts] of MUROS) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (L < .2 || naPista(...m, .25) || dentroDeAlgum(...m) || noEixo(...m)) continue; const nx = -(b[1] - a[1]) / L * .25, ny = (b[0] - a[0]) / L * .25; bateP([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]], Math.max(chao(...a), chao(...b)) + h + .15); }
   if (!naPista(245, -1614, 1)) bateP([[244, -1615], [246, -1615], [246, -1613], [244, -1613]], chao(245, -1614) + 24.6);
-  fecha(E); solta(); conta.telhado = TELHADO; window.z04 = conta;
+  yield* fecha(E); solta(); conta.telhado = TELHADO; window.z04 = conta;
 };
 
 // -------- letreiros (um canvas só), colisão da ponte e pessoas (uma malha só) --------
