@@ -43,6 +43,7 @@ export const MODULOS = {
   z15: ['Z15', () => import('./z15.js')],                    // Santana: Estrada Blumenau e Aristiliano Ramos
   z18: ['Z18', () => import('./z18.js')],                    // Budag: Avenida Governador Jorge Lacerda, hospital, igreja e cemitério
   z21: ['Z21', () => import('./z21.js')],                    // Boa Vista: Rua Guanabara, escola João Custódio da Luz e Praça Idalício Elias Vieira
+  z27: ['Z27', () => import('./z27.js')],                    // Progresso: Rua Benedito Novo, ginásio e escola
   z23: ['Z23', () => import('./z23.js')],                    // Canta Galo: Rodovia Ingo Hering, escola e galpões
 };
 
