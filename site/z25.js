@@ -8,7 +8,8 @@
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { carro } from './centro.js';
-import { patio } from './patio.js';
+import { patio, naFoto } from './patio.js';
+const NA_FOTO = new Set(["r|-675.4,-1463.3|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [-1, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, letreiro]
 const NOMES = ['IGREJA VIDA'];
@@ -223,6 +224,7 @@ function* cenario(G, chao, fecha, rn) {
   for (const [x, y, ra, tp] of ARVORES) if (PLANTA && !naPista(x, y, 1)) { const v = rn(); PLANTA(x, y, tp === 'p' ? { altura: 5.5 + v * 2.5, raio: 1.3, cor: [70 + v * 20, 98 + rn() * 20, 40] } : { altura: Math.max(3.6, ra * 1.9 + 1.6 + v), raio: Math.max(1.2, ra * .9), cor: [50 + v * 24, 78 + rn() * 26, 34 + v * 12] }); }
   let t = performance.now(); const pausa = () => performance.now() - t > 4;
   for (const [tipo, r] of PATIOS) {
+    if (naFoto(NA_FOTO, tipo, r)) continue;
     if (tipo === 'd') continue;          // terra: a ortofoto do chão mostra melhor
     yield* patio(G, chao, r, CHAOS[tipo][0], { mat: CHAOS[tipo][1], sobe: tipo === 'a' ? .2 : tipo === 'r' ? .05 : .08, fora: (x, y) => naPista(x, y, .3), borda: .35 });
     if (tipo === 'a') for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; risca(G, chao, a[0], a[1], b[0], b[1], .45, .3, [232, 230, 222]); }

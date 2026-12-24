@@ -6,6 +6,8 @@ import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { laje, carro, tubo } from './centro.js';
 import { foraCaminho } from './avenidas.js';
+import { naFoto } from './patio.js';
+const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // cotas [topo, contorno x,y,...] em metros (contorno anti-horário)
 const P = {8444:[7.9,448.2,-1272.2,455.4,-1271.2,454.2,-1262.4,447,-1263.4], 8445:[22,462,-1242.2,460.4,-1225,439.6,-1227,441.4,-1244.2], 8446:[6.7,448.2,-1213,447,-1209.6,442.4,-1211.2,443.6,-1214.6], 8447:[10.1,441.8,-1209.4,437.6,-1210.8,439.6,-1216.2,443.6,-1214.6],
@@ -305,6 +307,7 @@ export function pintaZ01(g, nome) {
   if (nome !== 'centro') return;
   g.fillStyle = g.strokeStyle = '#a7a398'; g.lineWidth = .12; for (const q of PISOS) { if (q.some(v => v[1] < -1148)) continue; g.beginPath(); q.forEach((v, i) => i ? g.lineTo(...v) : g.moveTo(...v)); g.closePath(); g.fill(); g.stroke(); }
   for (const [t, p, vagas] of TERRENOS) {
+    if (naFoto(NA_FOTO, t, p)) continue;
     if (p.some(q => q[1] < -1148)) continue;       // fora da área pintada: vai em geometria
     g.fillStyle = COR_T[t]; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill();
     if (vagas) { g.save(); g.clip(); g.strokeStyle = 'rgba(238,236,228,.6)'; g.lineWidth = .12; const x0 = Math.min(...p.map(q => q[0])), x1 = Math.max(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1])), y1 = Math.max(...p.map(q => q[1])); g.beginPath(); for (let x = x0; x < x1; x += 2.7) for (let y = y0 + 1; y < y1; y += 11) { g.moveTo(x, y); g.lineTo(x, y + 4.6); } g.stroke(); g.restore(); }
@@ -540,7 +543,7 @@ function* cenario(obra, chao, rn) {
   let n = 0;
   for (const q of PISOS) { if (!q.some(v => v[1] < -1148) || TERRENOS.some(([, t]) => den(t, (q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2))) continue; const G = obra(...q[0]), v = q.map(([a, b]) => [a, b, chao(a, b) + .1]); G.pol([v[0], v[1], v[2]], [158, 154, 146], PISO); G.pol([v[0], v[2], v[3]], [158, 154, 146], PISO); if (++n % 250 === 0) yield; }
   // terrenos abaixo da área pintada e grama
-  for (const [t, p] of TERRENOS) if (p.some(q => q[1] < -1148)) { chaoPoli(obra(p[0][0], p[0][1]), chao, p, t === 'a' ? [116, 114, 110] : t === 'b' ? [148, 138, 122] : [108, 136, 70]); yield; }
+  for (const [t, p] of TERRENOS) if (p.some(q => q[1] < -1148) && !naFoto(NA_FOTO, t, p)) { chaoPoli(obra(p[0][0], p[0][1]), chao, p, t === 'a' ? [116, 114, 110] : t === 'b' ? [148, 138, 122] : [108, 136, 70]); yield; }
   // carros estacionados nos terrenos
   const cores = [[236, 238, 240], [34, 36, 40], [150, 154, 158], [168, 32, 34], [34, 66, 120], [208, 206, 196]];
   for (const [, p, vagas] of TERRENOS) if (vagas) { const X = p.map(q => q[0]), Y = p.map(q => q[1]); let n = 0; for (let x = Math.min(...X) + 1.4; x < Math.max(...X); x += 2.7) for (let y = Math.min(...Y) + 3.3; y < Math.max(...Y); y += 11) if (n < 9 && rn() < .55 && [[-1, -2.2], [1, -2.2], [1, 2.2], [-1, 2.2]].every(([s, t]) => den(p, x + s, y + t) && !naPista(x + s, y + t, .6) && !dentroDeAlgum(x + s, y + t))) { carro(obra(x, y), x, y, Math.PI / 2, chao(x, y) + .1, 0, { tipo: rn() * 3 | 0, cor: cores[rn() * cores.length | 0] }); n++; } yield; }

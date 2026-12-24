@@ -94,3 +94,7 @@ export function* patio(G, chao, anel, cor, { mat = 5, sobe = .06, fora, borda = 
     if (performance.now() - t > 4) { yield; t = performance.now(); }
   }
 }
+
+// placa de terra ou grama que a ortofoto de 2022 já mostra (lista NA_FOTO de cada zona, feita por cache/cidade/patios_foto.py); com ?chao=2012 ela volta
+const CHAO_2012 = typeof location !== 'undefined' && /[?&]chao=2012/.test(location.search);
+export const naFoto = (lista, tipo, r) => { globalThis.__placas?.push([tipo, r]); return !CHAO_2012 && lista.has(`${tipo}|${r[0][0].toFixed(1)},${r[0][1].toFixed(1)}|${r.length}`); };
