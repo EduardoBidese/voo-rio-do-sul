@@ -19,6 +19,8 @@ const local = ([a, b, , , t], x, y) => { const c = Math.cos(t), s = Math.sin(t);
 const noRet = (q, x, y, m = 0) => { const [u, v] = local(q, x, y); return Math.abs(u) < q[2] / 2 + m && Math.abs(v) < q[3] / 2 + m; };
 const dentroPol = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const pares = a => Array.from({ length: a.length / 2 }, (_, i) => [a[2 * i], a[2 * i + 1]]);
+// construção que o satélite de 2025 já mostra como lote vazio: não se monta (o genérico continua saindo, por D.some)
+const DEMOLIDOS = [[1681.7, -549.8]];
 // ---------- divisão ----------
 /** 0 oeste, 1 centro, 2 leste: de que lado dos eixos de corte está o ponto */
 const parteDe = (x, y) => DIV.cortes.reduce((n, c) => { let i = 1; while (i < c.length - 1 && c[i][1] < y) i++; const [ax, ay] = c[i - 1], [bx, by] = c[i], t = Math.min(1, Math.max(0, (y - ay) / (by - ay))); return n + (x >= ax + (bx - ax) * t ? 1 : 0); }, 0);
@@ -27,7 +29,7 @@ const centro = a => [a.reduce((s, v, i) => i % 2 ? s : s + v, 0) * 2 / a.length,
 function separa(parte) {
   const meu = (x, y) => parte === null || parteDe(x, y) === parte, ponto = q => meu(q[0], q[1]), indices = (l, f) => l.map((_, i) => i).filter(i => f(l[i], i));
   return {
-    predios: indices(D.predios, ponto), arv: indices(D.arv, ponto), pracas: indices(PRACAS, ponto),
+    predios: indices(D.predios, ponto).filter(i => !DEMOLIDOS.some(([x, y]) => Math.hypot(D.predios[i][0] - x, D.predios[i][1] - y) < 2)), arv: indices(D.arv, ponto), pracas: indices(PRACAS, ponto),
     some: D.some.filter((_, i) => parte === null || +DIV.some[i] === parte), lix: D.lix.filter(ponto), onib: D.onib.filter(ponto), placas: D.placas.filter(ponto), faixas: D.faixas.filter(ponto),
     calc: D.calc.filter(([a, b, c, d]) => meu((a + c) / 2, (b + d) / 2)), patio: D.patio.filter(p => meu(...centro(p))), patioLivre: D.patio.slice(-4).filter(p => meu(...centro(p))),
     estac: meu(1149, -501), areia: AREIA.filter(ponto), gramados: GRAMADOS.filter(ponto), piscinas: PISCINAS.filter(ponto), meu,
