@@ -96,11 +96,12 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       await passo();
       const P = g.attributes.position.array, I = g.index.array, N = new Int8Array(nv * 4);      // normal da face (cada vértice é de uma face só)
       for (let k = 0; k < ni; k += 3) {
+        if (k && k % 12000 === 0) await passo();
         const a = I[k] * 3, c = I[k + 1] * 3, d = I[k + 2] * 3, ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2];
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (!l) continue;
         for (let j = k; j < k + 3; j++) N.set([nx / l * 127, ny / l * 127, nz / l * 127], I[j] * 4);
       }
-      g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); await passo(); g.computeBoundingSphere();
+      g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); await passo(); g.computeBoundingSphere(); await passo();
       const m = new THREE.Mesh(g, matLeve ||= kit.material()); m.position.set(cx, y0, cz); m.scale.setScalar(.05); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false;
       const colisao = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 24 + nv * 10 + ni * 2, nt))).map(([zt, zb, ...v]) => [Array.from({ length: v.length / 2 }, (_, k) => [v[2 * k] / 10, v[2 * k + 1] / 10]), zt / 10, zb === null ? undefined : zb / 10]);
       z.leveMs = +Math.max(pior, performance.now() - t0).toFixed(1);
