@@ -35,6 +35,7 @@ const LUGARES = {
   humaita:     { nome: 'Rua Humaitá', x: 1296, y: -1353, dist: 60, alt: 27, az: 325, pino: 30 },
   parque_sumare: { nome: 'Parque Samuel José Köhler', x: 424, y: -2606, dist: 75, alt: 40, az: 105, pino: 22 },
   saojose:     { nome: 'Igreja São José Operário', x: 615, y: -3049, dist: 74, alt: 32, az: 262, pino: 24 },
+  gracas:      { nome: 'Igreja N. Sra. das Graças', x: 1501, y: -1380, dist: 62, alt: 26, az: 0, pino: 18 },
   bicicross:   { nome: 'Pista de bicicross', x: -142, y: -1627, dist: 62, alt: 30, az: 152, pino: 8 },
   saojudas:    { nome: 'Igreja São Judas Tadeu', x: 1825, y: -618, dist: 58, alt: 24, az: 340, pino: 16 },
   saofrancisco: { nome: 'Igreja São Francisco', x: -1052, y: -1855, dist: 85, alt: 40, az: 180, pino: 30 },
@@ -467,6 +468,7 @@ function vaiPara(id) {
 function vaiPara2(L, x, y, z, r, zc, dist) {
   const t = Math.atan2(zc + (L.mira || (L.perto ? 3.1 : 8)) - z, L.dist);
   viagem = { alvo: L, t: 0, dur: clamp(2.2 + dist / 900, 2.5, 7), de: { ...drone }, x, y, z, r: drone.rumo + Math.atan2(Math.sin(r - drone.rumo), Math.cos(r - drone.rumo)), tl: t, arco: Math.min(260, dist * .09), pe: Math.min(4, L.alt) };
+  malha?.vai(viagem);      // o chão do destino começa no clique
   if (pronto) zonas?.olha(cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), viagem, viagem.r, viagem.tl);   // a zona do destino começa no clique
 }
 function viaja(dt) {
@@ -513,7 +515,7 @@ function botaoJato() {
 const RITMO = [['½×', .5, 'lenta'], ['1×', 1, 'normal'], ['2×', 2, 'rápida']]; let ritmo = 1, terceira = true, zoom = 58, recuo = 7.5;
 function trocaRitmo(d) { ritmo = (ritmo + d + 3) % 3; $('ritmo').textContent = 'Vel. ' + RITMO[ritmo][0]; $('ritmo').setAttribute('aria-label', 'Velocidade ' + RITMO[ritmo][2] + ', tocar para mudar'); }
 function trocaCamera() { terceira = !terceira; $('camera').textContent = terceira ? '3ª pessoa' : '1ª pessoa'; }
-function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; sinc(); } }
+function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; malha?.vai(null); sinc(); } }
 
 // comandos
 const usadas = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyV', 'KeyX', 'KeyB', 'KeyP']);
@@ -537,12 +539,13 @@ function mapinha() { const c = $('mapa'), g = c.getContext('2d'), w = c.width; g
   g.save(); g.translate(px(drone.x), py(drone.y)); g.rotate(-drone.rumo); g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-26, -58); g.lineTo(26, -58); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.fill(); g.restore(); }
 function painel() { const x = drone.x, y = drone.y, h = drone.z - chao(x, y); $('alt').textContent = Math.round(h) + ' m'; const v = Math.hypot(vel.x, vel.y) * 3.6; $('vel').textContent = Math.round(v) + ' km/h'; $('rua').textContent = rua(x, y) || 'Rio do Sul, SC'; mapinha(); }
 const pv = new THREE.Vector3();
+const PERTO = 300;                // metros: a etiqueta de um lugar só aparece com o drone perto dele
 function etiquetas() {             // a mais perto fica; a de trás some se for ficar por cima dela
   const w = innerWidth, h = innerHeight, vistas = [], eu = terceira && meuDrone ? pv.copy(meuDrone.G.position).project(cam).clone() : null, topo = $('lugares').getBoundingClientRect().bottom + 52;
-  for (const m of marcas) { pv.copy(m.p).project(cam); m.dist = m.p.distanceTo(cam.position); m.sx = (pv.x + 1) / 2 * w; m.sy = (1 - pv.y) / 2 * h; m.vis = voando && pv.z < 1 && Math.abs(pv.x) < 1 && Math.abs(pv.y) < .95 && m.dist < 5000 && m.dist > 25 && m.sy > topo && !(eu && Math.abs((eu.x + 1) / 2 * w - m.sx) < m.larg / 2 + 45 && Math.abs((1 - eu.y) / 2 * h - m.sy + 20) < 75); }
+  for (const m of marcas) { pv.copy(m.p).project(cam); m.dist = m.p.distanceTo(cam.position); m.sx = (pv.x + 1) / 2 * w; m.sy = (1 - pv.y) / 2 * h; m.vis = voando && pv.z < 1 && Math.abs(pv.x) < 1 && Math.abs(pv.y) < .95 && m.dist < PERTO && m.dist > 25 && m.sy > topo && !(eu && Math.abs((eu.x + 1) / 2 * w - m.sx) < m.larg / 2 + 45 && Math.abs((1 - eu.y) / 2 * h - m.sy + 20) < 75); }
   for (const m of [...marcas].sort((a, b) => a.dist - b.dist)) {
     if (m.vis && vistas.some(o => Math.abs(o.sx - m.sx) < (o.larg + m.larg) / 2 && Math.abs(o.sy - m.sy) < 44)) m.vis = false; if (m.vis) vistas.push(m); m.el.hidden = !m.vis; if (!m.vis) continue;
-    m.el.style.transform = `translate(${clamp(m.sx, Math.min(m.larg / 2 + 6, w / 2), Math.max(w - m.larg / 2 - 6, w / 2)).toFixed(1)}px,${m.sy.toFixed(1)}px)`; m.d.textContent = m.dist > 950 ? (m.dist / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m.dist / 10) * 10 + ' m';
+    m.el.style.transform = `translate(${clamp(m.sx, Math.min(m.larg / 2 + 6, w / 2), Math.max(w - m.larg / 2 - 6, w / 2)).toFixed(1)}px,${m.sy.toFixed(1)}px)`; m.el.style.opacity = clamp((PERTO - m.dist) / 50, 0, 1).toFixed(2); m.d.textContent = Math.round(m.dist / 10) * 10 + ' m';
   }
 }
 
