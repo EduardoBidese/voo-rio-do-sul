@@ -32,6 +32,7 @@ const LUGARES = {
   santana:     { nome: 'Santana', x: 1737, y: -969, dist: 68, alt: 24, az: 252, pino: 14 },
   medico:      { nome: 'Centro médico', x: 801, y: -1397, dist: 82, alt: 34, az: 243, pino: 34 },
   humaita:     { nome: 'Rua Humaitá', x: 1296, y: -1353, dist: 60, alt: 27, az: 325, pino: 30 },
+  bicicross:   { nome: 'Pista de bicicross', x: -142, y: -1627, dist: 62, alt: 30, az: 152, pino: 8 },
   saojudas:    { nome: 'Igreja São Judas Tadeu', x: 1825, y: -618, dist: 58, alt: 24, az: 340, pino: 16 },
   saofrancisco: { nome: 'Igreja São Francisco', x: -1052, y: -1855, dist: 85, alt: 40, az: 180, pino: 30 },
   musico:      { nome: 'Vilson, o cantor', x: 707.05, y: -986.18, dist: 2.9, alt: 2, az: 68, perto: 1, mira: .75 },
@@ -251,7 +252,7 @@ function montaEntorno(b) {          // montanhas reais em volta, com a foto do S
 
 // ---------- prédios ----------
 const grade = new Map(), feitos = [];
-const SAI = [[-68.4, -212], [-55.6, -215.4], [-951, 2590], [-951, 2560], [-1006, 2572], [-953, 2577], [8, -181], [12, -176], [22, -160], [57, -165], [56, -161], [48, -165]];   // passarelas da Sede e pista de skate, refeitas em marcos.js e centro.js
+const SAI = [[-68.4, -212], [-55.6, -215.4], [-951, 2590], [-951, 2560], [-1006, 2572], [-953, 2577], [8, -181], [12, -176], [22, -160], [57, -165], [56, -161], [48, -165], [-153, -1619], [-112, -1642], [-118, -1627], [-130, -1630], [-128, -1621], [-131, -1614], [-112, -1610]];   // passarelas da Sede e pista de skate, refeitas em marcos.js e centro.js; os últimos são lombadas da pista de bicicross (z11), que o levantamento deu como casas
 const VAZIO = [[121, -727], [196, -734], [209, -760], [201, -866], [178, -877], [122, -871], [112, -850]];   // gramado e pista do estádio: nada de casa genérica nem árvore
 const casas = r => { const X = r.map(p => p[0]), Y = r.map(p => p[1]), f = v => Math.floor(v / 60), c = []; for (let gx = f(Math.min(...X)); gx <= f(Math.max(...X)); gx++) for (let gy = f(Math.min(...Y)); gy <= f(Math.max(...Y)); gy++) c.push(gx * 1000 + gy); return c; };
 function registra(r, zt, zb) { const reg = { r, zt, zb }; for (const c of casas(r)) (grade.get(c) || grade.set(c, []).get(c)).push(reg); return reg; }

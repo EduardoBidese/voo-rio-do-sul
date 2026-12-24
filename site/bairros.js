@@ -27,6 +27,7 @@ export const MODULOS = {
   z08: ['Z08', () => import('./z08.js')],                    // Eugênio Schneider: Rua Botânico Kuhlmann
   z09: ['Z09', () => import('./z09.js')],                    // Santana: Rua Eufrázia Tomio e ladeiras vizinhas
   z10: ['Z10', () => import('./z10.js')],                    // Eugênio Schneider: Rua Pará
+  z11: ['Z11', () => import('./z11.js')],                    // Canoas: Rua Dom Pedro II, as duas margens
   z13: ['Z13', () => import('./z13.js')],                    // Eugênio Schneider: Rua Ruy Barbosa
   z12: ['Z12', () => import('./z12.js')],                    // Santana: Avenida Oscar Barcelos e Alameda Aristiliano Ramos
   z24: ['Z24', () => import('./z24.js')],                    // Budag: Rodovia Ingo Hering, Igreja São Francisco de Assis e praças
