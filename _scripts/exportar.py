@@ -24,10 +24,16 @@ def largura(t, padrao):
     """largura medida das avenidas de 3 e 4 faixas; o resto segue o tipo da via"""
     return COR["largura"]["por_faixas"].get(t.get("lanes"), padrao) if t.get("name") in COR["largura"]["nomes"] else padrao
 
+def contornos():
+    """contornos genéricos do levantamento com os acertos do predios_ajustes.py: (vértices por prédio, pontos, ordem do predios.bin)"""
+    from predios_ajustes import corrige
+    c = np.load(FONTE / "foto.npz"); n_ = c["n"]; P_ = c["P"]; cen = np.add.reduceat(P_, np.r_[0, np.cumsum(n_)[:-1]]) / n_[:, None]
+    ordem = np.argsort((np.clip((cen[:, 1] + R) // 800, 0, 12) * 13 + np.clip((cen[:, 0] + R) // 800, 0, 12)).astype(int), kind="stable")
+    return n_, corrige(n_, P_.copy(), ordem), ordem
+
 def fachadas():
     """lados de todas as construções que o site mostra: os contornos genéricos que nenhuma zona substitui e os das zonas (dados/zonas.json)"""
-    c = np.load(FONTE / "foto.npz"); n_ = c["n"]; P_ = c["P"]; off = np.r_[0, np.cumsum(n_)[:-1]]; cen = np.add.reduceat(P_, off) / n_[:, None]
-    ordem = np.argsort((np.clip((cen[:, 1] + R) // 800, 0, 12) * 13 + np.clip((cen[:, 0] + R) // 800, 0, 12)).astype(int), kind="stable")    # a mesma ordem de predios.bin
+    n_, P_, ordem = contornos(); off = np.r_[0, np.cumsum(n_)[:-1]]
     z = json.loads((D / "zonas.json").read_text(encoding="utf8"))["z"]; saem = {int(ordem[k]) for q in z for k in np.cumsum(q["g"])}
     lados = [(r[i - 1], r[i]) for j in range(len(n_)) if j not in saem for r in [P_[off[j]:off[j] + n_[j]].tolist()] for i in range(len(r))]
     for q in z:
@@ -154,8 +160,9 @@ def confere(finais):
     rapidas = []
     for e, nos_, *_ in finais[1]:
         c = cad[e["id"]]; ant = None
-        for n in nos_:
-            p = finais[0][n]; d_ = min((math.dist(p, perto_seg(p, a, b)) for a, b in zip(c, c[1:]) if a != b), default=0)
+        L_ = [finais[0][n] for n in nos_]; k_ = [max(1, math.ceil(math.dist(a, b) / 3)) for a, b in zip(L_, L_[1:])]      # de 3 em 3 m, para a conta não depender de quantos pontos a linha tem
+        for p in L_[:1] + [(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k) for a, b, k in zip(L_, L_[1:], k_) for j in range(1, k + 1)]:
+            d_ = min((math.dist(p, perto_seg(p, a, b)) for a, b in zip(c, c[1:]) if a != b), default=0)
             if ant and abs(d_ - ant[0]) > .1 * math.dist(p, ant[1]) + .35 and all(math.dist(p, q) > 8 for q in quinas[e["id"]]): rapidas.append((round(p[0]), round(p[1]), round(abs(d_ - ant[0]), 1)))
             ant = (d_, p)
     print(f"  pares de pista com o vão fechado {len(fechados)}, degraus de largura novos {len(degr)} (da base {len(d0)}), ligações perdidas {len(soltas)}, deslocamento que varia depressa {len(rapidas)}")
@@ -380,7 +387,7 @@ def regras():
         amarra(); alisa()
     Q = {n: (float(X[k, 0] + D[k, 0]), float(X[k, 1] + D[k, 1])) for k, n in enumerate(ids)}
     # prédio encostado na pista: estreita até 1,5 m, se isso bastar para livrar (estreitar não fecha vão nem cria curva)
-    c_ = np.load(FONTE / "foto.npz"); n_ = c_["n"]; P_ = c_["P"]; off = np.r_[0, np.cumsum(n_)]
+    n_, P_, _ = contornos(); off = np.r_[0, np.cumsum(n_)]
     grade = defaultdict(list)
     for i, v in enumerate(S):
         a, b = Q[v[2]], Q[v[3]]
@@ -455,12 +462,12 @@ def regras():
     return Q, saida
 
 def ajusta(P, saida, tipos):
-    """acertos pontuais vistos na ortofoto: estreita ou desloca uma via perto de um ponto ([via, x, y, raio, largura, dx, dy]) e acrescenta as que faltam no mapa"""
+    """acertos pontuais vistos na ortofoto: estreita ou desloca uma via perto de um ponto ([via ou lista de vias, x, y, raio, largura, dx, dy]; na lista o nó comum anda uma vez só) e acrescenta as que faltam no mapa"""
     novo = -10 ** 9
     for via, x, y, r, larg, dx, dy, _ in COR.get("ajustes", []):
-        mexidos = set(); fim = []
+        mexidos = set(); fim = []; vias = via if isinstance(via, list) else [via]
         for e, nos, w, cal in saida:
-            if e["id"] != via or all(math.dist((x, y), perto_seg((x, y), P[a], P[b])) >= r for a, b in zip(nos, nos[1:])): fim.append((e, nos, w, cal)); continue
+            if e["id"] not in vias or all(math.dist((x, y), perto_seg((x, y), P[a], P[b])) >= r for a, b in zip(nos, nos[1:])): fim.append((e, nos, w, cal)); continue
             d_ = [nos[0]]
             for a, b in zip(nos, nos[1:]):
                 k = max(1, math.ceil(math.dist(P[a], P[b]) / 3)) if math.dist((x, y), perto_seg((x, y), P[a], P[b])) < r else 1      # só os trechos ao alcance do ajuste
@@ -477,6 +484,13 @@ def ajusta(P, saida, tipos):
         for n in mexidos:
             f = max(0, min(1, (r - math.dist((x, y), P[n])) / (r / 2)))
             if f: P[n] = (P[n][0] + dx * f, P[n][1] + dy * f)
+    def enxuga(nos):      # dos pontos que o ajuste acrescentou só ficam os que dobram a rua em mais de 6 cm; os do mapa ficam todos
+        if len(nos) < 3: return nos
+        a, b = P[nos[0]], P[nos[-1]]
+        i = next((i for i in range(1, len(nos) - 1) if nos[i] > -10 ** 9), None) or max(range(1, len(nos) - 1), key=lambda i: math.dist(P[nos[i]], perto_seg(P[nos[i]], a, b)))
+        if nos[i] <= -10 ** 9 and math.dist(P[nos[i]], perto_seg(P[nos[i]], a, b)) < .06: return [nos[0], nos[-1]]
+        return enxuga(nos[:i + 1])[:-1] + enxuga(nos[i:])
+    saida = [(e, enxuga(nos), w, cal) for e, nos, w, cal in saida]
     for k, (h, larg, pts, _) in enumerate(COR.get("novas", [])):
         if h not in tipos: continue
         nos = []
@@ -508,6 +522,14 @@ def ruas_cru(tipos):
             if i not in pos: pos[i] = (q["lon"], q["lat"]); ids.append(i)
     X, Y = transform("EPSG:4326", "EPSG:32722", [pos[i][0] for i in ids], [pos[i][1] for i in ids])
     pos = {i: (a - CX, b - CY) for i, a, b in zip(ids, X, Y)}
+    solto = -5 * 10 ** 8
+    for e in vs:      # via que o mapa desenha fora do lugar: os pontos vêm da tabela "mapa" (nó do OSM, ou 0 para ponto novo)
+        m = COR.get("mapa", {}).get(str(e["id"]))
+        if m:
+            e["nodes"] = []
+            for no, x, y in m[1]:
+                if not no: no = solto; solto -= 1
+                pos[no] = (x, y); e["nodes"].append(no)
     for e in vs:      # acesso que acaba dentro de um prédio: a ponta recua
         m = COR.get("aparar", {}).get(str(e["id"]))
         if m:
