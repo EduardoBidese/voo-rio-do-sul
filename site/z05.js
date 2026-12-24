@@ -7,6 +7,7 @@
 // As linhas "const D", "REIVINDICA", "RUAS", "MUROS", "NOMES" e "TERRENOS" são geradas por cache/bairros/Z05/gen.py (não editar à mão).
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
+import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número do prédio]
@@ -621,7 +622,7 @@ export const montaZ05 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
   let s = 50523; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [], passo: 0 };
   const lista = PREDIOS = predios(); yield; grade(); yield; casas(0, 0); yield; for (const p of lista) { vizinhos(p); if (p.i % 12 === 0) yield; } yield;
   let marco = performance.now();
-  const fecha = G => { if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
+  const fecha = function* (G) { yield* tapaCegas('z05', G, chao); if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 6; c++) {
     const G = new Obra(0, 0, 0, 0), cx = [1e9, -1e9, 1e9, -1e9];
     for (const p of lista) {
@@ -639,14 +640,14 @@ export const montaZ05 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }
       if (performance.now() - marco > 2.5) { yield; marco = performance.now(); }
     }
-    yield; fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 * 1.2 + 10); yield; marco = performance.now();
+    yield; yield* fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 * 1.2 + 10); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico cujo centro cai fora do contorno desenhado
   solta(); yield;
   const E = new Obra(0, 0, 0, 0), E2 = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn, E2); yield;
   let k = 0; for (const [x, y, h, palma] of PLANTAS) { k++; if (!plantaLivre(x, y)) continue; planta(E2, x, y, chao(x, y), h, palma, k); if (k % 3 === 0) yield; }
   yield;
-  yield; fecha(E); acaba(); solta(); yield; fecha(E2); acaba(); solta(); conta.telhado = TELHADO; window.z05 = conta;
+  yield; yield* fecha(E); acaba(); solta(); yield; yield* fecha(E2); acaba(); solta(); conta.telhado = TELHADO; window.z05 = conta;
 };
 
 // -------- letreiros (um canvas só) e pessoas (uma malha só) --------

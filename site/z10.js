@@ -7,6 +7,7 @@
 // e "REIVINDICA" são geradas por cache/bairros/Z10/gen.py.
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
+import { tapaCegas } from './cegas.js';
 import { carro } from './centro.js';
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona]
@@ -442,15 +443,15 @@ function* cenario(G, chao, rn, fecha) {
   let t = performance.now(); const pausa = () => performance.now() - t > 4;
   for (const [tipo, r] of terrenos()) { piso(G, chao, r, CHAOS[tipo][0], CHAOS[tipo][1]); if (pausa()) { yield; t = performance.now(); } }
   for (const [x, y, tp, s] of VERDE_Z) { tp === 'i' ? cipreste(G, chao, x, y, s) : arvore(G, chao, x, y, tp, s, rn); if (pausa()) { yield; t = performance.now(); } }
-  yield; fecha(G); G = new Obra(0, 0, 0, 0); yield; t = performance.now();     // muros e o resto em malha própria (passo curto)
-  for (const [est, pts] of MUROS) for (let i = 1; i < pts.length; i++) { cerca(G, chao, pts[i - 1], pts[i], est); if (G.p.length > 90000) { yield; fecha(G); G = new Obra(0, 0, 0, 0); yield; t = performance.now(); } else if (pausa()) { yield; t = performance.now(); } }
+  yield; yield* fecha(G); G = new Obra(0, 0, 0, 0); yield; t = performance.now();     // muros e o resto em malha própria (passo curto)
+  for (const [est, pts] of MUROS) for (let i = 1; i < pts.length; i++) { cerca(G, chao, pts[i - 1], pts[i], est); if (G.p.length > 90000) { yield; yield* fecha(G); G = new Obra(0, 0, 0, 0); yield; t = performance.now(); } else if (pausa()) { yield; t = performance.now(); } }
   for (const e of ESCADAS) escada(G, chao, e);
   yield; antena(G, chao, 1357.5, -1528); deposito(G, chao); yield; parquinho(G, chao);
   { const z = chao(1234.8, -1378.9), O = new Obra(1235.3, -1379.8, .504, z), c = [128, 122, 108]; O.caixa(-1.6, -1.35, -1.2, 1.3, -.8, 2.5, c); O.caixa(1.35, 1.6, -1.2, 1.3, -.8, 2.5, c); O.caixa(-1.6, 1.6, -1.2, -.95, -.8, 2.5, c); O.caixa(-1.75, 1.75, -1.2, 1.55, 2.5, 2.75, [160, 156, 144]); G.junta(O); const w = G.par(...O.mundo(1.35, -.93), -Math.cos(.504), -Math.sin(.504)); w.placa(0, 2.7, z - .3, z + 2.45, 0, [46, 40, 34]); }
   const za = chao(1353, -1650);
   for (let x = 1348; x <= 1358; x += 2.6) G.pol([[x, -1655, chao(x, -1655) + .16], [x + .12, -1655, chao(x + .12, -1655) + .16], [x + .12, -1646, chao(x + .12, -1646) + .16], [x, -1646, chao(x, -1646) + .16]], [216, 186, 60], PISO);
   for (const [x, c] of [[1350.6, [230, 232, 234]], [1355.8, [178, 182, 188]]]) { carro(G, x, -1649.5, Math.PI / 2, za + .12, 0, { tipo: 0, cor: c }); }
-  yield; fecha(G);
+  yield; yield* fecha(G);
 }
 
 const celula = p => (p.m[0] > 1240 ? 1 : 0) + 2 * Math.max(0, Math.min(3, (p.m[1] + 1780) / 125 | 0));
@@ -461,7 +462,7 @@ export const montaZ10 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
   let s = 101010; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   const lista = predios(); yield; terrenos(); yield;
   let marco = performance.now();
-  const fecha = G => { if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
+  const fecha = function* (G) { yield* tapaCegas('z10', G, chao); if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 8; c++) {
     const G = new Obra(0, 0, 0, 0), cx = [1e9, -1e9, 1e9, -1e9];
     for (const p of lista) {
@@ -472,7 +473,7 @@ export const montaZ10 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }
       if (performance.now() - marco > 4) { yield; marco = performance.now(); }
     }
-    yield; fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 + 10); yield; marco = performance.now();
+    yield; yield* fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 + 10); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico cujo centro cai fora do contorno desenhado
   const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn, fecha); acaba(); solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z10 = conta;

@@ -7,6 +7,7 @@
 import * as THREE from './vendor/three.min.js';
 import { Obra, VIDRO, METAL, TELHA, TINTA, PISO, GRAMA } from './marcos.js';
 import { tubo } from './centro.js';
+import { janelas } from './cegas.js';
 
 // eixo (OSM way 243336638) e contorno do piso: linhas de fachada dos dois lados e as duas pontas
 const EIXO = [[559.5, -1025.3], [562.6, -1059.4], [568.9, -1129]];
@@ -276,6 +277,7 @@ export const montaCalcadao = ({ chao }) => function* (k) {
   const t0 = performance.now(); chao0 = chao; BP = k.bateP; sm = 71; LET.length = SENTAR.length = MESAS.length = OBST.length = 0;
   const N = new Obra(0, 0, 0, 0), S = new Obra(0, 0, 0, 0);
   yield* predios(N, S); yield; yield* mobiliario(N, S); yield;
+  janelas(N, chao, { ax: 586, ay: -1110, ux: 0, uy: 1 }, .6, 14, 5.3, 32.4);    // lateral leste da torre, que era um paredão
   k.poe(N); k.troca(46); yield; k.poe(S); k.troca(62); k.acaba();
   window.calcadao3d = { tri: (N.p.length + S.p.length) / 9, ms: Math.round(performance.now() - t0) };
 };
