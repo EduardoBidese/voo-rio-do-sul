@@ -1,6 +1,6 @@
 // Malha da cidade inteira: asfalto, calçada, faixas, placas de esquina e sinalização, montados por blocos de 400 m perto da câmera.
 // Dados em dados/malha/ (passo `malha` do _scripts/exportar.py, a partir do OpenStreetMap). Semáforos, placas de pare, faixas, lombadas e pontos de
-// ônibus seguem os nós do OSM; a posição exata na calçada, o desenho, os postes, os carros e as faixas extras nas avenidas são ilustrativos.
+// ônibus seguem os nós do OSM (correções conferidas no satélite em _scripts/ruas_correcoes.json); a posição exata na calçada, o desenho, os postes, os carros e as faixas extras nas avenidas são ilustrativos.
 // Dentro das áreas de dados/vias.json o `montaRuas` (centro.js) já pinta asfalto e põe carros e postes: aqui só entra o que falta lá.
 import * as THREE from './vendor/three.min.js';
 import { Obra, VIDRO, METAL } from './marcos.js';
@@ -71,6 +71,88 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     g.setAttribute('aTinta', new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3));
     m.count = 0; m.visible = false; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); return m;
   }
+  // ---------- pontes sem módulo próprio: tabuleiro simples (laje, calçadas, guarda-corpo, pilares e colisão) ----------
+  // Lista em indice.pontes. As de zona em obra (`d`) somem, com a colisão, quando a zona monta a dela.
+  const matPonte = remendo(new THREE.MeshLambertMaterial(), 'malha-ponte', {}, {
+    vCab: 'attribute vec4 aCor; varying vec3 vCorM;', vPos: 'vCorM = aCor.rgb / 255.;', fCab: 'varying vec3 vCorM;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' });
+  const grupos = new Map();       // dono -> { obra, regs, malha, fora }
+  let porFazer = null;
+  /** altura do chão como ele é desenhado (dois triângulos por célula de 8 m): o `chao` é curvo dentro da célula e esconderia o piso raso */
+  const solo = (x, y) => { const x0 = Math.floor((x + 5200) / 8) * 8 - 5200, y0 = Math.floor((y + 5200) / 8) * 8 - 5200, u = (x - x0) / 8, v = (y - y0) / 8, a = chao(x0, y0), d = chao(x0 + 8, y0 + 8); if (v <= u) { const b = chao(x0 + 8, y0); return a + (b - a) * u + (d - b) * v; } const c = chao(x0, y0 + 8); return a + (d - c) * u + (c - a) * v; };
+  function ponte(P) {
+    const p = Array.from({ length: P.p.length / 2 }, (_, i) => [P.p[2 * i], P.p[2 * i + 1]]), L = [0];
+    for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const total = L.at(-1); if (total < 4) return;
+    const em = s => { let i = 1; while (i < p.length - 1 && L[i] < s) i++; const t = (s - L[i - 1]) / (L[i] - L[i - 1] || 1); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; };
+    if ([0, total / 2, total].some(s => { const [x, y] = em(s); return livreTunel(x, y) || livreParque(x, y) || naSede(x, y); })) return;       // ali quem desenha é o módulo do lugar
+    const passeio = P.s ? 0 : P.w > 5 ? 1.5 : .5, meia = P.w / 2, borda = meia + passeio + .25;
+    /** ponto a v metros para a esquerda do eixo, na distância s */
+    const lado = (s, v) => { const sd = Math.max(.5, Math.min(total - .5, s)), a = em(sd - .5), b = em(sd + .5), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, c = em(s); return [c[0] - (b[1] - a[1]) / l * v, c[1] + (b[0] - a[0]) / l * v]; };
+    // cota: encosta no chão nas cabeceiras (onde a malha corta a rua). Vão longo sobe no meio para 4,4 m acima da água, como as pontes das zonas
+    const hA = solo(...p[0]) + .12, hB = solo(...p.at(-1)) + .12;
+    let agua = 1e9; for (let s = 0; s <= total; s += 3) agua = Math.min(agua, chao(...em(s)));
+    const meio = total >= 50 ? agua + 4.4 : -1e9, sobe = Math.min(30, total * .3);
+    const cota = s => { const reta = hA + (hB - hA) * s / total, r = Math.max(0, Math.min(1, s / sobe, (total - s) / sobe)); return Math.max(reta + Math.max(0, meio - reta) * r * r * (3 - 2 * r), solo(...em(s)) + .12); };
+    // pontilhão e bueiro (menos de 1 m de vão por baixo) ou passagem baixa sobre outra rua: sem laje no alto, só a rua sobre o chão com guarda-corpo
+    let vao = -1e9; for (let s = 0; s <= total; s += 2) vao = Math.max(vao, cota(s) - .8 - chao(...em(s)));
+    let raso = vao < 1;
+    for (let i = 0; i < P.c.length; i += 2) { let m = 1e9, sc = 0; for (let s = 0; s <= total; s += 2) { const [x, y] = em(s), d = Math.hypot(x - P.c[i], y - P.c[i + 1]); if (d < m) { m = d; sc = s; } } if (cota(sc) - .8 - chao(P.c[i], P.c[i + 1]) < 4) raso = true; }
+    /** altura do piso em (s, v): nas cabeceiras (ou sempre, se raso) acompanha o caimento lateral do chão */
+    const piso = (s, v) => { if (raso) return solo(...lado(s, v)) + .13; const f = Math.max(0, 1 - s / 6, 1 - (total - s) / 6); return Math.max(cota(s) + (f ? (solo(...lado(s, v)) - solo(...em(s))) * f : 0), solo(...lado(s, v)) + .1); };     // raso fica 3 cm mais alto: o chão não aparece por entre os trechos
+    let G = grupos.get(P.d); if (!G) grupos.set(P.d, G = { obra: new Obra(0, 0, 0, 0), regs: [], malha: null, fora: false });
+    const O = G.obra;
+    const CONC = [172, 168, 160], ASF = P.s ? [128, 100, 70] : [110, 109, 106], CAL = [170, 165, 155], ACO = [92, 100, 110], AMARELO = [225, 181, 60];
+    const n = Math.ceil(total / (raso ? 1.2 : 4)), cortes = [...new Set([...L, ...Array.from({ length: n + 1 }, (_, i) => i * total / n)])].sort((a, b) => a - b).filter((s, i, l) => !i || s - l[i - 1] > .3);
+    cortes[cortes.length - 1] = total;
+    if (raso) { cortes.unshift(-.8); cortes.push(total + .8); }      // raso: o piso entra um pouco na rua pintada e esconde a emenda
+    /** peça ao longo do trecho s0..s1: de v0 a v1 para o lado e de h0 a h1 em relação ao piso */
+    const viga = (s0, s1, v0, v1, h0, h1, cor, topo = cor) => {
+      const q = (s, v, h) => [...lado(s, v), piso(s, v) + h];
+      O.pol([q(s0, v0, h1), q(s1, v0, h1), q(s1, v1, h1), q(s0, v1, h1)], topo);
+      O.pol([q(s0, v0, h0), q(s1, v0, h0), q(s1, v0, h1), q(s0, v0, h1)], cor);
+      O.pol([q(s1, v1, h0), q(s0, v1, h0), q(s0, v1, h1), q(s1, v1, h1)], cor);
+      if (h0 < -.3) O.pol([q(s0, v1, h0), q(s1, v1, h0), q(s1, v0, h0), q(s0, v0, h0)], cor);
+    };
+    const contorno = (s0, s1, v0, v1) => [lado(s0, v0), lado(s1, v0), lado(s1, v1), lado(s0, v1)];
+    const fundo = raso ? -.25 : -.8;
+    let pilar = 14;
+    for (let i = 0; i + 1 < cortes.length; i++) {
+      const s0 = cortes[i], s1 = cortes[i + 1], za = cota(s0), zb = cota(s1), alto = raso ? Math.max(chao(...em(s0)), chao(...em(s1))) + .1 : Math.max(za, zb), baixo = raso ? undefined : Math.min(za, zb) - .8;
+      for (const [v0, v1] of raso ? [[-meia, -meia / 2], [-meia / 2, 0], [0, meia / 2], [meia / 2, meia]] : [[-meia, 0], [0, meia]]) viga(s0, s1, v0, v1, fundo, 0, CONC, ASF);       // em duas metades, para acompanhar o chão dos dois lados
+      if (passeio) for (const [v0, v1] of [[-borda, -meia], [meia, borda]]) viga(s0, s1, v0, v1, fundo, raso ? .04 : .06, CONC, CAL);
+      else for (const [v0, v1] of [[-borda, -meia], [meia, borda]]) viga(s0, s1, v0, v1, -.2, 0, ASF);
+      if (!P.s && P.w >= 6 && i % 2 === 0) viga(s0, s1, -.08, .08, -.01, .015, AMARELO);
+      if (!raso) G.regs.push(registra(contorno(s0, s1, -borda, borda), alto + .15, baixo));
+      for (const e of [-1, 1]) {      // guarda-corpo: barra contínua, mureta e montante
+        const v = e * (borda - .1), c = lado((s0 + s1) / 2, v), z = piso((s0 + s1) / 2, v);
+        viga(s0, s1, v - .06, v + .06, .98, 1.1, ACO); viga(s0, s1, v - .1, v + .1, 0, .3, CONC);
+        O.caixa(c[0] - .06, c[0] + .06, c[1] - .06, c[1] + .06, z, z + 1, ACO);
+        G.regs.push(registra(contorno(s0, s1, v - .15, v + .15), alto + 1.1, baixo));
+      }
+      if (!raso && !P.s && s0 <= pilar && s1 > pilar && total - pilar > 8) {
+        const z = cota(pilar) - .8, pe = chao(...em(pilar)); const r = contorno(pilar - .6, pilar + .6, -meia * .7, meia * .7); pilar += 28;
+        if (z - pe > 1.5) { O.prisma(r, pe - 4, z, CONC); G.regs.push(registra(r, z, pe - 4)); }
+      }
+    }
+    if (!raso) for (const s of [0, total]) {      // as pontas da laje, fechadas
+      const q = [-borda, borda].map(v => [...lado(s, v), piso(s, v)]); O.pol(s ? [q[0], q[1], [q[1][0], q[1][1], q[1][2] - .8], [q[0][0], q[0][1], q[0][2] - .8]] : [q[1], q[0], [q[0][0], q[0][1], q[0][2] - .8], [q[1][0], q[1][1], q[1][2] - .8]], CONC);
+    }
+    if (P.s && !raso) for (const [s, para] of [[0, 1], [total, -1]]) {      // pênsil: duas torres por cabeceira e o cabo até o meio do vão
+      const z = cota(s), h = Math.min(9, 3 + total / 14);
+      for (const e of [-1, 1]) {
+        const [x, y] = lado(s, e * (borda + .2)); O.caixa(x - .25, x + .25, y - .25, y + .25, z - 4, z + h, CONC); G.regs.push(registra([[x - .25, y - .25], [x + .25, y - .25], [x + .25, y + .25], [x - .25, y + .25]], z + h));
+        for (let k = 0; k < 8; k++) { const q = [k / 16, (k + 1) / 16].map(f => [...lado(s + para * total * f, e * (borda + .2 - .3 * f * 2)), cota(s + para * total * f) + 1.2 + (h - 1.2) * (1 - 2 * f) ** 2]); O.pol([q[0], q[1], [q[1][0], q[1][1], q[1][2] + .1], [q[0][0], q[0][1], q[0][2] + .1]], ACO); }
+      }
+    }
+    (window.pontesMalha ||= []).push({ n: P.n, d: P.d, raso, p: [p[0], p.at(-1)], vao: +vao.toFixed(2),
+      degrau: [0, total].map(s => Math.max(...[-meia, 0, meia].map(v => Math.abs(piso(s, v) - solo(...lado(s, v)))))).map(v => +v.toFixed(2)), meioZ: +(piso(total / 2, 0) - solo(...em(total / 2))).toFixed(2) });
+  }
+  /** uma ponte por quadro (sem travar o voo); no fim, uma malha por dono */
+  function pontes() {
+    if (porFazer.length) { ponte(porFazer.pop()); if (!porFazer.length) for (const G of grupos.values()) { G.malha = G.obra.malha(matPonte); G.obra = null; cena.add(G.malha); } return; }
+    for (const [d, G] of grupos) { const fora = !!d && zonaMontada(d); if (fora !== G.fora) { G.fora = fora; G.malha.visible = !fora; for (const r of G.regs) r.off = fora; } }
+  }
+
   let carros = null, postes = null;
   function criaInstancias() {
     const C = new Obra(0, 0, 0, 0), K = [255, 255, 255], PNEU = [28, 29, 32];
@@ -89,7 +171,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
   let aquece = null, quadros = 0;
   function aquecimento() {
     const g = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['aM', 1]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3 * k), k));
-    aquece = [matTapete(), matLetreiro(vazia)].map(m => { const a = new THREE.Mesh(g, m); a.frustumCulled = false; a.receiveShadow = true; cena.add(a); return a; });
+    aquece = [matTapete(), matLetreiro(vazia), matPonte].map(m => { const a = new THREE.Mesh(g, m); a.frustumCulled = false; a.receiveShadow = true; cena.add(a); return a; });
     carros.count = postes.count = 1; carros.visible = postes.visible = true; for (const m of [carros, postes]) { m.instanceMatrix.array.fill(0, 0, 16); m.instanceMatrix.needsUpdate = true; }
   }
   function esfria() { for (const a of aquece) cena.remove(a); aquece[0].geometry.dispose(); tapetes.push(aquece[0].material); letreiros.push(aquece[1].material); aquece = null; mudou = true; }
@@ -222,7 +304,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
         /** trechos [s, e] de `cheio` metros a cada `passo`, com a fase contada desde o começo da via */
         const trechos = (passo, cheio, f) => { for (let s = -(ac % passo); s < l; s += passo) { const s0 = Math.max(0, s), e = Math.min(l, s + cheio); if (e - s0 > .5 && cabe(s0, e)) f(s0, e); } };
         if (trunk) trechos(8, 8, (s, e) => { for (const v of [-w.w / 2 + .35, w.w / 2 - .5]) noEixo(a[0], a[1], ux, uy, s, e, v, v + .15, 2); });
-        if (w.mao && w.w >= 9 && (trunk || w.t === 'primary' || w.t === 'secondary')) trechos(6, 3, (s, e) => noEixo(a[0], a[1], ux, uy, s, e, -.07, .07, 2));      // divisa entre faixas
+        if (w.mao > 1 && w.w >= 9 && (trunk || w.t === 'primary' || w.t === 'secondary' || w.t === 'tertiary')) trechos(6, 3, (s, e) => { for (let k = 1; k < w.mao; k++) { const v = w.w * (k / w.mao - .5); noEixo(a[0], a[1], ux, uy, s, e, v - .07, v + .07, 2); } });      // divisas entre faixas (w.mao = número de faixas)
         if (!w.mao) { if (dupla) trechos(8, 8, (s, e) => { for (const v of [-.21, .07]) noEixo(a[0], a[1], ux, uy, s, e, v, v + .14, 1); }); else trechos(6, 3, (s, e) => noEixo(a[0], a[1], ux, uy, s, e, -.08, .08, 1)); }
         ac += l;
       }
@@ -442,10 +524,11 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     passo(dt, x, y) {
       if (!(dt > 0)) return;           // nada antes da partida
       if (!indice) {
-        if (!pedindo) { pedindo = true; fetch('dados/malha/indice.json').then(r => r.json()).then(j => { j.tem = new Set(j.blocos); lado = j.lado; criaInstancias(); aquecimento(); indice = j; }).catch(() => setTimeout(() => (pedindo = false), 5000)); }
+        if (!pedindo) { pedindo = true; fetch('dados/malha/indice.json').then(r => r.json()).then(j => { j.tem = new Set(j.blocos); lado = j.lado; porFazer = j.pontes || []; criaInstancias(); aquecimento(); indice = j; }).catch(() => setTimeout(() => (pedindo = false), 5000)); }
         return;
       }
       if (aquece) { if (++quadros < 4) return; esfria(); }
+      pontes();
       // velocidade da câmera (suavizada); salto de viagem instantânea não conta
       if (ant && Math.hypot(x - ant[0], y - ant[1]) / dt < 400) { const k = Math.min(1, dt * 3); vx += ((x - ant[0]) / dt - vx) * k; vy += ((y - ant[1]) / dt - vy) * k; } else vx = vy = 0;
       ant = [x, y];

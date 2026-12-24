@@ -1,0 +1,122 @@
+{
+ "_": "Correções da malha conferidas no satélite (só referência). Aplicadas pelos passos vias e malha do exportar.py.",
+ "remover": {
+  "patios do mercado, do terminal e de lojas": [
+   976563618,
+   976563619,
+   978668837,
+   978668838,
+   657688983,
+   959105543,
+   959760312,
+   1382095441,
+   959111260,
+   959091132,
+   959091133,
+   959091134,
+   1192176233
+  ],
+  "hospital e clinicas": [
+   864825323,
+   864825324,
+   864825325,
+   959069384,
+   959069385,
+   959760309,
+   959760310,
+   960710642,
+   960716216,
+   657688981,
+   959069386,
+   657613401,
+   959760307,
+   976561426
+  ],
+  "entradas de lote": [
+   312759971,
+   313454644,
+   744691515,
+   744691516,
+   976563365,
+   976563366,
+   976563367,
+   763488996,
+   765520615,
+   959069383,
+   960721247,
+   960721248,
+   976570685,
+   976570686,
+   959643909,
+   959659283,
+   959659284,
+   959712510,
+   574200152
+  ],
+  "quintais, escolas e igrejas entre -250 e -150": [
+   961563386,
+   959643908,
+   976558265,
+   976558266,
+   976558264,
+   976574236,
+   1192176260,
+   742252417,
+   1535719595,
+   742704643,
+   960720557,
+   960720558,
+   959076076,
+   959076075
+  ],
+  "outros acessos sem saida de terra ou patio": [
+   313714484,
+   652548787,
+   652548788,
+   964281900,
+   1060905035,
+   683198339,
+   959043205,
+   960710641,
+   959737516,
+   959748275,
+   959748276,
+   959748277,
+   959748278,
+   781544850,
+   1054303256
+  ]
+ },
+ "largura": {
+  "nomes": [
+   "Avenida Oscar Barcelos",
+   "Alameda Aristiliano Ramos"
+  ],
+  "por_faixas": {
+   "3": 12,
+   "4": 13
+  }
+ },
+ "pontes": {
+  "de_modulo": [
+   "Elevado Deputado José Thomé",
+   "Rua Orlando João Amaro",
+   "Elevado Rodolfo Marzall",
+   "Rua Tuiuti"
+  ],
+  "de_zona": {
+   "Ponte Curt Hering": "z01",
+   "Ponte dos Arcos": "z04",
+   "Ponte Waldemar Bornhausen": "z06",
+   "Ponte Viriato Alves Garcia": "z06",
+   "355582783": "z03",
+   "751720876": "z03"
+  }
+ },
+ "esquinas": {
+  "_": "nós onde a placa continua mesmo sem o terceiro braço (o corredor de estacionamento saiu)",
+  "nos": [
+   8879836958
+  ]
+ }
+}
