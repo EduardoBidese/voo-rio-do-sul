@@ -141,13 +141,22 @@ def confere(finais):
         return o
     lf = ligados(finais[1]); soltas = [POS0[n] for n, l in ligados(vs0).items() if n >= 0 and len(l) > 1 and not l <= lf.get(n, set())]
     cad = defaultdict(list)
-    for e, nos_, *_ in vs0: cad[e["id"]] += [POS0[n] for n in nos_]
+    def esticada(p, q): d = math.dist(p, q) or 1; return (p[0] + (p[0] - q[0]) / d * 4, p[1] + (p[1] - q[1]) / d * 4)      # a ponta que só cresce ou encurta no próprio rumo (o cruzamento andou) não é desvio
+    for e, nos_, *_ in vs0: L_ = [POS0[n] for n in nos_]; cad[e["id"]] += [esticada(*L_[:2]), *L_, esticada(*L_[:-3:-1])]
+    def dobra(a, b, c): return abs((math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0]) + math.pi) % (2 * math.pi) - math.pi) > .44
+    quinas = {i: [b for a, b, d in zip(c, c[1:], c[2:]) if dobra(a, b, d)] for i, c in cad.items()}      # na quina (mais de 25 graus) a rua anda ao longo da outra perna, e a distância à linha antiga salta sem haver dente
+    saem = defaultdict(list)
+    for e, nos_, *_ in vs0:
+        for n, m in ((nos_[0], nos_[1]), (nos_[-1], nos_[-2])): saem[n].append((e["id"], POS0[m]))
+    for n, l in saem.items():      # duas vias que só se encontram em ângulo formam a mesma quina; se uma continua a outra, não
+        for i, m in l:
+            if len(l) > 1 and all(j == i and q == m or dobra(m, POS0[n], q) for j, q in l): quinas[i].append(POS0[n])
     rapidas = []
     for e, nos_, *_ in finais[1]:
         c = cad[e["id"]]; ant = None
         for n in nos_:
             p = finais[0][n]; d_ = min((math.dist(p, perto_seg(p, a, b)) for a, b in zip(c, c[1:]) if a != b), default=0)
-            if ant and abs(d_ - ant[0]) > .1 * math.dist(p, ant[1]) + .35: rapidas.append((round(p[0]), round(p[1]), round(abs(d_ - ant[0]), 1)))
+            if ant and abs(d_ - ant[0]) > .1 * math.dist(p, ant[1]) + .35 and all(math.dist(p, q) > 8 for q in quinas[e["id"]]): rapidas.append((round(p[0]), round(p[1]), round(abs(d_ - ant[0]), 1)))
             ant = (d_, p)
     print(f"  pares de pista com o vão fechado {len(fechados)}, degraus de largura novos {len(degr)} (da base {len(d0)}), ligações perdidas {len(soltas)}, deslocamento que varia depressa {len(rapidas)}")
     for q in fechados[:12]: print("  vão fechado em", q)
@@ -165,6 +174,26 @@ def larg_de(e, medida):
     return w
 
 LARGURAS = dict(trunk=11, primary=10, secondary=10, tertiary=9, unclassified=7.5, residential=7.5, living_street=7.5, service=4.5, pedestrian=5, track=3, trunk_link=6, primary_link=6, secondary_link=6.5, tertiary_link=6)
+
+TERRA = ("unpaved", "gravel", "dirt", "ground", "compacted", "fine_gravel", "earth")
+def pisos(vs):
+    """piso de cada via: {id: 0 asfalto, 1 pedra, 2 terra}. Acesso sem `surface` cujas ligações (dele e dos acessos sem piso ligados a ele) são todas com via de terra
+    também é de terra: asfalto solto na ponta de uma estrada de chão não existe. COR["piso"] corrige à mão o que a ortofoto desmente."""
+    P = {}; no = defaultdict(set); els = {e["id"]: e for e, *_ in vs}
+    for i, e in els.items():
+        s = e["tags"].get("surface"); P[i] = 1 if s in ("sett", "paving_stones", "pebblestone", "cobblestone") else 2 if s in TERRA or e["tags"]["highway"] == "track" else 0
+        for n in e["nodes"]: no[n].add(i)
+    sem = {i for i, e in els.items() if e["tags"]["highway"] == "service" and "surface" not in e["tags"]}; feito = set()
+    for i in sem:
+        if i in feito: continue
+        junto, fila, fora = {i}, [i], set()
+        while fila:
+            for j in {j for n in els[fila.pop()]["nodes"] for j in no[n]}:
+                if j not in sem: fora.add(j)
+                elif j not in junto: junto.add(j); fila.append(j)
+        feito |= junto
+        if fora and all(P[j] == 2 for j in fora): P.update({j: 2 for j in junto})
+    P.update({int(i): v for i, (v, _) in COR.get("piso", {}).items()}); return P
 
 def parada(t):
     """ponta de ponte, túnel, rampa, elevado e rotatória não se movem"""
@@ -434,7 +463,7 @@ def ajusta(P, saida, tipos):
             if e["id"] != via or all(math.dist((x, y), perto_seg((x, y), P[a], P[b])) >= r for a, b in zip(nos, nos[1:])): fim.append((e, nos, w, cal)); continue
             d_ = [nos[0]]
             for a, b in zip(nos, nos[1:]):
-                k = max(1, math.ceil(math.dist(P[a], P[b]) / 3))
+                k = max(1, math.ceil(math.dist(P[a], P[b]) / 3)) if math.dist((x, y), perto_seg((x, y), P[a], P[b])) < r else 1      # só os trechos ao alcance do ajuste
                 for j in range(1, k): P[novo] = (P[a][0] + (P[b][0] - P[a][0]) * j / k, P[a][1] + (P[b][1] - P[a][1]) * j / k); d_.append(novo); novo -= 1
                 d_.append(b)
             pedacos = []
@@ -452,6 +481,11 @@ def ajusta(P, saida, tipos):
         if h not in tipos: continue
         nos = []
         for q in pts: P[novo] = tuple(q); nos.append(novo); novo -= 1
+        for fim in (0, -1):      # a ponta que chega a menos de 6 m do eixo de outra rua se liga a ele, com um nó comum
+            p = P[nos[fim]]; perto = min(((math.dist(p, perto_seg(p, P[a], P[b])), j, i) for j, (e, n_, *_) in enumerate(saida) if not parada(e["tags"]) and e["tags"]["highway"] not in ("service", "track") for i, (a, b) in enumerate(zip(n_, n_[1:]))), default=(99,))
+            if perto[0] > 6: continue
+            _, j, i = perto; e, n_, w, cal = saida[j]; P[novo] = perto_seg(p, P[n_[i]], P[n_[i + 1]]); saida[j] = (e, [*n_[:i + 1], novo, *n_[i + 1:]], w, cal)
+            nos = [novo, *nos] if fim == 0 else [*nos, novo]; novo -= 1
         saida.append(({"type": "way", "id": -1 - k, "tags": {"highway": h}, "nodes": nos}, nos, larg, 0))
     return P, saida
 
@@ -660,14 +694,13 @@ if "vias" in fazer:      # ruas com largura em volta dos pontos marcados: o site
     AREAS = dict(centro=(640, -940, 210), terminal=(940, -910, 105), urbana=(1095, -525, 120), tecnologica=(-590, -455, 130), sede=(-1010, 2660, 260), skate=(15, -185, 110), estadio=(140, -775, 130), parque=(372, -376, 172), elevado=(75, -335, 150), tunel=(-85, -215, 80), boaesp=(-285, -20, 196), america_oeste=(810, -420, 165), america_leste=(1400, -400, 185), america_norte=(1095, -285, 120), america_sul=(855, -705, 120))
     LARG = dict(trunk=11, primary=10, secondary=10, tertiary=9, unclassified=7.5, residential=7.5, service=4.5, pedestrian=5, footway=1.8, path=1.4, trunk_link=6, primary_link=6, secondary_link=6.5, tertiary_link=6)
     sai = {}
-    POS, vs = ruas_osm(LARG); vs = [v for v in vs if "bridge" not in v[0]["tags"]]
+    POS, vs = ruas_osm(LARG); PISO = pisos(vs); vs = [v for v in vs if "bridge" not in v[0]["tags"]]
     for nome, (cx, cy, m) in AREAS.items():
         l = []
         for e, nos_, medida, _ in vs:
             t = e["tags"]; X = np.array([POS[i][0] for i in nos_]); Y = np.array([POS[i][1] for i in nos_])
             if X.max() < cx - m or X.min() > cx + m or Y.max() < cy - m or Y.min() > cy + m: continue
-            piso = 1 if t.get("surface") in ("sett", "paving_stones", "pebblestone", "cobblestone") else 2 if t.get("surface") in ("unpaved", "gravel", "dirt", "ground", "compacted") else 0
-            l.append([t["highway"], medida or largura(t, LARG[t["highway"]]), piso, int(t.get("oneway") == "yes"), [round(float(v), 1) for p in zip(X, Y) for v in p]])
+            l.append([t["highway"], medida or largura(t, LARG[t["highway"]]), PISO[e["id"]], int(t.get("oneway") == "yes"), [round(float(v), 1) for p in zip(X, Y) for v in p]])
         if nome == "sede":   # vias internas do campus, traçadas em metros sobre a ortofoto (não estão no mapa)
             for w, q in ((5, "-986,2680 -997,2658 -1011,2636 -1018,2620 -1019,2600 -1016,2562 -1020,2550 -1038,2528 -1049,2516 -1066,2496 -1090,2489 -1150,2472 -1220,2456 -1260,2445"), (5, "-1066,2496 -1050,2487 -1020,2480 -994,2474 -980,2475 -954,2483 -928,2500 -910,2522 -884,2550 -862,2574 -850,2587 -810,2587.6 -792,2600"), (4.6, "-987,2474 -985,2440 -983,2400"), (4, "-994,2657 -960,2652 -920,2642 -898,2630 -872,2608 -852,2590"), (4.4, "-827,2587 -826,2566 -814,2554 -770,2522 -738,2500"), (4, "-1154,2860 -1156,2810 -1162,2790 -1174,2766 -1198,2736 -1212,2720 -1222,2706 -1240,2701 -1254,2707 -1259,2720 -1260,2764"), (3.6, "-1212,2722 -1160,2745 -1142,2758 -1122,2750")):
                 l.append(["service", w, 1, 0, [float(v) for a in q.split() for v in a.split(",")]])
@@ -681,11 +714,10 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
     LM = 400
     LARGM = dict(trunk=11, primary=10, secondary=10, tertiary=9, unclassified=7.5, residential=7.5, living_street=7.5, service=4.5, pedestrian=5, track=3, trunk_link=6, primary_link=6, secondary_link=6.5, tertiary_link=6)
     TIPOS = list(LARGM); GRANDE = ("trunk", "primary", "secondary", "tertiary")
-    pos, vs = ruas_osm(LARGM)
+    pos, vs = ruas_osm(LARGM); PISO = pisos(vs)
     W = []
     for e, nos_, medida, cal in vs:
-        t = e["tags"]; h = t["highway"]; s = t.get("surface")
-        piso = 1 if s in ("sett", "paving_stones", "pebblestone", "cobblestone") else 2 if s in ("unpaved", "gravel", "dirt", "ground", "compacted", "fine_gravel", "earth") or h == "track" else 0
+        t = e["tags"]; h = t["highway"]; piso = PISO[e["id"]]
         larg = medida or largura(t, LARGM[h])
         try: larg = min(14, max(3, float(t["width"])))
         except (KeyError, ValueError): pass
@@ -903,6 +935,16 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
         gx, gy = onde(x, y); return blocos[(gx, gy)], d(x - gx * LM), d(y - gy * LM)
     for x, y, l in esquinas:
         b, a, c = rel(x, y); b["e"].append([a, c] + [v for n, g in l for v in (nome_local(b, n), g)])
+    def invade(x, y):
+        """a pista em que o ponto mais entra, com 0,3 m de folga: (quanto falta, para onde sair)"""
+        pior = None
+        for gx in range(int((x - 12) // 50), int((x + 12) // 50) + 1):
+            for gy in range(int((y - 12) // 50), int((y + 12) // 50) + 1):
+                for k, i in cel.get((gx, gy), ()):
+                    if W[k]["h"] == "pedestrian": continue
+                    q = perto_seg((x, y), W[k]["p"][i], W[k]["p"][i + 1]); e = math.dist((x, y), q); falta = W[k]["w"] / 2 + .3 - e
+                    if falta > 0 and (not pior or falta > pior[0]): pior = (falta, ((x - q[0]) / e, (y - q[1]) / e) if e > .05 else (0, 1))
+        return pior
     # postes reais (camada de iluminação pública da prefeitura) que ficam na beira de uma rua: empurrados para fora da pista, braço virado para ela
     reais = 0
     for x, y in COR.get("postes", []):
@@ -912,6 +954,11 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
         if d_ < meia + .4:
             if d_ < .2: continue
             x, y = c[0] + (x - c[0]) / d_ * (meia + .5), c[1] + (y - c[1]) / d_ * (meia + .5)
+        for _ in range(12):      # na esquina, sair de uma pista pode pôr o poste na outra
+            v = invade(x, y)
+            if not v: break
+            x, y = x + v[1][0] * (v[0] + .05), y + v[1][1] * (v[0] + .05)
+        if invade(x, y): continue
         b, a, c_ = rel(x, y); b["p"] += [a, c_, ang((c[0] - x, c[1] - y))]; reais += 1
     for (gx, gy), b in (blocos.items() if reais else ()):      # onde há poste real, o site não inventa poste
         if AREA_REAL[0] <= gx * LM and (gx + 1) * LM <= AREA_REAL[1] and AREA_REAL[2] <= gy * LM and (gy + 1) * LM <= AREA_REAL[3]: b["pr"] = 1
