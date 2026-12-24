@@ -208,20 +208,42 @@ function montaRelevo() {
   }
 }
 
-function montaEntorno(b) {          // montanhas reais em volta, sem foto: verde de mata e de pasto
+function montaEntorno(b) {          // montanhas reais em volta, com a foto do Sentinel-2 (48 x 48 km, _scripts/exportar.py horizonte)
   const N = 241, a = planos(b, 0, N, N), pos = new Float32Array(N * N * 3), v = [];
   for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { pos[k * 3] = -24000 + i * 200; pos[k * 3 + 1] = a[k] / 20 - 300; pos[k * 3 + 2] = 24000 - j * 200; }
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
     const x = -24000 + i * 200, y = -24000 + j * 200; if (x >= -R && x + 200 <= R && y >= -R && y + 200 <= R) continue;
     const p = j * N + i; v.push(p, p + 1, p + N + 1, p, p + N + 1, p + N);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(v); g.computeVertexNormals();
-  const m = remendo(new THREE.MeshLambertMaterial(), 'entorno', { uBase: { value: texBase } }, { vCab: 'varying float vInc;', vNormal: 'vInc = normal.y;', fCab: 'varying float vInc; uniform sampler2D uBase;', fCor: `
-      float n = ru2(vWP.xz * .0021) * .5 + ru2(vWP.xz * .008) * .3 + ru2(vWP.xz * .03) * .2;
-      float mata = smoothstep(.36, .52, n + (1. - vInc) * 2.4); vec3 c = mix(vec3(.185,.20,.085), vec3(.042,.068,.026), mata) * (.75 + .5 * ru2(vWP.xz * .06));
-      vec2 q = clamp(vWP.xz, -${R - 20}., ${R - 20}.); float f = length(vWP.xz - q); vec3 borda = textureLod(uBase, (q + ${R}.) / ${2 * R}., 3.5).rgb;
-      diffuseColor.rgb = mix(borda, c, smoothstep(0., 500., f));` });
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(v); g.computeVertexNormals();
+  { // saia no contorno do buraco: a borda de 200 m em 200 m não acompanha o relevo de dentro e sobravam frestas com o céu atrás
+    const nor = [...g.attributes.normal.array], alto = [...pos], k0 = (24000 - R) / 200, k1 = (24000 + R) / 200, baixo = new Map();
+    const pe = p => baixo.get(p) ?? (baixo.set(p, alto.length / 3), alto.push(pos[p * 3], pos[p * 3 + 1] - 90, pos[p * 3 + 2]), nor.push(nor[p * 3], nor[p * 3 + 1], nor[p * 3 + 2]), alto.length / 3 - 1);
+    for (let k = k0; k < k1; k++) for (const [p, q] of [[k0 * N + k, k0 * N + k + 1], [k1 * N + k, k1 * N + k + 1], [k * N + k0, (k + 1) * N + k0], [k * N + k1, (k + 1) * N + k1]]) { const a = pe(p), b = pe(q); v.push(p, q, b, p, b, a, p, b, q, p, a, b); }
+    g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(alto, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(v);
+  }
+  const u = { uBase: { value: texBase }, uEnt: { value: texBase }, uTem: { value: 0 }, uNivel: { value: 3 } };   // até a foto chegar (ou se falhar), os dois verdes de antes
+  const m = remendo(new THREE.MeshLambertMaterial(), 'entorno', u, { vCab: 'varying float vInc;', vNormal: 'vInc = normal.y;', fCab: 'varying float vInc; uniform sampler2D uBase, uEnt; uniform float uTem, uNivel;',
+    fNormal: 'normal = normalize(mix(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), .35));', fCor: `
+      vec2 q = clamp(vWP.xz, -${R - 20}., ${R - 20}.); float f = length(vWP.xz - q); vec2 uq = (q + ${R}.) / ${2 * R}.;
+      if (uTem > .5) {
+        vec3 c = texture2D(uEnt, (vWP.xz + 24000.) / 48000.).rgb;
+        // na emenda a diferença de cor entre as duas fotos (borradas a ~160 m) entra na de fora e some em 1,5 km
+        c += (textureLod(uBase, uq, 5.).rgb - textureLod(uEnt, (q + 24000.) / 48000., uNivel).rgb) * (1. - smoothstep(0., 1500., f));
+        float mata = 1. - smoothstep(.04, .09, c.g);    // grão fino perto da borda, mais forte onde é mata (copas)
+        c *= 1. + (ru2(vWP.xz * .045) + ru2(vWP.xz * .11) - 1.) * mix(.25, .8, mata) * (1. - smoothstep(100., 1400., f));
+        diffuseColor.rgb = mix(textureLod(uBase, uq, 2.).rgb, max(c, 0.), smoothstep(0., 90., f));
+      } else {
+        float n = ru2(vWP.xz * .0021) * .5 + ru2(vWP.xz * .008) * .3 + ru2(vWP.xz * .03) * .2;
+        float mata = smoothstep(.36, .52, n + (1. - vInc) * 2.4); vec3 c = mix(vec3(.185,.20,.085), vec3(.042,.068,.026), mata) * (.75 + .5 * ru2(vWP.xz * .06));
+        diffuseColor.rgb = mix(textureLod(uBase, uq, 3.5).rgb, c, smoothstep(0., 500., f));
+      }` });
   cena.add(new THREE.Mesh(g, m));
+  // chega depois da partida, sem segurar a tela de carregamento; no celular vai a metade (40 m por pixel)
+  fetch(TOQUE ? 'fotos/entorno_p.webp' : 'fotos/entorno.webp').then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(x => createImageBitmap(x, { colorSpaceConversion: 'none' })).then(img => {
+    const t = textura(img); t.onUpdate = () => img.close();
+    u.uNivel.value = Math.log2(160 / (48000 / img.width)); u.uEnt.value = t; u.uTem.value = 1;
+  }).catch(e => console.warn('foto do horizonte não carregou', e));
 }
 
 // ---------- prédios ----------

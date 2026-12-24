@@ -1,5 +1,5 @@
 """Exporta a cidade 3D (projeto mapa-3d-rio-do-sul) para os arquivos leves do site.
-python -X utf8 _scripts/exportar.py [relevo entorno predios arvores agua fachada ruas fotos vias malha]   (sem argumento faz tudo)
+python -X utf8 _scripts/exportar.py [relevo entorno predios arvores agua fachada ruas fotos horizonte vias malha]   (sem argumento faz tudo)
 Coordenadas: metros, x = leste, y = norte, origem no centro da cena (UTM 22S 633603, 6989862). Arquivos .bin = gzip."""
 import gzip, io, json, math, sys, urllib.request
 from pathlib import Path
@@ -14,7 +14,7 @@ FONTE = next((p / "Instagram inova" for p in AQUI.parents if (p / "Instagram ino
 D = AQUI / "site" / "dados"; F = AQUI / "site" / "fotos"; CACHE = AQUI / "cache"
 for p in (D, F, CACHE): p.mkdir(parents=True, exist_ok=True)
 R, CX, CY = 5200, 633603, 6989862
-fazer = set(sys.argv[1:]) or {"relevo", "entorno", "predios", "arvores", "agua", "fachada", "ruas", "fotos", "vias", "malha"}
+fazer = set(sys.argv[1:]) or {"relevo", "entorno", "predios", "arvores", "agua", "fachada", "ruas", "fotos", "horizonte", "vias", "malha"}
 UNI = dict(urbana=(1098, -521), tec=(-560, -436), sede=(-1000, 2550))
 
 # correções das ruas conferidas no satélite (usadas pelos passos vias e malha)
@@ -196,6 +196,38 @@ if "fotos" in fazer:
                 x, y = UNI[u]; k = lado / 832; w = round(800 * k); q.paste(U[u].resize((w, w), Image.LANCZOS), (round((x - 400 - x0) * k), round((y1 - y - 400) * k)), borda.resize((w, w)))
             f = F / f"{i}_{j}.webp"; sombra(q).save(f, quality=72 if perto else 70, method=5); tot += f.stat().st_size
     sombra(G.resize((2048, 2048), Image.LANCZOS)).save(F / "base.webp", quality=74, method=6); print("fotos MB", tot / 1e6, "base", (F / "base.webp").stat().st_size / 1e6)
+
+if "horizonte" in fazer:   # foto das montanhas (48 x 48 km): Sentinel-2 aberto na AWS, com a cor igualada à foto de dentro
+    from rasterio.transform import from_origin
+    from rasterio.warp import reproject, Resampling
+    from scipy.ndimage import binary_dilation
+    L, N = 24000, 2400; tr = from_origin(CX - L, CY + L, 20, 20)
+    def cena(data, banda):      # as duas folhas (JFR e JFQ) coladas, 20 m por pixel
+        f = CACHE / f"s2_{data}_{banda}.npy"
+        if f.exists(): return np.load(f)
+        a, m, d = np.zeros((N, N), np.uint16), int(data[5:7]), data.replace("-", "")
+        sat = "2B" if data == "2026-01-03" else "2A"
+        for folha in ("FR", "FQ"):
+            url = f"/vsicurl/https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/22/J/{folha}/{data[:4]}/{m}/S{sat}_22J{folha}_{d}_0_L2A/{banda}.tif"
+            with rasterio.Env(AWS_NO_SIGN_REQUEST="YES", GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"), rasterio.open(url, **({} if banda == "SCL" else {"OVERVIEW_LEVEL": 0})) as s:
+                t = np.zeros((N, N), np.uint16); reproject(rasterio.band(s, 1), t, dst_transform=tr, dst_crs="EPSG:32722", resampling=Resampling.nearest if banda == "SCL" else Resampling.bilinear, src_nodata=0, dst_nodata=0); a = np.where(a == 0, t, a)
+        np.save(f, a); return a
+    import rasterio
+    base = np.array(Image.open(F / "base.webp").convert("RGB").resize((520, 520), Image.BOX)).astype(np.float32)
+    M = np.array([[.299, .587, .114], [-.1687, -.3313, .5], [.5, -.4187, -.0813]], np.float32); t = np.einsum("ij,hwj->ihw", M, base); dentro = slice((N - 520) // 2, (N + 520) // 2)
+    def igualada(data):         # luz por quantis e cor por média e desvio (ganho limitado, senão terra nua vira roxo), medidos nos 10,4 km
+        a = np.stack([cena(data, b) for b in ("B04", "B03", "B02")]); y = np.einsum("ij,jhw->ihw", M, np.clip(a.astype(np.float32) / 3200, 0, 1) ** (1 / 1.7) * 255)
+        c = y[:, dentro, dentro]; val = (a[:, dentro, dentro] > 0).all(0) & (base.max(2) < 250) & (c[0] < np.percentile(c[0], 99)); q = np.linspace(0, 100, 65); o = np.empty_like(y)
+        o[0] = np.interp(y[0], np.r_[0, np.percentile(c[0][val], q), 255], np.r_[0, np.percentile(t[0][val], q), 255])
+        for k in (1, 2): o[k] = (y[k] - c[k][val].mean()) * min(t[k][val].std() / c[k][val].std(), 1.15) + t[k][val].mean()
+        return np.clip(np.einsum("ij,jhw->ihw", np.linalg.inv(M), o), 0, 255)
+    verao = igualada("2026-01-03"); inverno = igualada("2026-07-19")     # o verão é o verde da foto de dentro; o inverno só tapa as nuvens dele
+    nuvem = gaussian_filter(binary_dilation(np.isin(cena("2026-01-03", "SCL"), [3, 8, 9, 10]), iterations=6).astype(np.float32), 3)
+    I = Image.fromarray(np.moveaxis(verao * (1 - nuvem) + inverno * nuvem, 0, -1).astype(np.uint8))
+    # o miolo (coberto pelo relevo de dentro) vai borrado, para pesar menos; a margem de 400 m fica nítida para a emenda
+    m0, m1 = (N - 520) // 2 + 20, (N + 520) // 2 - 20; I.paste(I.crop((m0, m0, m1, m1)).resize((24, 24), Image.BOX).resize((m1 - m0, m1 - m0), Image.BILINEAR), (m0, m0))
+    for nome, lado, q in (("entorno.webp", 2400, 62), ("entorno_p.webp", 1200, 68)):
+        (I if lado == N else I.resize((lado, lado), Image.LANCZOS)).save(F / nome, quality=q, method=6); print(nome, (F / nome).stat().st_size // 1000, "kB; nuvem tapada", round(float(nuvem.mean()), 3))
 
 if "vias" in fazer:      # ruas com largura em volta dos pontos marcados: o site pinta asfalto, calçada e faixas por cima da foto
     from rasterio.warp import transform
