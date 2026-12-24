@@ -265,6 +265,18 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     B.naTela = false;
     const dois = new Uint8Array(Q.tex * Q.tex * 2), rg = new Uint16Array(dois.buffer); let px = new Uint32Array(rgba.buffer); for (let i = 0, n = Q.tex * Q.tex; i < n; i++) rg[i] = px[i];      // R e G de cada ponto de uma vez (os dois bytes baixos)
     rgba = px = null;
+    // borra em um ponto (1-2-1 nas duas direções): o traço do canvas só tem um ponto de transição, e o corte em .5 seguia o degrau dos pontos,
+    // com a borda ondulada. R e G vão juntos (média dos dois bytes sem passar um para o outro) e o corte em trecho reto continua no mesmo lugar
+    const n = Q.tex, meio = (a, b) => (a & b) + (((a ^ b) & 0xfefe) >> 1), media = (a, b, c) => { const t = meio(a, c); return (t | b) - (((t ^ b) & 0xfefe) >> 1); };
+    for (let y = 0; y < n; y++) {
+      for (let i = y * n, f = i + n - 1, a = rg[i]; i <= f; i++) { const b = rg[i], c = i < f ? rg[i + 1] : b; if (a !== b || b !== c) rg[i] = media(a, b, c); a = b; }
+      if ((y & 63) === 63 && cansou()) { yield; marco = performance.now(); }
+    }
+    const acima = rg.slice(0, n);       // a linha de cima como era antes de borrar
+    for (let y = 0; y < n; y++) {
+      for (let x = 0, i = y * n, d = y < n - 1 ? n : 0; x < n; x++, i++) { const a = acima[x], b = rg[i], c = rg[i + d]; if (a !== b || b !== c) rg[i] = media(a, b, c); acima[x] = b; }
+      if ((y & 63) === 63 && cansou()) { yield; marco = performance.now(); }
+    }
     yield; marco = performance.now();
 
     // 2) geometria do chão: células de 8 m do relevo (mesma diagonal) e as marcas recortadas nos mesmos triângulos, para colar sem piscar
