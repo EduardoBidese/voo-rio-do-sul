@@ -41,6 +41,7 @@ export const MODULOS = {
   z14: ['Z14', () => import('./z14.js')],                    // Jardim América: Alameda Aristiliano Ramos e Ponte Dom Tito Buss
   z15: ['Z15', () => import('./z15.js')],                    // Santana: Estrada Blumenau e Aristiliano Ramos
   z18: ['Z18', () => import('./z18.js')],                    // Budag: Avenida Governador Jorge Lacerda, hospital, igreja e cemitério
+  z23: ['Z23', () => import('./z23.js')],                    // Canta Galo: Rodovia Ingo Hering, escola e galpões
 };
 
 let ZONAS = [], VIZ = new Map();
