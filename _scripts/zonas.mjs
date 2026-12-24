@@ -64,7 +64,7 @@ mkdirSync(guarda, { recursive: true });
 const eu = readFileSync(new URL(import.meta.url)), comum = sha(eu, bin('predios.bin'), bin('relevo.bin'));
 const familia = (n, v = new Map()) => { if (v.has(n)) return v; const b = readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n'); v.set(n, b); for (const m of b.matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)) familia(m[1], v); return v; };
 // prédio genérico disputado: a zona listada abre mão dele
-const CEDE = { z14: [18097, 18280] };
+const CEDE = { z14: [18097, 18280], z20: [19099, 19143, 19341] };
 const zonas = [];
 for (const chave of chaves) {
   const [nome, importa] = MODULOS[chave], mod = await importa(), partes = mod.PARTES;
