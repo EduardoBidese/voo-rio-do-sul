@@ -40,6 +40,7 @@ export function ferramentasFachada(cena, chao) {
     const terreo = op.terreo ? 8 : 0, tom = op.cor ? maisPerto(op.cor) : op.tom ?? (rn() * 256 | 0), bw = 2.9 + 1.5 * rn();
     let vao = rn() * 40 | 0;
     for (let i = 0; i < m; i++) {
+      if (op.arestas && !op.arestas.includes(i)) continue;                    // só as arestas pedidas (uma face solta)
       const j = (i + 1) % m, a = r[virado ? j : i], b = r[virado ? i : j], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue;
       const nx = dy / l, ny = -dx / l;
       let pf = piso, af = andares, hf = fh;                                   // 1º andar, andares e pé-direito desta face
@@ -55,6 +56,7 @@ export function ferramentasFachada(cena, chao) {
         const alto = [.25, .5, .75].map(t => op.vizinhos.reduce((m, v) => { const c = v.r || v; return c !== anel && dentro(c, a[0] + dx * t + nx * .9, a[1] + dy * t + ny * .9) ? Math.max(m, v.topo ?? zt) : m; }, z0)).sort((p, q) => p - q)[1];
         if (alto > pf + .8) zc = Math.max(zc, Math.min(zt, pf + Math.ceil((alto - pf - .8) / hf) * hf)); if (zt - zc < 2) zc = zt;
       }
+      if (op.lisaAte !== undefined) zc = Math.max(zc, Math.min(zt, op.lisaAte));   // lisa até aí, sem mexer na grade dos andares
       const nb = Math.max(1, Math.round(l / bw));
       for (const [de, ate, lisa] of [[z0, zc, 1], [zc, zt, 0]]) {
         if (ate - de < .01) continue;
