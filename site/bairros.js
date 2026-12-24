@@ -31,6 +31,7 @@ export const MODULOS = {
   z13: ['Z13', () => import('./z13.js')],                    // Eugênio Schneider: Rua Ruy Barbosa
   z12: ['Z12', () => import('./z12.js')],                    // Santana: Avenida Oscar Barcelos e Alameda Aristiliano Ramos
   z26: ['Z26', () => import('./z26.js')],                    // Santana: Rua Humaitá, Igreja Nossa Senhora das Graças
+  z17: ['Z17', () => import('./z17.js')],                    // Jardim América: Rodovia Ingo Hering
   z24: ['Z24', () => import('./z24.js')],                    // Budag: Rodovia Ingo Hering, Igreja São Francisco de Assis e praças
   z25: ['Z25', () => import('./z25.js')],                    // Budag: Rua Dom Pedro II
   z16: ['Z16', () => import('./z16.js')],                    // Sumaré: Rua XV de Novembro, parque e bosque
