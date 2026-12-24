@@ -4,7 +4,7 @@
 //   node _scripts/leves.mjs              todas as zonas com 12 mil triângulos ou mais (as que mudaram)
 //   node _scripts/leves.mjs z02 z05      só essas        --tudo refaz mesmo sem mudança
 //   node _scripts/leves.mjs --check      não grava; sai com erro se alguma estiver faltando ou velha
-// Rodar depois do zonas.mjs, sempre que mudar uma zona. Janelas não são geometria: o sombreador (marcos.js) desenha o padrão.
+// O zonas.mjs já roda este no fim (e no --check): sozinho só para refazer leves sem mexer no zonas.json. Janelas não são geometria: o sombreador (marcos.js) desenha o padrão.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -51,7 +51,8 @@ function medidas(w) {      // normal (Newell), área, maior lado
 function fica(p, corte) {
   const top = Math.max(...p.w.map(q => q[1] - chao(q[0], -q[2]))), { n, area, lado } = medidas(p.w);
   if (top < corte.alto || n[1] < -.7) return false;                                 // rente ao chão, ou virado para baixo
-  if (n[1] > .35) return area >= corte.telhado;                                     // telhado e laje: tudo o que tiver área (as fatias de um recorte também)
+  if (n[1] > .35) return area >= Math.min(corte.telhado, 2);                        // telhado e laje: tudo o que tiver área (as fatias de um recorte também)
+  if (area >= 5 && Math.max(...p.w.map(q => q[1])) - Math.min(...p.w.map(q => q[1])) >= 2 || p.w.length === 3 && area >= 2.5) return true;   // parede de um andar e oitão nunca saem: sem eles fica buraco
   return area >= corte.area && area / lado >= corte.fino;                           // parede: sem janela, moldura, pilar e mureta
 }
 

@@ -1,12 +1,15 @@
 // Gera site/dados/zonas.json: o que a partida precisa saber de cada zona sem baixar o módulo dela.
 // Roda monta e vida de cada módulo (site/bairros.js) com ferramentas de mentira que só anotam as colisões. Refazer: node _scripts/zonas.mjs
-// `--check`: não grava; sai com erro se o json não bater com o que os módulos dão agora.
+// `--check`: não grava; sai com erro se o json não bater com o que os módulos dão agora ou se alguma leve estiver velha.
+// No fim roda o leves.mjs (versões leves das zonas), para nunca se publicar um sem o outro.
 // Zona cujo código (com tudo o que importa), predios.bin, relevo.bin e este script não mudaram sai da memória em <tmp>/voo-zonas; `--tudo` refaz todas.
 // Rodar de novo sempre que mudar uma zona (contorno, livreX, semCarroX, pintaX), dados/predios.bin ou dados/vias.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const site = new URL('../site/', import.meta.url);
 const bin = n => { let b = readFileSync(new URL('dados/' + n, site)); if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); return new Uint8Array(b); };
@@ -106,6 +109,9 @@ for (const chave of chaves) {
 const resumo = b => createHash('sha1').update(b).digest('hex').slice(0, 12), texto = n => readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n');
 const saida = JSON.stringify({ h: { predios: resumo(bin('predios.bin')), vias: resumo(texto('dados/vias.json')), m: Object.fromEntries(chaves.map(c => [c, resumo(texto(c + '.js'))])) }, z: zonas });
 const destino = new URL('dados/zonas.json', site);
-if (process.argv.includes('--check')) { let atual = ''; try { atual = readFileSync(destino, 'utf8'); } catch {} console.log(atual === saida ? 'zonas.json em dia' : 'zonas.json DESATUALIZADO: rode node _scripts/zonas.mjs'); process.exit(atual === saida ? 0 : 1); }
+// as leves saem do zonas.json que está no disco: depois de gravá-lo, ou na conferência dele
+const leves = (...a) => spawnSync(process.execPath, [fileURLToPath(new URL('leves.mjs', import.meta.url)), ...a], { stdio: 'inherit' }).status;
+if (process.argv.includes('--check')) { let atual = ''; try { atual = readFileSync(destino, 'utf8'); } catch {} console.log(atual === saida ? 'zonas.json em dia' : 'zonas.json DESATUALIZADO: rode node _scripts/zonas.mjs'); process.exit(leves('--check') || (atual === saida ? 0 : 1)); }
 writeFileSync(destino, saida);
 console.log(zonas.length, 'zonas,', saida.length, 'bytes');
+process.exit(leves());
