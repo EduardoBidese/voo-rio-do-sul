@@ -28,9 +28,10 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
   const dist = (z, x, y, h) => Math.hypot(Math.max(z.caixa[0] - x, 0, x - z.caixa[2]), Math.max(z.caixa[1] - y, 0, y - z.caixa[3]), h * .6);
 
   // cada quadro cede à zona uma parte do seu tempo (aparelho lento: fatia maior); mais ainda quando ela está perto ou é o destino,
-  // menos se a versão leve dela já está à mostra: aí não há buraco para tapar com pressa
-  const orcamento = () => urgente ? Math.min(ocupado?.leve?.regs ? 32 : 60, Math.max(14, quadro * .65)) : Math.min(30, Math.max(7, quadro * .35));
-  let inicio = 0;
+  // menos se a versão leve dela já está à mostra (não há buraco para tapar com pressa)
+  const fatiaLeve = () => Math.min(20, Math.max(4, quadro * .12));      // ms por quadro para preparar versão leve; sai da parte da zona que está montando
+  const orcamento = () => (urgente ? Math.min(ocupado?.leve?.regs ? Math.max(32, quadro * .3) : 60, Math.max(14, quadro * .65)) : Math.min(30, Math.max(7, quadro * .35))) - (preparando ? fatiaLeve() : 0);
+  let inicio = 0, preparando = false;
   const cede = async () => { if (performance.now() - inicio > orcamento()) { await folga(); inicio = performance.now(); } };
 
   /** roda uma função ou um gerador em fatias; `dentro` envolve cada passo */
@@ -84,10 +85,11 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
   // ---------- versão leve ----------
   // O que se vê de longe de cada zona (_scripts/leves.mjs): paredes, telhados e volumes na cor certa, uma ou duas malhas, sem textura própria.
   // Enquanto a completa não está montada ela fica no lugar dos prédios genéricos; a troca para a completa só acrescenta detalhe.
-  // z.leve: { m, colisao, regs (quando à mostra) }. Só se baixa a das zonas no raio, primeiro as de perto e à frente.
+  // z.leve: { m, colisao, regs (quando à mostra) }. Só se baixa a das zonas no raio, primeiro as de perto e à frente
+  // (com o quadro lento, só as de até PERTO; as outras esperam ele melhorar).
   // No toque elas contam no TETO, pelo que acrescentam aos genéricos que tiram do desenho (z.levePeso): ficam com o que sobra das completas,
-  // e a RESERVA garante sempre as mais próximas.
-  const RAIO_LEVE = toque ? 700 : 1800, FILA = 3, TENTATIVAS = 6;
+  // e a RESERVA garante as mais próximas; a menos de COLADA (m) entram mesmo acima da conta.
+  const RAIO_LEVE = toque ? 700 : 1800, PERTO = 400, COLADA = 300, FILA = 3, TENTATIVAS = 6;
   const cabeLeve = () => toque ? Math.max(RESERVA, teto() * FOLGA - lista.reduce((n, z) => n + (z.estado === 'dentro' || z.estado === 'montando' ? z.tri : 0), 0)) : Infinity;
   let baixando = 0, matParede = null, vez = Promise.resolve();      // vez: baixam até FILA ao mesmo tempo, mas só uma por vez gasta o quadro
   const intervalo = n => Math.min(60000, 2000 * 2 ** n) * (.8 + .4 * Math.random());      // ms até a próxima tentativa: 2, 4, 8 ... 60 s
@@ -101,8 +103,9 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     const z = lista[i]; baixando++; z.pedida = true; let m = null, passaVez = () => {};
     try {
       const r = await fetch(`dados/leves/${z.id}.bin`); if (!r.ok) throw new Error(r.status);
-      const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); { const antes = vez; vez = new Promise(r => { passaVez = r; }); await antes; } await folga();
-      let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); }, corre = async () => { if (performance.now() - t0 > 4) await passo(); };      // fatias de 4 ms, uma por quadro
+      const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); { const antes = vez; vez = new Promise(r => { passaVez = () => { preparando = false; r(); }; }); await antes; } preparando = true; await folga();
+      let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); }, corre = async () => { if (performance.now() - t0 > fatiaLeve()) await passo(); };      // fatias de 4 ms, uma por quadro (aparelho lento: até 12% do quadro)
+      const sobe = () => quadro < 60 ? passo() : corre();      // envio à placa: em aparelho rápido, sempre num quadro só dele
       const [cx, cz, y0, np, nv, ne, nf, nt] = new Int32Array(b.buffer, 0, 8); let o = 32;
       const u8 = n => b.subarray(o, o += n), i16 = n => { const a = new Int16Array(n), h = o, l = o + n; for (let k = 0, v = 0; k < n; k++) a[k] = v += b[h + k] << 8 | b[l + k]; o += n * 2; return a; };
       const num = u8(np), cor = [u8(np), u8(np), u8(np)], tipo = u8(np), X = i16(nv), Y = i16(nv), Z = i16(nv); await corre();
@@ -136,9 +139,9 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
         g.setAttribute('position', atr(P, 3)); g.setAttribute('normal', atr(N, 4, true)); g.setAttribute('aUV', atr(UV, 2)); g.setAttribute('aInf', atr(A, 4)); g.setIndex(atr(I, 1)); bytes += nf * 136; malha(g, matParede ||= materialParede()); await corre();
       }
       m.updateMatrixWorld(true); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; for (const w of m.children) w.matrixAutoUpdate = w.matrixWorldAutoUpdate = false;
-      const colisao = JSON.parse(new TextDecoder().decode(colisaoB)).map(([zt, zb, ...v]) => [Array.from({ length: v.length / 2 }, (_, k) => [v[2 * k] / 10, v[2 * k + 1] / 10]), zt / 10, zb === null ? undefined : zb / 10]); await passo();
+      const colisao = JSON.parse(new TextDecoder().decode(colisaoB)).map(([zt, zb, ...v]) => [Array.from({ length: v.length / 2 }, (_, k) => [v[2 * k] / 10, v[2 * k + 1] / 10]), zt / 10, zb === null ? undefined : zb / 10]); await sobe();
       // sobe para a placa de vídeo antes da troca, uma malha por quadro
-      for (const w of m.children) { const e = new THREE.Mesh(w.geometry, liso); e.frustumCulled = false; aquecedor.add(e); render.setRenderTarget(alvo); render.render(aquecedor, olhoA); render.setRenderTarget(null); aquecedor.remove(e); await passo(); }
+      for (const w of m.children) { const e = new THREE.Mesh(w.geometry, liso); e.frustumCulled = false; aquecedor.add(e); render.setRenderTarget(alvo); render.render(aquecedor, olhoA); render.setRenderTarget(null); aquecedor.remove(e); await sobe(); }
       render.initTexture(m.children[0].material.userData.tabela); z.leveMs = +pior.toFixed(1);
       await render.compileAsync(m, cam, cena);
       z.leve = { m, colisao, regs: null, bytes }; z.leveFalhas = 0;
@@ -161,15 +164,15 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       if (!indice[z.id]) return;
       const [d0, dx, dy] = alcance(z, x, y); let d = d0, fora = d0 < 30 ? 0 : (1 - (dx * fx + dy * fy) / (Math.hypot(dx, dy) || 1)) / 2; z.dLeve = d0;
       if (viagem) { const v = alcance(z, viagem.x, viagem.y)[0]; if (v < d) { d = v; fora = 0; } }
-      if (d < RAIO_LEVE) perto.push([(d + 60) * (1 + fora) - (z.leve?.regs ? 100 : 0), i]);      // quem já está à mostra só dá lugar a quem ganha com folga
+      if (d < RAIO_LEVE) perto.push([(d + 60) * (1 + fora) - (z.leve?.regs ? 100 : 0) - (d < COLADA ? 1e4 : 0), i]);      // quem já está à mostra só dá lugar a quem ganha com folga
       else if (z.leve && d > RAIO_LEVE + 500 && !z.leve.regs) { soltaLeve(z.leve.m); z.leve = null; }
     });
     perto.sort((a, b) => a[0] - b[0]);
     let soma = 0; const cabe = cabeLeve(), quer = new Set(), falta = [];
     for (const [, i] of perto) {
       const z = lista[i], t = z.levePeso; if (z.estado === 'dentro') continue;      // a completa está no lugar
-      if (soma + t > cabe) continue;
-      soma += t; quer.add(i); if (!z.leve && !z.pedida && !(z.leveFalhas >= TENTATIVAS) && agora > (z.leveEm || 0)) falta.push(i);
+      if (soma + t > cabe && z.dLeve > COLADA) continue;      // a menos de COLADA entra sempre: ali não pode ficar genérico
+      soma += t; quer.add(i); if (!z.leve && !z.pedida && !(z.leveFalhas >= TENTATIVAS) && agora > (z.leveEm || 0) && (quadro < 60 || z.dLeve < PERTO || viagem)) falta.push(i);
     }
     lista.forEach((z, i) => { if (z.leve?.regs && !quer.has(i) && escondeLeve(i)) { if (z.estado !== 'dentro') { montadas.delete(i); generico(); z.versao++; mudou(); } } });
     let uma = false;
