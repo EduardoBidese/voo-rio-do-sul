@@ -7,6 +7,7 @@
 // portões, brinquedos, bancos, placas, mata e pessoas. Letreiros só de igreja, praça, ponte e órgão público.
 // A ponte é o tabuleiro da malha (malha.js); o posto de combustível é de postos.js. As linhas "const D", "RUAS", "MUROS", "PORTOES",
 // "PATIOS", "CARROS", "ARVORES", "MATA", "CAMINHOS", "PAINEIS", "PISCINAS", "EXTRAS" e "REIVINDICA" são geradas por cache/bairros/Z29/gen.py.
+import { paredeEmGrade } from './grade.js';
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 
@@ -108,14 +109,17 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
     f.rua = d < 99; f.frente = f.i === p.frente; f.livre = (u, z) => { const q = w.p(u, 0, .7); return !vizinhos(p).some(v => (v.zt ?? v.alt + base) > z && perto(v, q[0], q[1], 0) && den(v.r, q[0], q[1])); };
   }
   // parede comum (janelas na textura, a mesma dos genéricos): nada de janela ou porta em geometria; tampa, telhado e oitão na cor dela.
-  // Cada face conta os andares a partir do chão do seu lado (terreno: true); vizinho mais baixo só encobre até a altura dele
+  // Uma grade de andares por face, contada do beiral (site/grade.js); vizinho mais baixo só encobre até a altura dele
   if (parede && PAREDE) {
     const piso = Math.min(base, zmin + 1.2), h = ((p.n + 7) * 2654435761 >>> 0);
-    // lado comprido em ladeira vai em trechos de até 3,5 m: cada um acha o seu 1º piso, sem janela enterrada nem base lisa alta
-    const anel = r.flatMap((a, i) => { const b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), h = [0, .25, .5, .75, 1].map(t => chao(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)), n = L > 4.5 && Math.max(...h) - Math.min(...h) > .8 ? Math.ceil(L / 3.5) : 1; return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
-    const F = PAREDE(anel, zmin - 1.2, topo - zmin + 1.2, { andares: Math.max(1, p.nf, Math.round((topo - piso) / 3)), estilo: p.tipo === 's' ? 3 : p.nf >= 3 ? 1 : undefined, terreo: p.mc.includes('L'), piso, semente: p.n + 1,
-      tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), terreno: true, faces: () => !(p.tipo === 's' && p.mc.includes('O')),
-      vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })) });
+    const andares = Math.max(1, p.nf, Math.round((topo - piso) / 3));
+    // casa térrea: andar de 2,6 m, para a fileira junto ao beiral caber também no lado alto do terreno
+    const fh = p.nf < 2 && (p.tipo === 'c' || p.tipo === 'p') ? 2.6 : (topo - piso) / andares;
+    const estilo = p.tipo === 's' ? 3 : p.nf >= 3 || andares >= 4 ? 1 : [0, 0, 2, 2, 0][(p.n + 1) % 5];
+    const op = { estilo, junta: true, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
+      vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })) };
+    let F;
+    for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { ...op, semente: p.n * 31 + f.i * 101 + 1 }) || F;
     p.cor = F.rgb;
   }
   return { faces, base, topo, zmin, frente: faces[p.frente] || faces[0] };
