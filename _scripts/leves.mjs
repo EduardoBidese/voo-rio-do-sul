@@ -4,7 +4,12 @@
 //   node _scripts/leves.mjs              todas as zonas com 12 mil triângulos ou mais (as que mudaram)
 //   node _scripts/leves.mjs z02 z05      só essas        --tudo refaz mesmo sem mudança
 //   node _scripts/leves.mjs --check      não grava; sai com erro se alguma estiver faltando ou velha
-// O zonas.mjs já roda este no fim (e no --check): sozinho só para refazer leves sem mexer no zonas.json. Janelas não são geometria: o sombreador (marcos.js) desenha o padrão.
+// O zonas.mjs já roda este no fim (e no --check): sozinho só para refazer leves sem mexer no zonas.json.
+// Janelas: a parede de k.parede leva o mesmo sombreador da completa (vãos vizinhos juntos); na parede de Obra o vidro vira um padrão gravado
+// por parede (vão, andar, tamanho e cor medidos nos vidros dela: marcos.js, vMat >= 7). Parede sem vidro na completa fica cega aqui também.
+// Arquivo (gzip): Int32 [cx, cz, y0, polígonos, vértices, estilos, faces, bytes do texto]; por polígono, u8 em planos: nº de vértices, r, g, b, tipo;
+// por vértice, int16 em diferença para o anterior (byte alto e baixo separados): x, y, z em 5 cm; e, só nos polígonos com padrão, u e v em 1/256 de vão;
+// estilos, 8 bytes cada (r, g, b, largura, altura, vãos, andares); faces de k.parede, int16 idem: ax, az, bx, bz, base, topo, vãos/64, v da base e do topo/256, e u8: tom, estilo, andares; texto: colisão.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -21,9 +26,7 @@ const { Obra, TINTA, VIDRO } = await import(new URL('marcos.js', site));
 const { escava } = await import(new URL('tunel.js', site));
 const THREE = await import(new URL('vendor/three.min.js', site));
 const { ferramentasFachada } = await import(new URL('fachadas.js', site));
-// a cor que o sombreador dos genéricos dá a um `tom` (app.js PAL), para as paredes de k.parede
-const PAL = [[.84, .82, .76], [.80, .72, .56], [.82, .82, .80], [.78, .70, .56], [.64, .68, .70], [.88, .86, .82], [.70, .50, .40], [.80, .76, .60], [.66, .71, .62], [.82, .75, .66], [.86, .86, .88], [.70, .62, .53]];
-const corDoTom = tom => { const f = Math.pow(.86 + .28 * (tom * .0913 % 1), 1 / 2.2); return PAL[tom % 12].map(v => Math.min(255, Math.round(v * f * 255))); };
+const ALVO = 9000;      // triângulos por zona
 
 function planos(b, o, lin, col) { const n = lin * col, a = new Uint16Array(n); for (let l = 0, k = 0; l < lin; l++) for (let c = 0, v = 0; c < col; c++, k++) a[k] = v = (v + ((b[o + k] << 8) | b[o + n + k])) & 65535; return a; }
 const Z = planos(bin('relevo.bin'), 0, 1301, 1301); escava(Z, -50);
@@ -51,9 +54,96 @@ function medidas(w) {      // normal (Newell), área, maior lado
 function fica(p, corte) {
   const top = Math.max(...p.w.map(q => q[1] - chao(q[0], -q[2]))), { n, area, lado } = medidas(p.w);
   if (top < corte.alto || n[1] < -.7) return false;                                 // rente ao chão, ou virado para baixo
+  if (p.m === VIDRO && Math.abs(n[1]) < .3) return true;                            // vidraça grande que sobrou de `janelas`
   if (n[1] > .35) return area >= Math.min(corte.telhado, 2);                        // telhado e laje: tudo o que tiver área (as fatias de um recorte também)
   if (area >= 5 && Math.max(...p.w.map(q => q[1])) - Math.min(...p.w.map(q => q[1])) >= 2 || p.w.length === 3 && area >= 2.5) return true;   // parede de um andar e oitão nunca saem: sem eles fica buraco
-  return area >= corte.area && area / lado >= corte.fino;                           // parede: sem janela, moldura, pilar e mureta
+  return area >= corte.area && area / lado >= corte.fino;                           // parede: sem moldura, pilar e mureta
+}
+
+const mediana = l => l.slice().sort((a, b) => a - b)[l.length >> 1], ponto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const grupos = (l, tol) => { const s = l.slice().sort((a, b) => a - b), r = []; for (const v of s) { const u = r.at(-1); if (u && v - u.at(-1) < tol) u.push(v); else r.push([v]); } return r.map(g => g.reduce((a, b) => a + b, 0) / g.length); };
+
+// o vidro de cada parede: acha a parede atrás dele e troca os vidros dela por um padrão regular (o passo, o tamanho e a cor medidos); devolve o vidro que fica como geometria
+const VITRINE = 8;      // m²: vidraça assim fica como é
+function janelas(todos) {
+  const cel = new Map(), paredes = [], fica = [];
+  for (const p of todos) {
+    if (p.m !== TINTA) continue; const { n, area } = medidas(p.w); if (Math.abs(n[1]) > .2 || area < 3) continue;
+    const l = Math.hypot(n[0], n[2]), P = { p, n: [n[0] / l, 0, n[2] / l], area, vidros: [] }; P.t = [P.n[2], 0, -P.n[0]]; P.q = p.w.map(q => [ponto(sub(q, p.w[0]), P.t), q[1]]); P.u = [Math.min(...P.q.map(q => q[0])), Math.max(...P.q.map(q => q[0]))]; P.h = [Math.min(...P.q.map(q => q[1])), Math.max(...P.q.map(q => q[1]))];
+    if (P.h[1] - P.h[0] < 1.5) continue; paredes.push(P);
+    const xs = p.w.map(q => q[0]), zs = p.w.map(q => q[2]);
+    for (let i = Math.floor((Math.min(...xs) - 1) / 8); i <= Math.floor((Math.max(...xs) + 1) / 8); i++) for (let j = Math.floor((Math.min(...zs) - 1) / 8); j <= Math.floor((Math.max(...zs) + 1) / 8); j++) { const k = i + ',' + j; (cel.get(k) || cel.set(k, []).get(k)).push(P); }
+  }
+  for (const g of todos) {
+    if (g.m !== VIDRO) continue; const { n, area } = medidas(g.w); if (Math.abs(n[1]) > .3) { fica.push(g); continue; }
+    if (area < .3) continue;
+    if (area >= VITRINE) { fica.push({ ...g, w: g.w.map(q => q.map((v, i) => v + n[i] * .12)) }); continue; }      // um pouco mais para fora: a posição é arredondada em 5 cm
+    const c = [0, 1, 2].map(i => g.w.reduce((a, q) => a + q[i], 0) / g.w.length); let m = null, dm = 1e9; const tras = [];
+    for (const P of cel.get(Math.floor(c[0] / 8) + ',' + Math.floor(c[2] / 8)) || []) {
+      if (Math.abs(ponto(P.n, n)) < .97) continue; const r = sub(c, P.p.w[0]), d = ponto(r, n), u = ponto(r, P.t);
+      if (d < -.06 || d > .8 || u < P.u[0] - .2 || u > P.u[1] + .2 || c[1] < P.h[0] - .2 || c[1] > P.h[1] + .2) continue;
+      tras.push(P); const nota = Math.abs(d) - Math.min(.3, P.area * .002); if (nota < dm) { dm = nota; m = [P, u, c[1]]; }
+    }
+    if (!m) { if (area >= 3) fica.push(g); continue; }
+    for (const P of tras) if (P !== m[0] && P.area < 2.2 * area && P.area < m[0].area * .6) P.p.sai = true;      // a chapa do caixilho, atrás do vidro, taparia o padrão
+    const us = g.w.map(q => ponto(sub(q, m[0].p.w[0]), m[0].t)), hs = g.w.map(q => q[1]);
+    m[0].vidros.push({ u: m[1], h: m[2], w: Math.max(...us) - Math.min(...us), a: Math.max(...hs) - Math.min(...hs), area, cor: g.cor });
+  }
+  for (const P of paredes) {
+    const V = P.vidros; if (!V.length) continue;
+    const eixo = (l, tam, folga) => {      // centros parecidos numa grade: primeiro, passo e quantos
+      const g = grupos(l, folga); if (g.length < 2) return [g[0], tam * 2, 1];
+      const d = g.slice(1).map((v, i) => v - g[i]), m = Math.max(tam * 1.08, mediana(d)), n = Math.max(1, Math.round((g.at(-1) - g[0]) / m)); return [g[0], (g.at(-1) - g[0]) / n, n + 1];
+    };
+    const w = mediana(V.map(v => v.w)), a = mediana(V.map(v => v.a)), [h0, ph, nh] = eixo(V.map(v => v.h), a, Math.max(.5, a * .6)), linha = grupos(V.map(v => v.h), Math.max(.5, a * .6)).map(h => V.filter(v => Math.abs(v.h - h) < Math.max(.5, a * .6))).sort((x, y) => y.length - x.length)[0];
+    const [u0, pu, nu] = eixo((linha || V).map(v => v.u), w, Math.max(.4, w * .5));
+    let fu = Math.min(.96, w / pu), fv = Math.min(.96, a / ph); const vidro = V.reduce((s, v) => s + v.area, 0), k = Math.sqrt(Math.min(1.25, Math.max(.2, vidro / (fu * pu * nu * fv * ph * nh)))); fu = Math.min(.96, fu * k); fv = Math.min(.96, fv * k);      // o mesmo tanto de vidro
+    const cor = [0, 1, 2].map(i => Math.round(V.reduce((s, v) => s + v.cor[i] * v.area, 0) / vidro));
+    P.p.jan = P.q.map(([u, h]) => [(u - u0) / pu + .5, (h - h0) / ph + .5]);
+    const cabe = (x, n, f) => x > n + .5 - f / 2 ? n : 255;      // só se limita a conta quando a parede tem lugar para uma janela que não existe
+    P.p.estilo = [...cor.map(v => Math.round(v / 6) * 6), Math.round(fu * 32) * 8 - 1, Math.round(fv * 32) * 8 - 1, cabe(Math.max(...P.p.jan.map(q => q[0])), nu, fu), cabe(Math.max(...P.p.jan.map(q => q[1])), nh, fv), 0].map(v => Math.min(255, Math.max(0, v)));
+  }
+  return fica;
+}
+
+// até 240 estilos por zona: os mais raros vão para o mais parecido
+function tabela(l) {
+  const c = new Map(); for (const p of l) if (p.estilo) { const k = p.estilo.join(); c.set(k, (c.get(k) || 0) + 1); }
+  const t = [...c].sort((a, b) => b[1] - a[1]).map(([k]) => k.split(',').map(Number)), T = t.slice(0, 240), perto = e => { let m = 0, d = 1e18; T.forEach((q, i) => { const s = q.reduce((n, v, j) => n + (v - e[j]) ** 2 * (j > 4 ? 40 : 1), 0); if (s < d) { d = s; m = i; } }); return m; };
+  const indice = new Map(t.map(e => [e.join(), perto(e)])); return { T, qual: p => indice.get(p.estilo.join()), sobra: Math.max(0, t.length - 240) };
+}
+
+// faces de k.parede: a faixa lisa de baixo se junta à de janelas, e os vãos vizinhos iguais viram uma face só (a janela enterrada ou atrás do vizinho não aparece)
+function juntaFaces(F) {
+  const perto = (a, b, t) => Math.abs(a - b) < t, de = new Map(), ch = (x, z) => Math.round(x * 5) + ',' + Math.round(z * 5), saida = [];
+  // parede solta feita com um triângulo fino (Z18): os dois lados de dentro nunca aparecem
+  const sai = new Set(), por = new Map(); for (const f of F) { const k = ch(f.ax, f.az); (por.get(k) || por.set(k, []).get(k)).push(f); }
+  for (const f of F) for (const g of por.get(ch(f.bx, f.bz)) || []) if (g.lisa) for (const h of por.get(ch(g.bx, g.bz)) || []) if (h.lisa && ch(h.bx, h.bz) === ch(f.ax, f.az)) {
+    const L = Math.hypot(f.bx - f.ax, f.bz - f.az); if (L > 1.2 && Math.abs((f.bx - f.ax) * (g.bz - f.az) - (f.bz - f.az) * (g.bx - f.ax)) / L < .6) { sai.add(g); sai.add(h); }
+  }
+  F = F.filter(f => !sai.has(f));
+  const cols = new Map(); for (const f of F) { const k = ch(f.ax, f.az) + '/' + ch(f.bx, f.bz); (cols.get(k) || cols.set(k, []).get(k)).push(f); }
+  const l = [];
+  for (const c of cols.values()) {
+    c.sort((a, b) => a.zb - b.zb);
+    for (const f of c) {
+      const u = l.at(-1);
+      if (u && c.includes(u) === false && u.col !== c || !u || !u.lisa || u.col !== c || f.lisa || !perto(u.zt, f.zb, .02) || u.tom !== f.tom) { const n = { ...f, col: c }; if (!n.lisa) n.ini = n.zb; l.push(n); continue; }
+      const zb = u.zb; Object.assign(u, f, { zb, ini: f.zb });
+    }
+  }
+  for (const f of l) if (!f.lisa) { const k = Math.round((f.ini - f.pf) / f.hf); if (k > 0) { f.pf += k * f.hf; f.an -= k; f.est &= 7; } }      // andares encobertos: a conta começa no primeiro que aparece
+  for (const f of l) { const k = ch(f.ax, f.az); (de.get(k) || de.set(k, []).get(k)).push(f); }
+  const feito = new Set(), chega = new Set(l.map(f => ch(f.bx, f.bz)));
+  const segue = f => (de.get(ch(f.bx, f.bz)) || []).find(g => {
+    if (feito.has(g) || g.lisa !== f.lisa || g.tom !== f.tom || g.est !== f.est || !perto(g.zt, f.zt, .12)) return false;
+    const a = Math.hypot(f.bx - f.ax, f.bz - f.az), b = Math.hypot(g.bx - g.ax, g.bz - g.az); if (((f.bx - f.ax) * (g.bx - g.ax) + (f.bz - f.az) * (g.bz - g.az)) / (a * b) < .9995) return false;
+    if (f.lisa) return true; const d = (g.pf - f.pf) / f.hf; return perto(g.hf, f.hf, f.hf * .03) && perto(d, Math.round(d), .06);
+  });
+  const corre = f0 => { const f = { ...f0 }; feito.add(f0); for (let g; g = segue(f);) { feito.add(g); f.bx = g.bx; f.bz = g.bz; f.zb = Math.min(f.zb, g.zb); f.nb += g.nb; if (!f.lisa && g.pf < f.pf - .1) { f.an = Math.max(f.an, g.an); f.pf = g.pf; } } saida.push(f); };
+  for (const f of l) if (!feito.has(f) && !chega.has(ch(f.ax, f.az))) corre(f);
+  for (const f of l) if (!feito.has(f)) corre(f);
+  return saida;
 }
 
 const drena = r => { if (typeof r?.next !== 'function') return r; for (;;) { const v = r.next(); if (v.done) return v.value; } };
@@ -80,39 +170,44 @@ for (const z of validas) {
     bate: (O, x0, x1, y0, y1, z) => reg([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z), bateP: reg, troca() {}, solta() {}, placas: [], cena, ...ferramentasFachada(cena, chao),
   };
   drena(mod['monta' + nome]({ chao, so: z.so })(k));
-  const todos = obras.flatMap(poligonos);
-  // paredes de k.parede (fachadas.js): quatro vértices por face
-  let outros = 0;
+  let todos = obras.flatMap(poligonos);
+  // paredes de k.parede (fachadas.js): quatro vértices por face (a e b embaixo, b e a em cima)
+  let outros = 0, faces = [];
   cena.traverse(m => {
     if (!m.isMesh) return; const g = m.geometry, inf = g.attributes.aInf;
     if (!inf) { outros += (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : g.instanceCount > 0 && g.instanceCount < 1e9 ? g.instanceCount : 1); return; }
-    const a = g.attributes.position.array;
-    for (let i = 0; i + 3 < inf.count; i += 4) todos.push({ w: [0, 1, 2, 3].map(j => [a[(i + j) * 3], a[(i + j) * 3 + 1], a[(i + j) * 3 + 2]]), cor: corDoTom(inf.array[i * 4 + 2]), m: TINTA, janela: inf.array[i * 4 + 3] > 0 });
+    const a = g.attributes.position.array, U = g.attributes.aUV.array;
+    for (let i = 0; i + 3 < inf.count; i += 4) {
+      const [ax, zb, az] = a.slice(i * 3, i * 3 + 3), [bx, , bz] = a.slice(i * 3 + 3, i * 3 + 6), zt = a[i * 3 + 7], v0 = U[i * 2 + 1], v1 = U[i * 2 + 5], hf = (zt - zb) / (v1 - v0), an = inf.array[i * 4 + 3];
+      faces.push({ ax, az, bx, bz, zb, zt, hf, pf: zb - v0 * hf, nb: U[i * 2 + 2] - U[i * 2], est: inf.array[i * 4 + 1], tom: inf.array[i * 4 + 2], an, lisa: !an });
+    }
   });
-  const tris = l => l.reduce((n, p) => n + p.w.length - 2, 0);
+  const nf = faces.length, tris = l => l.reduce((n, p) => n + p.w.length - 2, 0); faces = juntaFaces(faces);
+  const vidraca = janelas(todos); todos = todos.filter(p => p.m !== VIDRO && !p.sai).concat(vidraca);
   // aperta o filtro até caber no alvo
+  const comoPol = f => ({ f, m: TINTA, w: [[f.ax, f.zb, f.az], [f.bx, f.zb, f.bz], [f.bx, f.zt, f.bz], [f.ax, f.zt, f.az]] }); todos = todos.concat(faces.map(comoPol));
   let corte = { alto: 2.3, area: 3, fino: .7, telhado: .8 }, l = todos.filter(p => fica(p, corte));
-  while (tris(l) > 10500 && corte.area < 16) { corte = { alto: corte.alto, area: corte.area * 1.2, fino: corte.fino * 1.05, telhado: corte.telhado * 1.25 }; l = todos.filter(p => fica(p, corte)); }
+  while (tris(l) > ALVO && corte.area < 16) { corte = { alto: corte.alto, area: corte.area * 1.2, fino: corte.fino * 1.05, telhado: corte.telhado * 1.25 }; l = todos.filter(p => fica(p, corte)); }
 
   const xs = l.flatMap(p => p.w.map(q => q[0])), zs = l.flatMap(p => p.w.map(q => q[2])), ys = l.flatMap(p => p.w.map(q => q[1]));
   const cx = Math.round((Math.min(...xs) + Math.max(...xs)) / 2), cz = Math.round((Math.min(...zs) + Math.max(...zs)) / 2), y0 = Math.floor(Math.min(...ys));
-  const mapa = new Map(), pos = [], cor = [], ind = [];
-  // o mesmo ponto só é um vértice quando cor e face são as mesmas: as normais saem na carga, sem ir no arquivo
-  const vert = (q, c, tipo, face) => { const v = [Math.round((q[0] - cx) * 20), Math.round((q[1] - y0) * 20), Math.round((q[2] - cz) * 20)], a = [c[0], c[1], c[2], tipo], ch = v.join() + '/' + a.join() + '/' + face; let i = mapa.get(ch); if (i === undefined) { i = pos.length / 3; mapa.set(ch, i); pos.push(...v); cor.push(...a); } return i; };
-  for (const p of l) {
-    const { n } = medidas(p.w), alts = p.w.map(q => q[1]), alto = Math.max(...alts) - Math.min(...alts);
-    const tipo = p.m === TINTA && Math.abs(n[1]) < .2 && alto >= 2.6 && p.janela !== false ? 7 : p.m;      // 7: parede que ganha o padrão de janelas; o resto, o material de sempre
-    const face = n.map(v => Math.round(v * 8)).join();
-    const k = p.w.map(q => vert(q, p.cor, tipo, face)); for (let i = 2; i < k.length; i++) ind.push(k[0], k[i - 1], k[i]);
-  }
-  if (pos.length / 3 > 65535) throw new Error(id + ': vértices demais');
-  const texto = Buffer.from(JSON.stringify(colisao)), nv = pos.length / 3, cab = new Int32Array([cx, cz, y0, nv, ind.length, texto.length]);
-  const partes = [cab, new Int16Array(pos), new Uint8Array(cor), new Uint16Array(ind)].map(a => Buffer.from(a.buffer));
-  const cru = Buffer.concat([...partes, texto]), gz = gzipSync(cru, { level: 9 });
+  const pol = l.filter(p => !p.f), par = l.filter(p => p.f).map(p => p.f), { T, qual, sobra } = tabela(pol);
+  const i16 = v => { const r = Math.round(v); if (r < -32768 || r > 32767) throw new Error(id + ': fora de int16: ' + v); return r; }, x5 = v => i16((v - cx) * 20), y5 = v => i16((v - y0) * 20), z5 = v => i16((v - cz) * 20);
+  // cada coluna em diferença para o anterior, byte alto e baixo separados: comprime bem melhor
+  const plano = col => { const n = col.length, b = Buffer.alloc(n * 2); let a = 0; col.forEach((v, i) => { const d = (v - a) & 65535; a = v; b[i] = d >> 8; b[n + i] = d & 255; }); return b; };
+  const verts = pol.flatMap(p => p.w), jan = pol.filter(p => p.estilo).flatMap(p => p.jan), grampo = v => Math.max(-32768, Math.min(32767, Math.round(v * 256)));
+  const texto = Buffer.from(JSON.stringify(colisao)), nv = verts.length;
+  const partes = [Buffer.from(new Int32Array([cx, cz, y0, pol.length, nv, T.length, par.length, texto.length]).buffer),
+    Buffer.from(pol.map(p => p.w.length)), ...[0, 1, 2].map(i => Buffer.from(pol.map(p => p.cor[i]))), Buffer.from(pol.map(p => p.estilo ? 7 + qual(p) : p.m)),
+    plano(verts.map(q => x5(q[0]))), plano(verts.map(q => y5(q[1]))), plano(verts.map(q => z5(q[2]))), plano(jan.map(q => grampo(q[0]))), plano(jan.map(q => grampo(q[1]))), Buffer.from(T.flat())];
+  const v = (f, z) => (z - f.pf) / f.hf, colunas = [f => x5(f.ax), f => z5(f.az), f => x5(f.bx), f => z5(f.bz), f => y5(f.zb), f => y5(f.zt), f => Math.max(1, i16(f.nb * 64)), f => i16(v(f, f.zb) * 256), f => i16(v(f, f.zt) * 256)];
+  for (const c of colunas) partes.push(plano(par.map(c)));
+  partes.push(Buffer.from(par.map(f => f.tom)), Buffer.from(par.map(f => f.est)), Buffer.from(par.map(f => f.an)), texto);
+  const cru = Buffer.concat(partes), gz = gzipSync(cru, { level: 9 }), nt = tris(l);
   writeFileSync(new URL(id + '.bin', pasta), gz);
-  const cheio = obras.reduce((n, O) => n + O.p.length / 9, 0);
-  indice[id] = { h: hash, t: ind.length / 3, b: gz.length };
-  console.log(id.padEnd(15), 'tri', Math.round(cheio), '->', ind.length / 3, '| fora das obras', Math.round(outros), '| vértices', nv, '| cru', cru.length, 'gzip', gz.length, '| colisão', colisao.length, '| corte área', corte.area.toFixed(1), '|', Date.now() - t0, 'ms');
+  const cheio = obras.reduce((n, O) => n + O.p.length / 9, 0) + nf * 2;
+  indice[id] = { h: hash, t: nt, b: gz.length };
+  console.log(id.padEnd(15), 'tri', Math.round(cheio), '->', nt, '| paredes com padrão', pol.filter(p => p.estilo).length, 'cegas', pol.filter(p => !p.estilo && p.m === TINTA && Math.abs(medidas(p.w).n[1]) < .2).length, 'vidraças', vidraca.length, 'estilos', T.length, sobra ? '(+' + sobra + ')' : '', '| faces', nf, '->', par.length, '| vértices', nv + par.length * 4, '| cru', cru.length, 'gzip', gz.length, '| colisão', colisao.length, '| corte área', corte.area.toFixed(1), '|', Date.now() - t0, 'ms');
 }
 if (check) { console.log(velhas ? `${velhas} leve(s) desatualizada(s): rode node _scripts/leves.mjs` : 'leves em dia'); process.exit(velhas ? 1 : 0); }
 writeFileSync(arqIndice, JSON.stringify(Object.fromEntries(validas.filter(z => indice[z.id]).map(z => [z.id, indice[z.id]]))));

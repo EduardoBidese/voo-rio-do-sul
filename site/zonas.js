@@ -2,16 +2,18 @@
 // e são soltos longe. Enquanto isso valem os prédios genéricos. A montagem é fatiada entre quadros e a troca é de uma vez só.
 import * as THREE from './vendor/three.min.js';
 import { MODULOS, telas, cheioZona } from './bairros.js';
+import { materialParede } from './fachadas.js';
 
-export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, mudou, marcas, confere, resolucao, toque }) {
+export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, pesoGenerico, mudou, marcas, confere, resolucao, toque }) {
   const CARGA = toque ? 400 : 600, SOLTA = 1100, MIUDO = toque ? 200 : 250;   // metros
   let ocupado = null, tMiudo = 0, quadro = 16, antes = performance.now(), urgente = false, foco = null;
   // orçamento de detalhe, só no toque: triângulos de zona montados ao mesmo tempo (os do arquivo; a sombra desenha parte deles de novo).
   // Encolhe um degrau se a resolução automática ficar no piso com quadro lento, e volta quando sobra folga.
   const TETO = toque ? 210e3 : Infinity, DEGRAUS = [1, .8];
-  const FOLGA = 1.15, DURO = 1.6;            // tolerância para não ficar de fora por pouco; limite do que está em primeiro plano
+  const FOLGA = 1.15, RESERVA = 25e3, DURO = 1.6;            // tolerância para não ficar de fora por pouco; limite do que está em primeiro plano
   const MIUDA = 12e3;                        // zona pequena assim (um posto) não disputa o orçamento: tirá-la e pô-la de volta só faz piscar
   const MINIMO = 30000, VOLTA = 20000, RECENTE = 12000;      // ms: quanto uma zona fica antes de dar lugar a outra, e quanto espera para voltar
+  let indice = null;                          // das versões leves: { zona: { t: triângulos } }
   let principal = null, fundo = new Set(), essenciais = [], destinoAnt = null, atalhoEm = 0;   // zonas do destino do atalho
   let degrau = 0, ruim = 0, bom = 0, pausa = 0, espera = 8, subiu = -1e9, relogio = 0, alvoId = null;
   const teto = () => TETO * DEGRAUS[degrau];
@@ -79,37 +81,69 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
   }
 
   // ---------- versão leve ----------
-  // O que se vê de longe de cada zona (_scripts/leves.mjs): paredes, telhados e volumes na cor certa, uma malha, sem textura.
+  // O que se vê de longe de cada zona (_scripts/leves.mjs): paredes, telhados e volumes na cor certa, uma ou duas malhas, sem textura própria.
   // Enquanto a completa não está montada ela fica no lugar dos prédios genéricos; a troca para a completa só acrescenta detalhe.
-  // z.leve: { m, colisao, regs (quando à mostra) }. Só se baixa a das zonas no raio; no toque há um teto somado de triângulos.
-  const RAIO_LEVE = toque ? 700 : 1800, TETO_LEVE = toque ? 125e3 : Infinity;
-  let indice = null, baixando = false, matLeve = null;
-  fetch('dados/leves/indice.json').then(r => r.ok ? r.json() : {}).then(j => { indice = j; }).catch(e => { console.warn('índice das zonas leves', e.message); indice = {}; });
+  // z.leve: { m, colisao, regs (quando à mostra) }. Só se baixa a das zonas no raio, primeiro as de perto e à frente.
+  // No toque elas contam no TETO, pelo que acrescentam aos genéricos que tiram do desenho (z.levePeso): ficam com o que sobra das completas,
+  // e a RESERVA garante sempre as mais próximas.
+  const RAIO_LEVE = toque ? 700 : 1800, FILA = 3, TENTATIVAS = 6;
+  const cabeLeve = () => toque ? Math.max(RESERVA, teto() * FOLGA - lista.reduce((n, z) => n + (z.estado === 'dentro' || z.estado === 'montando' ? z.tri : 0), 0)) : Infinity;
+  let baixando = 0, matParede = null;
+  const intervalo = n => Math.min(60000, 2000 * 2 ** n) * (.8 + .4 * Math.random());      // ms até a próxima tentativa: 2, 4, 8 ... 60 s
+  (async () => {
+    for (let n = 0; n < TENTATIVAS && !indice; n++) {
+      try { const r = await fetch('dados/leves/indice.json'); if (r.status === 404) return; if (!r.ok) throw new Error(r.status); const j = await r.json(), g = pesoGenerico(); lista.forEach((z, i) => { if (j[z.id]) z.levePeso = Math.max(0, j[z.id].t - (g[i] || 0)); }); indice = j; }
+      catch (e) { console.warn('índice das zonas leves', e.message); await new Promise(r => setTimeout(r, intervalo(n))); }
+    }
+  })();
   async function carregaLeve(i) {
-    const z = lista[i]; baixando = true;
+    const z = lista[i]; baixando++; z.pedida = true; let m = null;
     try {
       const r = await fetch(`dados/leves/${z.id}.bin`); if (!r.ok) throw new Error(r.status);
-      const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); await folga();
-      let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); };      // cada etapa num quadro
-      const [cx, cz, y0, nv, ni, nt] = new Int32Array(b, 0, 6), g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(b.slice(24, 24 + nv * 6)), 3)); g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(b.slice(24 + nv * 6, 24 + nv * 10)), 4)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b.slice(24 + nv * 10, 24 + nv * 10 + ni * 2)), 1));
-      await passo();
-      const P = g.attributes.position.array, I = g.index.array, N = new Int8Array(nv * 4);      // normal da face (cada vértice é de uma face só)
-      for (let k = 0; k < ni; k += 3) {
-        if (k && k % 12000 === 0) await passo();
-        const a = I[k] * 3, c = I[k + 1] * 3, d = I[k + 2] * 3, ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2];
-        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (!l) continue;
-        for (let j = k; j < k + 3; j++) N.set([nx / l * 127, ny / l * 127, nz / l * 127], I[j] * 4);
+      const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); await folga();
+      let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); }, corre = async () => { if (performance.now() - t0 > 4) await passo(); };      // fatias de 4 ms, uma por quadro
+      const [cx, cz, y0, np, nv, ne, nf, nt] = new Int32Array(b.buffer, 0, 8); let o = 32;
+      const u8 = n => b.subarray(o, o += n), i16 = n => { const a = new Int16Array(n), h = o, l = o + n; for (let k = 0, v = 0; k < n; k++) a[k] = v += b[h + k] << 8 | b[l + k]; o += n * 2; return a; };
+      const num = u8(np), cor = [u8(np), u8(np), u8(np)], tipo = u8(np), X = i16(nv), Y = i16(nv), Z = i16(nv); await corre();
+      let nj = 0, ni = 0; for (let k = 0; k < np; k++) { if (tipo[k] > 6) nj += num[k]; ni += (num[k] - 2) * 3; }
+      const U = i16(nj), V = i16(nj), est = u8(ne * 8), F = Array.from({ length: 9 }, () => i16(nf)), tom = u8(nf), fE = u8(nf), fA = u8(nf), colisaoB = b.subarray(o, o + nt); await corre();
+      const n3 = [0, 0, 0], normal = (a, c, d, P) => { const ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, w = ux * vy - uy * vx, l = Math.hypot(x, y, w) || 1; n3[0] = x / l * 127; n3[1] = y / l * 127; n3[2] = w / l * 127; return l; };
+      const P = new Int16Array(nv * 3), N = new Int8Array(nv * 4), C = new Uint8Array(nv * 4), J = new Int16Array(nv * 2), I = new Uint16Array(ni);
+      for (let k = 0, v = 0, j = 0, q = 0; k < np; k++) {
+        const n = num[k], v0 = v; for (let e = 0; e < n; e++, v++) { P[v * 3] = X[v]; P[v * 3 + 1] = Y[v]; P[v * 3 + 2] = Z[v]; C[v * 4] = cor[0][k]; C[v * 4 + 1] = cor[1][k]; C[v * 4 + 2] = cor[2][k]; C[v * 4 + 3] = tipo[k]; if (tipo[k] > 6) { J[v * 2] = U[j]; J[v * 2 + 1] = V[j++]; } if (e > 1) { I[q++] = v0; I[q++] = v - 1; I[q++] = v; } }
+        for (let e = 2; e < n && normal(v0 * 3, (v0 + e - 1) * 3, (v0 + e) * 3, P) < 40; e++);      // a normal sai do primeiro triângulo que não seja fiapo
+        for (let e = v0; e < v; e++) { N[e * 4] = n3[0]; N[e * 4 + 1] = n3[1]; N[e * 4 + 2] = n3[2]; }
+        if (!(k & 255)) await corre();
       }
-      g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); await passo(); g.computeBoundingSphere(); await passo();
-      const m = new THREE.Mesh(g, matLeve ||= kit.material()); m.position.set(cx, y0, cz); m.scale.setScalar(.05); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false;
-      const colisao = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 24 + nv * 10 + ni * 2, nt))).map(([zt, zb, ...v]) => [Array.from({ length: v.length / 2 }, (_, k) => [v[2 * k] / 10, v[2 * k + 1] / 10]), zt / 10, zb === null ? undefined : zb / 10]);
-      z.leveMs = +Math.max(pior, performance.now() - t0).toFixed(1);
+      const malha = (g, mat) => { const w = new THREE.Mesh(g, mat); g.computeBoundingSphere(); w.receiveShadow = true; w.castShadow = false; m.add(w); return w; }, atr = (a, n, norm) => new THREE.BufferAttribute(a, n, norm);
+      m = new THREE.Group(); m.position.set(cx, y0, cz); m.scale.setScalar(.05); let bytes = 0;
+      {
+        const g = new THREE.BufferGeometry(), mat = kit.material(); g.setAttribute('position', atr(P, 3)); g.setAttribute('normal', atr(N, 4, true)); g.setAttribute('aCor', atr(C, 4)); g.setAttribute('aJan', atr(J, 2)); g.setIndex(atr(I, 1)); bytes += nv * 18 + ni * 2;
+        const T = new Uint8Array(256 * 8); for (let k = 0; k < ne; k++) for (let e = 0; e < 8; e++) T[(e > 3 ? 1024 : 0) + k * 4 + e % 4] = est[k * 8 + e]; const tx = new THREE.DataTexture(T, 256, 2); tx.needsUpdate = true; mat.userData.oc.uOc.value = tx; mat.userData.tabela = tx;
+        malha(g, mat);
+      }
+      await corre();
+      if (nf) {      // paredes de k.parede: o sombreador e o atlas da completa
+        const g = new THREE.BufferGeometry(), P = new Int16Array(nf * 12), N = new Int8Array(nf * 16), UV = new Float32Array(nf * 8), A = new Uint8Array(nf * 16), I = new Uint16Array(nf * 6), [ax, az, bx, bz, zb, zt, nb, vb, vt] = F;
+        for (let k = 0; k < nf; k++) {
+          const p = k * 12, u = k * 8, c = k * 16, v = k * 4, u0 = k * 7 % 32, u1 = u0 + nb[k] / 64; P[p] = P[p + 9] = ax[k]; P[p + 2] = P[p + 11] = az[k]; P[p + 3] = P[p + 6] = bx[k]; P[p + 5] = P[p + 8] = bz[k]; P[p + 1] = P[p + 4] = zb[k]; P[p + 7] = P[p + 10] = zt[k];
+          normal(p, p + 3, p + 6, P); UV[u] = UV[u + 6] = u0; UV[u + 2] = UV[u + 4] = u1; UV[u + 1] = UV[u + 3] = vb[k] / 256; UV[u + 5] = UV[u + 7] = vt[k] / 256;
+          for (let e = 0; e < 16; e += 4) { N[c + e] = n3[0]; N[c + e + 1] = n3[1]; N[c + e + 2] = n3[2]; A[c + e + 1] = fE[k]; A[c + e + 2] = tom[k]; A[c + e + 3] = fA[k]; }
+          I[k * 6] = I[k * 6 + 3] = v; I[k * 6 + 1] = v + 1; I[k * 6 + 2] = I[k * 6 + 4] = v + 2; I[k * 6 + 5] = v + 3; if (!(k & 255)) await corre();
+        }
+        g.setAttribute('position', atr(P, 3)); g.setAttribute('normal', atr(N, 4, true)); g.setAttribute('aUV', atr(UV, 2)); g.setAttribute('aInf', atr(A, 4)); g.setIndex(atr(I, 1)); bytes += nf * 100; malha(g, matParede ||= materialParede()); await corre();
+      }
+      m.updateMatrixWorld(true); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; for (const w of m.children) w.matrixAutoUpdate = w.matrixWorldAutoUpdate = false;
+      const colisao = JSON.parse(new TextDecoder().decode(colisaoB)).map(([zt, zb, ...v]) => [Array.from({ length: v.length / 2 }, (_, k) => [v[2 * k] / 10, v[2 * k + 1] / 10]), zt / 10, zb === null ? undefined : zb / 10]); await passo();
+      // sobe para a placa de vídeo antes da troca, uma malha por quadro
+      for (const w of m.children) { const e = new THREE.Mesh(w.geometry, liso); e.frustumCulled = false; aquecedor.add(e); render.setRenderTarget(alvo); render.render(aquecedor, olhoA); render.setRenderTarget(null); aquecedor.remove(e); await passo(); }
+      render.initTexture(m.children[0].material.userData.tabela); z.leveMs = +pior.toFixed(1);
       await render.compileAsync(m, cam, cena);
-      z.leve = { m, colisao, regs: null, bytes: nv * 14 + ni * 2 };
-    } catch (e) { console.warn('zona leve ' + z.id, e.message); z.semLeve = true; }
-    baixando = false;
+      z.leve = { m, colisao, regs: null, bytes }; z.leveFalhas = 0;
+    } catch (e) { if (m) soltaLeve(m); z.leveFalhas = (z.leveFalhas || 0) + 1; z.leveEm = performance.now() + intervalo(z.leveFalhas - 1); console.warn(`zona leve ${z.id}: ${e.message} (tentativa ${z.leveFalhas} de ${TENTATIVAS})`); }
+    z.pedida = false; baixando--;
   }
+  function soltaLeve(m) { m.children.forEach((w, k) => { w.geometry.dispose(); if (!k) { w.material.userData.tabela.dispose(); w.material.dispose(); } }); }
   function mostraLeve(i) {
     const z = lista[i], L = z.leve; if (!L || L.regs) return false;
     const t0 = performance.now(); cena.add(L.m); L.regs = L.colisao.map(c => registra(...c)); montadas.add(i); generico(); z.versao++; mudou(); z.leveTroca = +(performance.now() - t0).toFixed(1); return true;
@@ -118,26 +152,27 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     const L = lista[i].leve; if (!L?.regs) return false;
     cena.remove(L.m); retira(L.regs); L.regs = null; return true;
   }
-  function olhaLeves(x, y, viagem) {
+  function olhaLeves(x, y, viagem, rumo = 0) {
     if (!indice) return;
-    const perto = [];
+    const perto = [], fx = -Math.sin(rumo), fy = Math.cos(rumo), agora = performance.now();
     lista.forEach((z, i) => {
-      if (!indice[z.id] || z.semLeve) return;
-      let d = alcance(z, x, y)[0]; if (viagem) d = Math.min(d, alcance(z, viagem.x, viagem.y)[0]);
-      if (z.leve?.regs) d -= 100;      // quem já está à mostra só dá lugar a quem está bem mais perto
-      if (d < RAIO_LEVE) perto.push([d, i]); else if (z.leve && d > RAIO_LEVE + 500 && !z.leve.regs) { z.leve.m.geometry.dispose(); z.leve = null; }
+      if (!indice[z.id]) return;
+      const [d0, dx, dy] = alcance(z, x, y); let d = d0, fora = d0 < 30 ? 0 : (1 - (dx * fx + dy * fy) / (Math.hypot(dx, dy) || 1)) / 2; z.dLeve = d0;
+      if (viagem) { const v = alcance(z, viagem.x, viagem.y)[0]; if (v < d) { d = v; fora = 0; } }
+      if (d < RAIO_LEVE) perto.push([(d + 60) * (1 + fora) - (z.leve?.regs ? 100 : 0), i]);      // quem já está à mostra só dá lugar a quem ganha com folga
+      else if (z.leve && d > RAIO_LEVE + 500 && !z.leve.regs) { soltaLeve(z.leve.m); z.leve = null; }
     });
     perto.sort((a, b) => a[0] - b[0]);
-    let soma = 0, falta = -1; const quer = new Set();
+    let soma = 0; const cabe = cabeLeve(), quer = new Set(), falta = [];
     for (const [, i] of perto) {
-      const z = lista[i]; if (z.estado === 'dentro') continue;      // a completa está no lugar
-      if (soma + indice[z.id].t > TETO_LEVE) continue;
-      soma += indice[z.id].t; quer.add(i); if (!z.leve && falta < 0) falta = i;
+      const z = lista[i], t = z.levePeso; if (z.estado === 'dentro') continue;      // a completa está no lugar
+      if (soma + t > cabe) continue;
+      soma += t; quer.add(i); if (!z.leve && !z.pedida && !(z.leveFalhas >= TENTATIVAS) && agora > (z.leveEm || 0)) falta.push(i);
     }
     lista.forEach((z, i) => { if (z.leve?.regs && !quer.has(i) && escondeLeve(i)) { if (z.estado !== 'dentro') { montadas.delete(i); generico(); z.versao++; mudou(); } } });
     let uma = false;
-    for (const i of quer) { const z = lista[i]; if (!z.leve) continue; if (!z.leve.regs && !uma) uma = mostraLeve(i); z.leve.m.castShadow = alcance(z, x, y)[0] < 220; }   // uma troca por vez
-    if (falta >= 0 && !baixando) carregaLeve(falta);
+    for (const i of quer) { const z = lista[i]; if (!z.leve) continue; if (!z.leve.regs && !uma) uma = mostraLeve(i); const s = z.dLeve < 220; for (const w of z.leve.m.children) w.castShadow = s; }   // uma troca por vez
+    for (const i of falta) { if (baixando >= FILA) break; carregaLeve(i); }
   }
 
   // o que o cocô grudou em parede ou telhado da zona some junto e volta com ela (continua guardado). Em fatias: a geometria solta ainda serve para o raio
@@ -244,7 +279,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       cand.push({ i, z, d, classe, p: (d + 20) * (1 + 1.2 * fora) * (dentro || z.estado === 'montando' ? .6 : 1) });
     }
     cand.sort((a, b) => a.classe - b.classe || a.p - b.p);
-    const limite = c => teto() * (c.classe < 2 ? DURO : FOLGA);
+    const limite = c => c.classe < 2 ? teto() * DURO : teto() * FOLGA - (indice ? RESERVA : 0);      // fora do primeiro plano, a parte das leves já sai da conta
     let soma = 0, montado = 0; const quer = new Set();
     for (const c of cand) { if (c.z.tri < MIUDA) { quer.add(c.i); continue; } if (c.z.estado === 'dentro') montado += c.z.tri; if (soma && c.classe > 0 && soma + c.z.tri > limite(c)) continue; soma += c.z.tri; quer.add(c.i); }
     essenciais = cand.filter(c => quer.has(c.i) && (c.classe === 0 || viagem && c.classe === 1)).map(c => c.z);
@@ -262,10 +297,10 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     // acima do teto sem primeiro plano que justifique (teto encolheu, ou sobrou de antes): solta o que está fora da lista e fora da vista
     if (montado > teto() * FOLGA) { const o = cand.filter(o => o.z.estado === 'dentro' && !quer.has(o.i) && o.classe === 2 && agora - o.z.desde > MINIMO).pop(); if (o) solta(o.i); }
   }
-  const olhaCheias = toque ? olhaToque : olhaLivre, olha = (x, y, h, viagem, rumo, inc) => { olhaCheias(x, y, h, viagem, rumo, inc); olhaLeves(x, y, viagem); };
+  const olhaCheias = toque ? olhaToque : olhaLivre, olha = (x, y, h, viagem, rumo, inc) => { olhaCheias(x, y, h, viagem, rumo, inc); olhaLeves(x, y, viagem, rumo); };
 
   return {
-    lista, olha, destino: () => alvoId, falta: () => essenciais.some(z => z.estado !== 'dentro' && z.estado !== 'falhou'), orcamento: () => ({ teto: teto(), degrau, montado: lista.reduce((n, z) => n + (z.estado === 'dentro' ? z.tri : 0), 0), leves: lista.reduce((n, z) => n + (z.leve?.regs ? indice[z.id].t : 0), 0), quadro }), monta: i => ocupado ? null : monta(i), solta, ocupada: () => ocupado?.id ?? null,
+    lista, olha, destino: () => alvoId, falta: () => essenciais.some(z => z.estado !== 'dentro' && z.estado !== 'falhou'), orcamento: () => ({ teto: teto(), degrau, montado: lista.reduce((n, z) => n + (z.estado === 'dentro' ? z.tri : 0), 0), leves: lista.reduce((n, z) => n + (z.leve?.regs ? z.levePeso : 0), 0), quadro }), monta: i => ocupado ? null : monta(i), solta, ocupada: () => ocupado?.id ?? null,
     passo(dt, x, y) { const t = performance.now(); quadro += (Math.min(150, t - antes) - quadro) * .15; antes = t; ajusta(dt); const agora = (tMiudo += dt) > .2; if (agora) tMiudo = 0; for (const z of lista) if (z.estado === 'dentro') { z.vida?.passo?.(dt, x, y); if (agora) ve(z); } },
   };
 }

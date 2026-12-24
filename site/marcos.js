@@ -206,13 +206,15 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
   // luz difusa do céu do lado oposto ao sol, com sombra própria calculada uma vez por obra: dá relevo às fachadas que ficam na sombra
   const CEU2 = new THREE.Vector3(-.62, .52, .59).normalize(), vazio = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); vazio.needsUpdate = true;
   const material = () => { const u = { uOc: { value: vazio }, uOcM: { value: new THREE.Matrix4() }, uOcR: { value: 0 }, uOcB: { value: 1 } }, m = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'marco', u, {
-    vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR, uOcB;',
+    vCab: 'attribute vec4 aCor; attribute vec2 aJan; varying vec3 vCorM; varying vec2 vJan; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a; vJan = aJan / 256.;', fCab: 'varying vec3 vCorM; varying vec2 vJan; flat varying float vMat; float gVid; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR, uOcB;',
     fCor: `
       vec3 c = pow(vCorM, vec3(2.2)); float dC = distance(vWP, cameraPosition), pt = 1. - smoothstep(25., 160., dC);
-      if (vMat > 6.5) {   // zona leve (_scripts/leves.mjs): parede com janelas desenhadas, um vão a cada 2,8 m e um andar a cada 3 m
-        vec3 nn = normalize(cross(dFdx(vWP), dFdy(vWP))); float u = dot(vWP.xz, normalize(vec2(-nn.z, nn.x) + 1e-5)) / 2.8, v = vWP.y / 3.;
-        float j = step(.26, fract(u)) * step(fract(u), .74) * step(.34, fract(v)) * step(fract(v), .78);
-        c *= .90 + .10 * ru3(vWP * vec3(.5, .16, .5)); c = mix(c, vec3(.045, .06, .075), mix(j * .8, .17, smoothstep(180., 450., dC)));
+      vec2 lJ = max(fwidth(vJan), 1e-4); gVid = vMat > .5 && vMat < 1.5 || vMat > 2.5 && vMat < 3.5 ? 1. : 0.;
+      if (vMat > 6.5) {   // zona leve (_scripts/leves.mjs): o vidro da parede em padrão regular; estilo na tabela uOc (cor, tamanho no vão, quantos vãos e andares).
+        ivec2 iE = ivec2(int(vMat - 6.5), 0); vec4 e0 = texelFetch(uOc, iE, 0), e1 = texelFetch(uOc, iE + ivec2(0, 1), 0) * 255.; vec2 f = vec2(e0.a, e1.r / 255.);
+        vec2 a = vJan - lJ * .5, b = vJan + lJ * .5, m = (floor(b) - floor(a)) * f + clamp(fract(b) - .5 + f * .5, vec2(0.), f) - clamp(fract(a) - .5 + f * .5, vec2(0.), f);   // média do padrão no tamanho do ponto da tela: não pisca nem serrilha
+        m = clamp(m / lJ, 0., 1.) * step(vec2(0.), vJan) * step(vJan, vec2(e1.g, e1.b)); gVid = m.x * m.y;
+        c = mix(c * (.90 + .10 * ru3(vWP * vec3(.5, .16, .5))), pow(e0.rgb, vec3(2.2)), gVid);
       }
       else if (vMat < .5) c *= .90 + .10 * ru3(vWP * vec3(.5, .16, .5)) + pt * .06 * (ru3(vWP * 5.) - .5);
       else if (vMat < 1.5) c *= .7 + .6 * h31(floor(vWP * .8));
@@ -225,7 +227,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
     fLuz: `{ vec3 nO = normalize((vec4(normal, 0.) * viewMatrix).xyz); const vec3 C2 = vec3(${CEU2.toArray().map(v => v.toFixed(4))}); float vis = 1., nl = max(dot(nO, C2), 0.);
         if (uOcR > 0.) { vec4 q = uOcM * vec4(vWP + (nO * .07 + C2 * .05) * uOcB, 1.); int nt = dC < 220. ? ${taps} : 3; vis = 0.; for (int i = 0; i < nt; i++) { float a = float(i) * 2.4, r = sqrt(float(i) + .5) * uOcR; vis += step(q.z, texture2D(uOc, q.xy + r * vec2(cos(a), sin(a))).r); } vis /= float(nt); }
         outgoingLight *= mix(.80, 1., vis); outgoingLight += diffuseColor.rgb * (.03 + .50 * nl * vis); }
-      if (vMat > .5 && vMat < 1.5 || vMat > 2.5 && vMat < 3.5) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .12 + .75 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), fr); }`,
+      if (gVid > .004) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .12 + .75 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), fr * gVid); }`,
   }); m.userData.oc = u; return m; };
   const basico = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   // o raio da sombra suave nunca é menor que 1,2 ponto do mapa, senão a borda fica serrilhada; o afastamento da superfície cresce junto (senão pontilha)
@@ -274,7 +276,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
     if (k === 'logo') { const h = (u1 - u0) / (1024 / 290); z1 = z0 + h; } const g = new THREE.BufferGeometry(), q = [w.p(u0, z0, .1), w.p(u1, z0, .1), w.p(u1, z1, .1), w.p(u0, z1, .1)].map(e => w.o.v(e)); if (!VAZADA.has(k)) { w.caixa(u0, u1, z0, z1, 0, .08); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.flat()), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); const m = new THREE.Mesh(g, M[k]); m.receiveShadow = true; m.renderOrder = 1; cena.add(m);
   }
-  kit.material = material;   // zonas.js: as versões leves usam o mesmo sombreador (mesma cor e mesma luz)
+  kit.material = material;   // zonas.js: as versões leves usam o mesmo sombreador (mesma cor e mesma luz); nelas uOc leva a tabela de janelas (uOcR fica 0)
   return kit;
 }
 
