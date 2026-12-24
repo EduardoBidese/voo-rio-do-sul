@@ -105,7 +105,8 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
 
 const tempo = { value: 0 };
 function remendo(m, chave, uniforms, { vCab = '', vPos = '', vNormal = '', fCab = '', fCor = '', fNormal = '', fLuz = '' }) {
-  m.customProgramCacheKey = () => chave;
+  const id = [chave, vCab, vPos, vNormal, fCab, fCor, fNormal, fLuz].join('|');   // o código entra na chave: material com a mesma chave e outro código não pega o programa alheio
+  m.customProgramCacheKey = () => id;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms, { uTempo: tempo });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nuniform float uTempo;\n' + vCab)
