@@ -333,11 +333,20 @@ function atlas(img) {               // 4 colunas x 5 linhas -> 20 camadas (assim
   const t = new THREE.DataArrayTexture(d, L, L, 20); t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Q.aniso; t.needsUpdate = true; return t;
 }
 const PAL = [[.84, .82, .76], [.80, .72, .56], [.82, .82, .80], [.78, .70, .56], [.64, .68, .70], [.88, .86, .82], [.70, .50, .40], [.80, .76, .60], [.66, .71, .62], [.82, .75, .66], [.86, .86, .88], [.70, .62, .53]];
+// telhado de barro dos prédios genéricos, que mostram a própria foto: a mesma subida das zonas (_scripts/telhado_cor.py), só na saturação.
+// Some em 0,62; só matiz de barro (-20 a 38 graus), nem cinza nem sombra. ?telha=0 desliga. A conta é em raiz (perto do sRGB), sem textura.
+const REALCA_TELHA = new URLSearchParams(location.search).get('telha') !== '0';
+const TELHA_GLSL = `vec3 realceTelha(vec3 c){
+  vec3 q = sqrt(c); float M = max(q.r, max(q.g, q.b)), d = M - min(q.r, min(q.g, q.b)), s = d / max(M, .001), h = (q.g - q.b) / max(d, .001);
+  float k = step(M, q.r) * smoothstep(.15, .22, s) * smoothstep(.22, .30, M) * smoothstep(-.333, -.26, h) * (1. - smoothstep(.55, .633, h));
+  vec3 r = M - (M - q) * (1. + k * .10 * clamp((.62 - s) / .26, 0., 1.) / max(s, .15)); return r * r;
+}`;
 function matPredio(u) {
   return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
     vCab: 'attribute vec2 aUV; attribute vec4 aInf; varying vec2 vUVf; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf;',
     fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; flat varying vec4 vInf; float gVidro; float gFoto;
-      const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});`,
+      const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
+      ${TELHA_GLSL}`,
     fCor: `
       gVidro = 0.; gFoto = 0.; float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
       float suj = ru2(vWP.xz * .35 + vWP.y * .4) * .16 + .92; float dC = distance(vWP, cameraPosition);
@@ -349,7 +358,7 @@ function matPredio(u) {
           c = mix(t, t * tinta * 1.28, mm.g); gVidro = mm.r;
         }
         c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y));
-      } else if (tipo < 1.5) { c = fotoEm(vWP.xz); gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
+      } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
       else if (tipo < 2.5) c = vec3(.40,.40,.385) * suj * (.8 + .4 * fract(tom * .173));
       else if (tipo < 3.5) c = mix(vec3(.30,.085,.04), vec3(.42,.16,.075), fract(tom * .29)) * (suj + (ru2(vWP.xz * 5.) - .5) * .25);
       else if (tipo < 4.5) { vec2 g = fract(vWP.xz * vec2(.55, .55)); c = mix(vec3(.02,.03,.07), vec3(.35), step(.95, max(g.x, g.y))); }
