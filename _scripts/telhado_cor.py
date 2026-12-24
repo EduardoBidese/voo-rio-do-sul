@@ -4,7 +4,7 @@
 Regra (só barro, só o campo da cor do telhado de D):
   1. telhado medido na ortofoto de 2012 (onde a de 2022 é branca) primeiro vai para o padrão de 2022: matiz -4 graus, saturação x1,21, brilho igual
      (1238 prédios que aparecem nas duas; 391 de barro: erro mediano RGB 44,6 -> 39,5, desvio de saturação 0,050 -> 0,002).
-  Zona cuja mediana já é 0,48 ou mais não muda.
+  Zona cuja mediana já é 0,46 ou mais não muda.
   2. a zona inteira sobe para o alvo comum: saturação mediana 0,48 (a de 2022 é 0,30; as desenhadas à mão, 0,49 a 0,58), matiz 17 (sem descer de 14: senão o avermelhado vira vinho), brilho 0,54.
      A subida vale por inteiro até saturação 0,36, some em 0,62 (o que já é laranja não muda) e nunca passa de 0,20.
 Cinza, claro e escuro não mudam. Repetível: _scripts/telhados_originais.json guarda a cor original; rodar de novo parte dela, não da corrigida."""
@@ -73,7 +73,7 @@ def aplica_arquivo(arq, ver=False):
     conta = {'barro': len(L), 'de 2012': sum(x[2] for x in L), 'mudados': 0}
     if not L: return conta
     peso = lambda s: min(1, max(0, (.62 - s) / .26))
-    ja = mediana([x[4] for x in L]) >= ALVO_S             # zona que já está no alvo (a de 2012 lá é saturada) fica como está
+    ja = mediana([x[4] for x in L]) >= ALVO_S - .02       # zona que já está no alvo, com folga de 0,02 (Z12 e Z26), fica como está
     if not ja:                                            # o de 2012 vai primeiro para o padrão de 2022
         L = [(x[0], x[1], x[2], x[3] + (DH12 if x[2] else 0), x[4] * (1 + (RS12 - 1) * peso(x[4]) if x[2] else 1), *x[5:]) for x in L]
     mh, ms, mv = (mediana([x[j] for x in L]) for j in (3, 4, 5))
