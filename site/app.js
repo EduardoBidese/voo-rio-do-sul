@@ -302,23 +302,25 @@ function montaPredios(b) {
     { const [a, c] = meio(r); if (dentro(VAZIO, a, c) || livreParque(a, c) || naSede(a, c) || feitos.some(f => dentro(f.r, a, c) || dentro(r, f.m[0], f.m[1])) || SAI.some(f => dentro(r, f[0], f[1]))) continue; }   // já tem modelo detalhado
     // os de zona ficam à parte e com sorteio próprio, para não mudar a aparência dos outros
     const dono = DONOS.get(k), guardado = sem; if (dono) { sem = k * 7919 + 1; let x = G.k.get(dono); if (!x) G.k.set(dono, x = []); G.x = x; } else G.x = G.base;
-    const z0 = bs[k] / 50 - 50, Ht = al[k] / 100, zt = z0 + Ht, tel = fl[k] & 3, ex = fl[k] >> 2 & 1, uni = (fl[k] >> 3) - 1, fh_ = an[k] / 10, nfl = Math.max(1, Math.round((Ht - 1) / fh_)), fh = Math.max(1.8, (Ht - 1) / nfl);
+    const z0 = bs[k] / 50 - 50, Ht = al[k] / 100, zt = z0 + Ht, tel = fl[k] & 3, ex = fl[k] >> 2 & 1, uni = (fl[k] >> 3 & 3) - 1, teto = fl[k] >> 5, fh_ = an[k] / 10, nfl = Math.max(1, Math.round((Ht - 1) / fh_)), fh = Math.max(1.8, (Ht - 1) / nfl);
     const est = uni >= 0 ? (uni === 1 ? 1 : 3) : ar > 1100 && nfl <= 3 ? 3 : Ht < 5.5 ? [0, 0, 2, 2, 0][rnd() * 5 | 0] : Ht > 13 && rnd() < .55 ? 1 : [0, 0, 2, 0, 2][rnd() * 5 | 0];
     const ter = (nfl >= 2 && rnd() < .55) || (nfl === 1 && ar > 220 && rnd() < .3) ? 8 : 0, tom = uni >= 0 ? 10 : rnd() * 256 | 0, bw = uni >= 0 ? 3.7 : entre(2.9, 4.4);
     // retângulo envolvente (para telhado de duas ou quatro águas)
     let ret = null; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < .5) continue; const u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; let p0 = 1e9, p1 = -1e9, q0 = 1e9, q1 = -1e9; for (const p of r) { const s = p[0] * u[0] + p[1] * u[1], t = -p[0] * u[1] + p[1] * u[0]; p0 = Math.min(p0, s); p1 = Math.max(p1, s); q0 = Math.min(q0, t); q1 = Math.max(q1, t); } const A = (p1 - p0) * (q1 - q0); if (!ret || A < ret.A) ret = { A, u, w: [-u[1], u[0]], p0, p1, q0, q1 }; }
     if (!ret) continue; if (ret.p1 - ret.p0 < ret.q1 - ret.q0) { const { u, w, p0, p1, q0, q1 } = ret; ret = { A: ret.A, u: w, w: [-u[0], -u[1]], p0: q0, p1: q1, q0: -p1, q1: -p0 }; }
-    const larg = ret.q1 - ret.q0, comp = ret.p1 - ret.p0, aguas = tel === 1 && Ht < 12 && ar / ret.A > .7 && larg < 26, mureta = !aguas && tel !== 2 && ar > 30 && Ht > 3.2 ? .55 : 0;
-    const inf = [0, est | ter, tom, nfl], topoT = ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
+    const larg = ret.q1 - ret.q0, comp = ret.p1 - ret.p0, aguas = tel === 1 && Ht < 12 && ar / ret.A > .7 && larg < 26, telha = teto > 0 && teto < 4, mureta = !aguas && !telha && tel !== 2 && ar > 30 && Ht > 3.2 ? .55 : 0;
+    const inf = [0, est | ter, tom, nfl], topoT = teto ? [0, 3, 7, 5, 2][teto] : ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
     let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -1 / fh, v1 = (Ht - 1 + mureta) / fh; const U = l < 1.6 ? .02 : nb;
       quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf)); bay += nb; }
-    const it = [topoT, 0, tom, 0], tri = m === 3 ? [[0, 1, 2]] : THREE.ShapeUtils.triangulateShape(r.map(p => new THREE.Vector2(p[0], p[1])), []); const vt = r.map(p => vert(p[0], p[1], zt, 0, 0, 1, 0, 0, it)); for (const t of tri) G.x.push(vt[t[0]], vt[t[1]], vt[t[2]]);
+    // telhado pintado: rumo da queda no byte 3; na tampa plana, também a largura de cada par de águas (byte 1) e a posição no telhado (aUV), para o sombreador desenhar a queda
+    const rumo = Math.round(Math.atan2(ret.w[1], ret.w[0]) / 6.283185 * 256) & 255, vaos = Math.max(1, Math.round(larg / 24)), queda = telha && !aguas && larg > 3 && ar / ret.A > .6, it = [topoT, 0, tom, rumo], itp = queda ? [topoT, Math.min(255, Math.round(larg / vaos * 4)), tom, rumo] : it;
+    const tri = m === 3 ? [[0, 1, 2]] : THREE.ShapeUtils.triangulateShape(r.map(p => new THREE.Vector2(p[0], p[1])), []); const vt = r.map(p => queda ? vert(p[0], p[1], zt, 0, 0, 1, (p[1] * ret.w[1] + p[0] * ret.w[0] - ret.q0) / larg * vaos, p[0] * ret.u[0] + p[1] * ret.u[1] - ret.p0 + 1 + 1000 * Math.round(comp), itp) : vert(p[0], p[1], zt, 0, 0, 1, 0, 0, it)); for (const t of tri) G.x.push(vt[t[0]], vt[t[1]], vt[t[2]]);
     if (aguas) {
       const e = .5, P0 = ret.p0 - e, P1 = ret.p1 + e, Q0 = ret.q0 - e, Q1 = ret.q1 + e, qm = (Q0 + Q1) / 2, h = (Q1 - Q0) / 2 * entre(.34, .46), W = (p, q, z) => [p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], z], z = zt - .05;
       const quatro = (comp < 1.7 * larg && rnd() < .6) || rnd() < .15, s = quatro ? Math.min((Q1 - Q0) * .42, (P1 - P0) * .48) : 0, a = W(P0, Q0, z), c = W(P1, Q0, z), d = W(P1, Q1, z), f = W(P0, Q1, z), c1 = W(P0 + s, qm, z + h), c2 = W(P1 - s, qm, z + h), oit = [6, 0, tom, 0];
-      face([a, c, c2, c1], it); face([d, f, c1, c2], it); face([c, d, c2], quatro ? it : oit); face([f, a, c1], quatro ? it : oit);
+      face([a, c, c2, c1], it); face([d, f, c1, c2], it); const itc = [topoT, 0, tom, rumo + 64 & 255]; face([c, d, c2], quatro ? itc : oit); face([f, a, c1], quatro ? itc : oit);
     } else if (tel === 0 && ar > 90 && larg > 7 && ar / ret.A > .75 && (!ex || rnd() < .45)) {
-      const nd = Math.min(3, 1 + (ar / 260 | 0)); for (let i = 0; i < nd; i++) { const w = i ? entre(.5, .8) : entre(1, 1.7), h = w * entre(.8, 1.2), p = entre(ret.p0 + 2.5 + w, Math.max(ret.p0 + 2.6 + w, ret.p1 - 2.5 - w)), q = entre(ret.q0 + 2.2 + h, Math.max(ret.q0 + 2.3 + h, ret.q1 - 2.2 - h)); caixa(0, w, h, p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], ret.u, ret.w, zt, zt + (i ? entre(.6, 1.2) : entre(2.2, 2.7)), [6, 0, tom, 0]); }
+      const nd = Math.min(3, 1 + (ar / 260 | 0)); for (let i = 0; i < nd; i++) { const w = i ? entre(.5, .8) : entre(1, 1.7), h = w * entre(.8, 1.2), p = entre(ret.p0 + 2.5 + w, Math.max(ret.p0 + 2.6 + w, ret.p1 - 2.5 - w)), q = entre(ret.q0 + 2.2 + h, Math.max(ret.q0 + 2.3 + h, ret.q1 - 2.2 - h)); const sobe = i ? entre(.6, 1.2) : entre(2.2, 2.7); if (!telha) caixa(0, w, h, p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], ret.u, ret.w, zt, zt + sobe, [6, 0, tom, 0]); }   // sobre telha não vai caixa; o sorteio anda igual
     }
     const reg = registra(r, zt + mureta); if (dono) { trocaveis.push([dono, reg]); reg.off = true; sem = guardado; }   // a colisão deles só entra depois de postos os carros
   }
@@ -344,14 +346,42 @@ const TELHA_GLSL = `vec3 realceTelha(vec3 c){
   float k = step(M, q.r) * smoothstep(.15, .22, s) * smoothstep(.22, .30, M) * smoothstep(-.333, -.26, h) * (1. - smoothstep(.55, .633, h));
   vec3 r = M - (M - q) * (1. + k * .10 * clamp((.62 - s) / .26, 0., 1.) / max(s, .15)); return r * r;
 }`;
+// Telhado pintado (byte `teto` do predios.bin: onde a foto não mostra o telhado do prédio; quem decide é _scripts/telhados_pintados.py).
+// p = aUV, i = aInf: rumo da queda em i.w; com i.y > 0 a tampa é plana e a queda é só desenhada (cumeeira, espigão nas casas curtas, luz de cada água).
+// O desenho da telha some com a distância. Barro na cor comum das zonas (matiz 17, saturação 0,48).
+const TETO_GLSL = `vec2 gQueda;
+vec3 teto(float tipo, float tom, vec2 p, vec4 i, vec3 w, float dC){
+  float g = i.w * .0245437, larg = i.y * .25, cume = 9., sorte = fract(tom * .29); vec2 W = vec2(cos(g), -sin(g)), U = vec2(-W.y, W.x); gQueda = vec2(0.);
+  if (larg > .1) {
+    float a = (fract(p.x) - .5) * larg, comp = floor(p.y * .001), b = p.y - comp * 1000. - 1., e = min(b, comp - b), bei = larg * .5 - abs(a); cume = abs(a);
+    bool quatro = tipo < 3.5 && comp < 1.7 * larg && fract(tom * .61) < .6;
+    if (quatro && e < bei) { cume = bei - e; vec2 q = W; W = b < comp * .5 ? -U : U; U = q; }
+    else { if (quatro) cume = min(cume, e - bei); W *= sign(a); }
+    gQueda = W * (tipo < 3.5 ? .38 : tipo > 6.5 ? .22 : .12);
+  }
+  float cm = dot(w.xz, W), cl = dot(w.xz, U), fino = 1. - smoothstep(22., 70., dC), medio = 1. - smoothstep(90., 260., dC);
+  float mancha = ru2(w.xz * .45 + tom) * .6 + ru2(vec2(cl * 1.6, cm * .22) + tom) * .4 - .5; vec3 c;
+  if (tipo < 3.5) {
+    c = mix(vec3(.158, .068, .045), vec3(.345, .158, .094), sorte) * (1. + mancha * .55);
+    c *= 1. + fino * (.16 * sin(cl * 27.3) - .22 * smoothstep(.72, 1., fract(cm * 2.7)));
+  } else if (tipo > 6.5) {
+    c = (sorte < .4 ? vec3(.238, .222, .195) : sorte < .75 ? vec3(.390, .402, .378) : vec3(.146, .139, .124)) * (1. + mancha * .5);
+    c *= 1. + fino * .13 * sin(cl * 35.5) - medio * .16 * step(.95, fract(cm * .52)); 
+  } else {
+    c = mix(vec3(.45, .47, .47), vec3(.62, .64, .62), sorte) * (1. + mancha * .22);
+    c *= 1. - medio * .20 * smoothstep(.86, .93, fract(cl)) - medio * .10 * step(.985, fract(cm * .16));
+  }
+  return c * (1. + .16 * medio * (1. - smoothstep(.12, .26, cume)));
+}`;
 function matPredio(u) {
   return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
     vCab: 'attribute vec2 aUV; attribute vec4 aInf; varying vec2 vUVf; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf;',
     fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; flat varying vec4 vInf; float gVidro; float gFoto;
       const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
-      ${TELHA_GLSL}`,
+      ${TELHA_GLSL}
+      ${TETO_GLSL}`,
     fCor: `
-      gVidro = 0.; gFoto = 0.; float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
+      gVidro = 0.; gFoto = 0.; gQueda = vec2(0.); float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
       float suj = ru2(vWP.xz * .35 + vWP.y * .4) * .16 + .92; float dC = distance(vWP, cameraPosition);
       if (tipo < .5) {
         float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf); float est = mod(vInf.y, 8.), ter = step(7.5, vInf.y);
@@ -363,12 +393,13 @@ function matPredio(u) {
         c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y));
       } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
       else if (tipo < 2.5) c = vec3(.40,.40,.385) * suj * (.8 + .4 * fract(tom * .173));
-      else if (tipo < 3.5) c = mix(vec3(.30,.085,.04), vec3(.42,.16,.075), fract(tom * .29)) * (suj + (ru2(vWP.xz * 5.) - .5) * .25);
+      else if (tipo < 3.5) c = teto(tipo, tom, vUVf, vInf, vWP, dC);
       else if (tipo < 4.5) { vec2 g = fract(vWP.xz * vec2(.55, .55)); c = mix(vec3(.02,.03,.07), vec3(.35), step(.95, max(g.x, g.y))); }
-      else if (tipo < 5.5) c = vec3(.36,.38,.40) * suj;
-      else c = tinta * suj * .9;
+      else if (tipo < 5.5) c = teto(tipo, tom, vUVf, vInf, vWP, dC);
+      else if (tipo < 6.5) c = tinta * suj * .9;
+      else c = teto(tipo, tom, vUVf, vInf, vWP, dC);
       diffuseColor.rgb = c;`,
-    fNormal: 'if (gFoto > .5) normal = normalize(mix(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), .45));',
+    fNormal: 'if (gFoto > .5) normal = normalize(mix(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), .45)); else if (dot(gQueda, gQueda) > 0.) normal = normalize((viewMatrix * vec4(gQueda.x, 1., gQueda.y, 0.)).xyz);',
     fLuz: `if (gVidro > .01) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .10 + .7 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), gVidro * fr); }`,
   });
 }

@@ -1,7 +1,8 @@
 """Contornos genéricos recortados pela borda da calçada, conferidos na ortofoto de 2022 (só referência). Rodar depois de `exportar.py predios`;
-repetível: grava coordenadas absolutas nos vértices do site/dados/predios.bin, sem mudar a ordem nem a quantidade.
+repetível: grava coordenadas absolutas nos vértices do site/dados/predios.bin, sem mudar a ordem nem a quantidade. Também grava, nos 3 bits de cima
+do byte de marcas, o telhado pintado de quem a foto não mostra (telhados_pintados.json, feito por telhados_pintados.py; 0 = como antes).
   python -X utf8 _scripts/predios_ajustes.py"""
-import gzip
+import gzip, json
 from pathlib import Path
 import numpy as np
 
@@ -45,6 +46,15 @@ def chao(P):
     Z = (np.cumsum((a[0] << 8) | a[1], axis=1) & 65535) / 50 - 50; x, y = (P[:, 0] + 5200) / 8, (P[:, 1] + 5200) / 8; i, j = np.clip(x.astype(int), 0, m - 2), np.clip(y.astype(int), 0, m - 2); u, v = x - i, y - j
     return (Z[j, i] * (1 - u) + Z[j, i + 1] * u) * (1 - v) + (Z[j + 1, i] * (1 - u) + Z[j + 1, i + 1] * u) * v
 
+TETOS = {"barro": 1, "fibrocimento": 2, "metalico": 3, "laje": 4}      # a mesma ordem do app.js (montaPredios)
+
+def tetos(N):
+    f = Path(__file__).resolve().parent / "telhados_pintados.json"; t = np.zeros(N, np.uint8)
+    if f.exists():
+        for k, v in json.loads(f.read_text(encoding="utf-8")).items():
+            if k in TETOS: t[np.cumsum(v).astype(int)] = TETOS[k]
+    return t
+
 def grava():
     f = Path(__file__).resolve().parent.parent / "site/dados/predios.bin"
     b = gzip.decompress(f.read_bytes()); N, T = map(int, np.frombuffer(b, np.uint32, 2)); n = np.frombuffer(b, np.uint8, N, 8 + N).astype(int); o = 8 + 8 * N; off = np.r_[0, np.cumsum(n)]
@@ -65,7 +75,8 @@ def grava():
         z0, z1 = chao(antes), chao(P)      # quem andou leva a base para o chão do lugar novo, e o topo sobe ou desce com ele
         for k in np.where(np.add.reduceat(np.abs(P - antes).sum(1), off[:-1]) > .01)[0]:
             v = slice(off[k], off[k + 1]); d, h = z1[v].min() - z0[v].min(), z1[v].mean() - z0[v].mean(); base[k] += round(d * 50); alt[k] += round((h - d) * 100)
-    novo = b[:8 + 4 * N] + planos(base) + planos(alt) + planos(px) + planos(py)
+    fl = np.frombuffer(b, np.uint8, N, 8 + 2 * N) & 31 | tetos(N) << 5
+    novo = b[:8 + 2 * N] + fl.astype(np.uint8).tobytes() + b[8 + 3 * N:8 + 4 * N] + planos(base) + planos(alt) + planos(px) + planos(py)
     if novo != b: f.write_bytes(gzip.compress(novo, 9, mtime=0)); print("predios.bin recortado")
     else: print("predios.bin já estava recortado")
 
