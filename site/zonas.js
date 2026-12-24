@@ -51,7 +51,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       await folga(); inicio = performance.now(); await fatiado(z, () => mod['monta' + nome]({ chao, so: z.so })(k));
       await cede();
       // vida consulta a colisão (pessoas desviam dos prédios): por um instante vale o mundo como ficará com a zona dentro
-      const comColisao = f => { const vivos = regs.map(g => registra(...g)); montadas.add(i); generico(); try { return f(); } finally { montadas.delete(i); generico(); retira(vivos); } };
+      const comColisao = f => { const vivos = regs.map(g => registra(...g)), leve = montadas.has(i); montadas.add(i); generico(); try { return f(); } finally { if (!leve) montadas.delete(i); generico(); retira(vivos); } };
       z.vida = await fatiado(z, () => mod['vida' + nome]({ cena: grupo, chao, remendo, registra: guarda, topoPredio, toque, so: z.so }), comColisao);
       // placa de vídeo: malhas e texturas sobem aos poucos e os programas compilam sem travar
       const malhas = []; grupo.traverse(m => { if (m.isMesh) malhas.push(m); });
@@ -73,9 +73,70 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       if (!z.pintada) { for (const [g, n] of telas) if (z.pinta.includes(n)) { await cede(); g.save(); mod['pinta' + nome](g, n); g.restore(); g.canvas.tx.needsUpdate = true; if (g.canvas.tx.userData.viva) render.initTexture(g.canvas.tx); } z.pintada = true; }
       await folga();
       // a troca
-      z.desde = t0 < atalhoEm && !essenciais.includes(z) ? 0 : performance.now(); z.grupo = grupo; z.miudos = miudos; z.regs = regs.map(g => registra(...g)); montadas.add(i); generico(); ve(z); cena.add(grupo); mudou(); z.estado = 'dentro'; z.versao++; if (z.escondidas) { marcas().mostra(z.escondidas); z.escondidas = null; }
+      z.desde = t0 < atalhoEm && !essenciais.includes(z) ? 0 : performance.now(); z.grupo = grupo; z.miudos = miudos; escondeLeve(i); z.regs = regs.map(g => registra(...g)); montadas.add(i); generico(); ve(z); cena.add(grupo); mudou(); z.estado = 'dentro'; z.versao++; if (z.escondidas) { marcas().mostra(z.escondidas); z.escondidas = null; }
     } catch (e) { console.error('zona ' + z.id, e); solta(i, grupo, z.sombras); z.estado = 'falhou'; setTimeout(() => { z.estado = 'fora'; }, 20000); }   // rede caiu no meio: tenta de novo depois
     z.ms = Math.round(performance.now() - t0); ocupado = null;
+  }
+
+  // ---------- versão leve ----------
+  // O que se vê de longe de cada zona (_scripts/leves.mjs): paredes, telhados e volumes na cor certa, uma malha, sem textura.
+  // Enquanto a completa não está montada ela fica no lugar dos prédios genéricos; a troca para a completa só acrescenta detalhe.
+  // z.leve: { m, colisao, regs (quando à mostra) }. Só se baixa a das zonas no raio; no toque há um teto somado de triângulos.
+  const RAIO_LEVE = toque ? 700 : 1800, TETO_LEVE = toque ? 125e3 : Infinity;
+  let indice = null, baixando = false, matLeve = null;
+  fetch('dados/leves/indice.json').then(r => r.ok ? r.json() : {}).then(j => { indice = j; }).catch(e => { console.warn('índice das zonas leves', e.message); indice = {}; });
+  async function carregaLeve(i) {
+    const z = lista[i]; baixando = true;
+    try {
+      const r = await fetch(`dados/leves/${z.id}.bin`); if (!r.ok) throw new Error(r.status);
+      const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); await folga();
+      let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); };      // cada etapa num quadro
+      const [cx, cz, y0, nv, ni, nt] = new Int32Array(b, 0, 6), g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(b.slice(24, 24 + nv * 6)), 3)); g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(b.slice(24 + nv * 6, 24 + nv * 10)), 4)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b.slice(24 + nv * 10, 24 + nv * 10 + ni * 2)), 1));
+      await passo();
+      const P = g.attributes.position.array, I = g.index.array, N = new Int8Array(nv * 4);      // normal da face (cada vértice é de uma face só)
+      for (let k = 0; k < ni; k += 3) {
+        const a = I[k] * 3, c = I[k + 1] * 3, d = I[k + 2] * 3, ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (!l) continue;
+        for (let j = k; j < k + 3; j++) N.set([nx / l * 127, ny / l * 127, nz / l * 127], I[j] * 4);
+      }
+      g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); await passo(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, matLeve ||= kit.material()); m.position.set(cx, y0, cz); m.scale.setScalar(.05); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false;
+      const colisao = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 24 + nv * 10 + ni * 2, nt))).map(([zt, zb, ...v]) => [Array.from({ length: v.length / 2 }, (_, k) => [v[2 * k] / 10, v[2 * k + 1] / 10]), zt / 10, zb === null ? undefined : zb / 10]);
+      z.leveMs = +Math.max(pior, performance.now() - t0).toFixed(1);
+      await render.compileAsync(m, cam, cena);
+      z.leve = { m, colisao, regs: null, bytes: nv * 14 + ni * 2 };
+    } catch (e) { console.warn('zona leve ' + z.id, e.message); z.semLeve = true; }
+    baixando = false;
+  }
+  function mostraLeve(i) {
+    const z = lista[i], L = z.leve; if (!L || L.regs) return false;
+    const t0 = performance.now(); cena.add(L.m); L.regs = L.colisao.map(c => registra(...c)); montadas.add(i); generico(); z.versao++; mudou(); z.leveTroca = +(performance.now() - t0).toFixed(1); return true;
+  }
+  function escondeLeve(i) {      // tira a malha e a colisão dela; quem chama decide o que fica no lugar
+    const L = lista[i].leve; if (!L?.regs) return false;
+    cena.remove(L.m); retira(L.regs); L.regs = null; return true;
+  }
+  function olhaLeves(x, y, viagem) {
+    if (!indice) return;
+    const perto = [];
+    lista.forEach((z, i) => {
+      if (!indice[z.id] || z.semLeve) return;
+      let d = alcance(z, x, y)[0]; if (viagem) d = Math.min(d, alcance(z, viagem.x, viagem.y)[0]);
+      if (z.leve?.regs) d -= 100;      // quem já está à mostra só dá lugar a quem está bem mais perto
+      if (d < RAIO_LEVE) perto.push([d, i]); else if (z.leve && d > RAIO_LEVE + 500 && !z.leve.regs) { z.leve.m.geometry.dispose(); z.leve = null; }
+    });
+    perto.sort((a, b) => a[0] - b[0]);
+    let soma = 0, falta = -1; const quer = new Set();
+    for (const [, i] of perto) {
+      const z = lista[i]; if (z.estado === 'dentro') continue;      // a completa está no lugar
+      if (soma + indice[z.id].t > TETO_LEVE) continue;
+      soma += indice[z.id].t; quer.add(i); if (!z.leve && falta < 0) falta = i;
+    }
+    lista.forEach((z, i) => { if (z.leve?.regs && !quer.has(i) && escondeLeve(i)) { if (z.estado !== 'dentro') { montadas.delete(i); generico(); z.versao++; mudou(); } } });
+    let uma = false;
+    for (const i of quer) { const z = lista[i]; if (!z.leve) continue; if (!z.leve.regs && !uma) uma = mostraLeve(i); z.leve.m.castShadow = alcance(z, x, y)[0] < 220; }   // uma troca por vez
+    if (falta >= 0 && !baixando) carregaLeve(falta);
   }
 
   // o que o cocô grudou em parede ou telhado da zona some junto e volta com ela (continua guardado). Em fatias: a geometria solta ainda serve para o raio
@@ -99,7 +160,8 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     grupo?.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [o.material].flat()) { for (const v of Object.values(m)) if (v?.isTexture && !v.userData.fixa) v.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); });
     for (const rt of sombras || []) rt.dispose();
     if (z.regs) retira(z.regs);
-    montadas.delete(i); generico(); mudou(); const era = z.estado; if (era === 'dentro') z.saiu = performance.now(); z.grupo = z.vida = z.miudos = z.regs = z.sombras = null; z.estado = 'fora';
+    const era = z.estado; if (era === 'dentro') z.saiu = performance.now(); z.grupo = z.vida = z.miudos = z.regs = z.sombras = null; z.estado = 'fora';
+    if (!z.leve?.regs) { montadas.delete(i); if (z.leve) mostraLeve(i); } generico(); mudou();      // volta a leve, nunca o genérico
     if (grupo && era === 'dentro') descola(z, grupo);
   }
 
@@ -199,10 +261,10 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     // acima do teto sem primeiro plano que justifique (teto encolheu, ou sobrou de antes): solta o que está fora da lista e fora da vista
     if (montado > teto() * FOLGA) { const o = cand.filter(o => o.z.estado === 'dentro' && !quer.has(o.i) && o.classe === 2 && agora - o.z.desde > MINIMO).pop(); if (o) solta(o.i); }
   }
-  const olha = toque ? olhaToque : olhaLivre;
+  const olhaCheias = toque ? olhaToque : olhaLivre, olha = (x, y, h, viagem, rumo, inc) => { olhaCheias(x, y, h, viagem, rumo, inc); olhaLeves(x, y, viagem); };
 
   return {
-    lista, olha, destino: () => alvoId, falta: () => essenciais.some(z => z.estado !== 'dentro' && z.estado !== 'falhou'), orcamento: () => ({ teto: teto(), degrau, montado: lista.reduce((n, z) => n + (z.estado === 'dentro' ? z.tri : 0), 0), quadro }), monta: i => ocupado ? null : monta(i), solta, ocupada: () => ocupado?.id ?? null,
+    lista, olha, destino: () => alvoId, falta: () => essenciais.some(z => z.estado !== 'dentro' && z.estado !== 'falhou'), orcamento: () => ({ teto: teto(), degrau, montado: lista.reduce((n, z) => n + (z.estado === 'dentro' ? z.tri : 0), 0), leves: lista.reduce((n, z) => n + (z.leve?.regs ? indice[z.id].t : 0), 0), quadro }), monta: i => ocupado ? null : monta(i), solta, ocupada: () => ocupado?.id ?? null,
     passo(dt, x, y) { const t = performance.now(); quadro += (Math.min(150, t - antes) - quadro) * .15; antes = t; ajusta(dt); const agora = (tMiudo += dt) > .2; if (agora) tMiudo = 0; for (const z of lista) if (z.estado === 'dentro') { z.vida?.passo?.(dt, x, y); if (agora) ve(z); } },
   };
 }
