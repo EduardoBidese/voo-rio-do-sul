@@ -42,6 +42,7 @@ const LUGARES = {
   musico:      { nome: 'Vilson, o cantor', x: 707.05, y: -986.18, dist: 2.9, alt: 2, az: 68, perto: 1, mira: .75 },
   catedral:    { nome: 'Catedral São João Batista', x: 745, y: -869, dist: 105, alt: 42, az: 268, pino: 57 },
   urbana:      { nome: 'Unidade Urbana',      x: 1080,  y: -525,  dist: 78,  alt: 30, az: 262, ifc: 1, pino: 33 },
+  ginasio:     { nome: 'Ginásio Ary Fontanive', x: -238, y: -678, dist: 75, alt: 34, az: 200, pino: 13 },
   tecnologica: { nome: 'Unidade Tecnológica', x: -580,  y: -473,  dist: 82,  alt: 15, az: 292, ifc: 1, pino: 21 },
   estadio:     { nome: 'Estádio Alfredo João Krieck', x: 150, y: -797, dist: 118, alt: 40, az: 118, pino: 22 },
   skate:       { nome: 'Pista de skate', x: 6, y: -181, dist: 40, alt: 20, az: 118, pino: 13 },
