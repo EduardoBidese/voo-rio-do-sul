@@ -33,6 +33,8 @@ export const MODULOS = {
   z24: ['Z24', () => import('./z24.js')],                    // Budag: Rodovia Ingo Hering, Igreja São Francisco de Assis e praças
   z25: ['Z25', () => import('./z25.js')],                    // Budag: Rua Dom Pedro II
   z16: ['Z16', () => import('./z16.js')],                    // Sumaré: Rua XV de Novembro, parque e bosque
+  z22: ['Z22', () => import('./z22.js')],                    // Canoas: Rodovia Ingo Hering, ao norte
+  z29: ['Z29', () => import('./z29.js')],                    // Laranjeiras: Rua XV de Novembro, Igreja São José Operário e Praça Griseldis Larsen
 };
 
 let ZONAS = [], VIZ = new Map();
