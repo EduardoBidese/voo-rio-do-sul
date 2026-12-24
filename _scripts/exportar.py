@@ -214,7 +214,8 @@ if "horizonte" in fazer:   # foto das montanhas (48 x 48 km): Sentinel-2 aberto 
                 t = np.zeros((N, N), np.uint16); reproject(rasterio.band(s, 1), t, dst_transform=tr, dst_crs="EPSG:32722", resampling=Resampling.nearest if banda == "SCL" else Resampling.bilinear, src_nodata=0, dst_nodata=0); a = np.where(a == 0, t, a)
         np.save(f, a); return a
     import rasterio
-    base = np.array(Image.open(F / "base.webp").convert("RGB").resize((520, 520), Image.BOX)).astype(np.float32)
+    base = F.parent / "fotos22" / "base.webp"; base = base if base.exists() else F / "base.webp"     # a que o site mostra (orto2022.py)
+    base = np.array(Image.open(base).convert("RGB").resize((520, 520), Image.BOX)).astype(np.float32)
     M = np.array([[.299, .587, .114], [-.1687, -.3313, .5], [.5, -.4187, -.0813]], np.float32); t = np.einsum("ij,hwj->ihw", M, base); dentro = slice((N - 520) // 2, (N + 520) // 2)
     def igualada(data):         # luz por quantis e cor por média e desvio (ganho limitado, senão terra nua vira roxo), medidos nos 10,4 km
         a = np.stack([cena(data, b) for b in ("B04", "B03", "B02")]); y = np.einsum("ij,jhw->ihw", M, np.clip(a.astype(np.float32) / 3200, 0, 1) ** (1 / 1.7) * 255)

@@ -10,6 +10,7 @@ import { criaZonas } from './zonas.js';
 import { criaMalha } from './malha.js';
 import { montaSede, naSede, livreSede, arvoresSede } from './sede.js';
 import { escava, montaTunel, placasTransito } from './tunel.js';
+import { criaChao22, antigo as chaoAntigo, uniforms as uChao22, GLSL as GLSL22 } from './chao22.js';
 
 const R = 5200, LADO = 800, SOBRA = 16, NQ = 13;
 const TOQUE = matchMedia('(pointer:coarse)').matches;
@@ -122,11 +123,14 @@ function remendo(m, chave, uniforms, { vCab = '', vPos = '', vNormal = '', fCab 
 }
 const FOTO_GLSL = `
 uniform sampler2D uBase, uFoto; uniform vec2 uCanto; uniform float uMix;
+${GLSL22(TOQUE ? 4 : 8)}
 vec3 fotoEm(vec2 p){
   vec3 b = texture2D(uBase, vec2((p.x + ${R}.) / ${2 * R}., (p.y + ${R}.) / ${2 * R}.)).rgb;
-  if (uMix <= 0.) return b;
-  return mix(b, texture2D(uFoto, clamp((p - uCanto) / ${LADO + 2 * SOBRA}., .0005, .9995)).rgb, uMix);
+  if (uMix > 0.) b = mix(b, texture2D(uFoto, clamp((p - uCanto) / ${LADO + 2 * SOBRA}., .0005, .9995)).rgb, uMix);
+  return comDetalhe(b, p);
 }`;
+if (chaoAntigo) document.getElementById('credvoo').remove();      // o crédito durante o voo é só do chão novo
+if (!chaoAntigo) Q.fotos -= 2;   // a textura do detalhe de 2022 ocupa essa vaga: a memória em fotos não aumenta
 
 // ---------- cena ----------
 const render = new THREE.WebGLRenderer({ canvas: $('tela'), antialias: true, powerPreference: 'high-performance' });
@@ -141,6 +145,7 @@ $('tela').addEventListener('webglcontextlost', () => {
   const b = document.createElement('button'); b.id = 'perdeu'; b.textContent = 'A imagem parou por falta de memória gráfica. Toque para recarregar.'; b.onclick = () => location.reload();
   b.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(320px,86vw);padding:18px;background:#141d23'; document.body.append(b);
 });
+const chao22 = criaChao22({ render, bitmap, toque: TOQUE, aniso: Q.aniso });   // ortofoto de 2022 perto da câmera
 const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 1, 42000); cam.rotation.order = 'YXZ';
 cena.add(new THREE.HemisphereLight(0xdfeaff, 0x9a917c, 1.25));
 const sol = new THREE.DirectionalLight(0xfff2dc, 3.0); sol.castShadow = true; sol.shadow.mapSize.set(Q.sombra, Q.sombra); sol.shadow.bias = -.0006; sol.shadow.normalBias = .5;
@@ -181,7 +186,7 @@ function montaRelevo() {
       const dx = (alt(gi + 1, gj) - alt(gi - 1, gj)) / 16, dy = (alt(gi, gj + 1) - alt(gi, gj - 1)) / 16, l = 1 / Math.hypot(dx, dy, 1); nor[k * 4] = -dx * l * 127; nor[k * 4 + 1] = l * 127; nor[k * 4 + 2] = dy * l * 127;
     }
     tira.forEach((a, n) => { const k = N * N + n; pos[k * 3] = pos[a * 3]; pos[k * 3 + 1] = pos[a * 3 + 1] - 25; pos[k * 3 + 2] = pos[a * 3 + 2]; for (let e = 0; e < 3; e++) nor[k * 4 + e] = nor[a * 4 + e]; });
-    const u = { uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2(x0 - SOBRA, -(y0 + LADO + SOBRA)) }, uMix: { value: 0 }, uAgua: { value: texAgua } };
+    const u = { uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2(x0 - SOBRA, -(y0 + LADO + SOBRA)) }, uMix: { value: 0 }, uAgua: { value: texAgua }, ...uChao22 };
     const geos = {}; for (const p of [1, 2, 5]) { const g = geos[p] = new THREE.BufferGeometry(); g.setAttribute('position', geos[1] === g ? new THREE.BufferAttribute(pos, 3) : geos[1].attributes.position); g.setAttribute('normal', geos[1] === g ? new THREE.BufferAttribute(nor, 4, true) : geos[1].attributes.normal); g.setIndex(idx[p]);
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + 400, (zmin + zmax) / 2, -(y0 + 400)), Math.hypot(566, (zmax - zmin) / 2 + 25)); }
     const m = remendo(new THREE.MeshLambertMaterial(), 'chao', u, {
@@ -193,7 +198,7 @@ function montaRelevo() {
         if (perto > 0.) {
           float verde = smoothstep(.0, .05, cf.g - max(cf.r, cf.b) * .97);
           float n = (ru2(vWP.xz * 1.1) - .5) * .5 + (ru2(vWP.xz * 3.7) - .5) * .55 + (ru2(vWP.xz * 12.) - .5) * .5 * (1. - smoothstep(20., 110., dCam));
-          float esc = 1. - smoothstep(.0, .06, dot(cf, vec3(.33))); cf *= 1. + n * perto * mix(.34, .95, verde); cf += perto * esc * (.5 + n) * mix(vec3(.022,.021,.020), vec3(.012,.026,.008), verde);
+          float esc = 1. - smoothstep(.0, .06, dot(cf, vec3(.33))); cf *= 1. + n * perto * mix(.34, .95, verde) * (1. - .6 * gDet); cf += perto * esc * (.5 + n) * mix(vec3(.022,.021,.020), vec3(.012,.026,.008), verde);
         }
         diffuseColor.rgb = cf;`,
       fNormal: 'normal = normalize(mix(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), .35));',
@@ -412,11 +417,11 @@ function malhaArv(c, perto) {
 }
 
 // ---------- o que carregar conforme o drone anda ----------
-let baixando = 0;
+let baixando = 0, tem22 = null;
 function soltaFoto(q) { q.u.uMix.value = 0; q.u.uFoto.value = texBase; q.tex.dispose(); q.tex.image.close?.(); q.tex = null; q.foto = 0; }
 async function carregaFoto(q) {
   q.foto = 1; baixando++;
-  try { const n = `fotos/${q.q % NQ}_${q.q / NQ | 0}.webp`, img = await bitmap(n, TOQUE ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}); q.tex = textura(img); render.initTexture(q.tex); img.close?.(); q.u.uFoto.value = q.tex; q.foto = 2; }
+  try { const nome = `${q.q % NQ}_${q.q / NQ | 0}`, n = `${tem22?.quadra(nome) ? 'fotos22' : 'fotos'}/${nome}.webp`, img = await bitmap(n, TOQUE ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}); q.tex = textura(img); render.initTexture(q.tex); img.close?.(); q.u.uFoto.value = q.tex; q.foto = 2; }
   catch (e) { q.foto = 0; q.falhou = (q.falhou || 0) + 1; } baixando--;
 }
 function atualizaDetalhe() {
@@ -574,7 +579,7 @@ let violaoMudo = false;
 function botaoViolao(d) { const p = voando && d < 60, b = $('mudoV'); if (b.hidden === p) b.hidden = !p; }
 function vida(dt) {                  // música, asas e o que está caindo
   if (!musico) return; const L = LUGARES.musico, dx = L.x - cam.position.x, dy = L.y + cam.position.z, d = Math.hypot(dx, dy, musico.G.position.y - cam.position.y), r = cam.rotation.y, lado = d > .1 ? (dx * Math.cos(r) + dy * Math.sin(r)) / d : 0;
-  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) zonas?.passo(dt, cam.position.x, -cam.position.z); malha?.passo(dt, cam.position.x, -cam.position.z); if (dt > 0) passoTapetes(render, cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), dt); if (dt > 0) marcasP.passo(dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
+  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) zonas?.passo(dt, cam.position.x, -cam.position.z); malha?.passo(dt, cam.position.x, -cam.position.z); if (dt > 0) passoTapetes(render, cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), dt); if (dt > 0) marcasP.passo(dt); if (dt > 0) chao22.passo(cam.position.x, cam.position.z, -Math.sin(drone.rumo), -Math.cos(drone.rumo), cam.position.y - chao(cam.position.x, -cam.position.z), dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
   if (voando && (piloto === 'pombo' || piloto === 'jacu') && (bichoT -= dt) <= 0) { bichoT = 9 + Math.random() * 7; som.bicho?.(piloto); }
   if (meuDrone.fase && terceira && voando) { const f = Math.floor(meuDrone.fase() / (2 * Math.PI)); if (f !== faseAsa) { faseAsa = f; som.asa(); } }
 }
@@ -608,7 +613,7 @@ function confereZonas(h, predios, vias) {
   return m => { if (vistos.has(m)) return; vistos.add(m); fetch(new URL(m + '.js', import.meta.url), { cache: 'force-cache' }).then(r => r.text()).then(t => ve(m + '.js', texto(t), h?.m?.[m])).catch(() => {}); };
 }
 async function inicio() {
-  progresso(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap('fotos/base.webp'), bitmap('dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
+  progresso(); tem22 = await chao22.carrega(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap(tem22.base ? 'fotos22/base.webp' : 'fotos/base.webp'), bitmap(tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
   defineFachadas({ pal: PAL, parede: () => matPredio({ uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2() }, uMix: { value: 0 } }), copa: () => copaZona() });
   imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); fc.close?.(); fm.close?.(); Z = planos(zz, 0, 1301, 1301);
@@ -653,5 +658,5 @@ $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = clamp
 $('camera').onclick = e => { trocaCamera(); e.target.blur(); }; $('ritmo').onclick = e => { trocaRitmo(1); e.target.blur(); };
 $('ajuda').onclick = () => $('caixaAjuda').showModal(); document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-fecha]')) d.close(); }));
 $('cheia').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
-window.voo = { get zonas() { return zonas; }, trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
+window.voo = { chao22, get zonas() { return zonas; }, trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
 inicio().catch(e => { console.error(e); $('estado').textContent = 'Não consegui montar a cidade neste navegador. Tente no Chrome, no Edge ou no Safari atualizados.'; });
