@@ -543,17 +543,17 @@ function* pontes(G, chao) {
 function palmeira(G, x, y, h, chao) { const z = chao(x, y); tubo(G, [x, y, z - .3], [x + .15, y, z + h], .16, .1, [134, 118, 96], 5);
   for (let i = 0; i < 9; i++) { const a = i * 2.399, c = Math.cos(a), s = Math.sin(a), k = i % 3 * .25, P = (r, dz, l) => [x + .15 + c * r - s * l, y + s * r + c * l, z + h + dz]; G.pol([P(0, 0, -.08), P(1.3, .6 - k, -.42), P(1.3, .6 - k, .42), P(0, 0, .08)], [72, 118, 52]); G.pol([P(1.3, .6 - k, -.42), P(2.7, -.35 - k, 0), P(1.3, .6 - k, .42)], [84, 130, 56]); } }
 function cipreste(G, x, y, h, chao) { const z = chao(x, y); G.tronco(x, y, .12, .12, z - .3, z + .8, 5, [110, 90, 70]); G.tronco(x, y, .55, .7, z + .8, z + h * .5, 7, [52, 90, 54]); G.tronco(x, y, .7, .05, z + h * .5, z + h, 7, [60, 98, 58]); }
-function copada(G, x, y, r, chao) { const z = chao(x, y); G.tronco(x, y, .14, .1, z - .3, z + 2.2, 5, [118, 98, 76]); G.esfera(x, y, z + 2.2 + r * .7, r, [78, 118, 56], .85); }
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ06
+function copada(G, x, y, r, chao) { PLANTAR(x, y, { tom: .85, altura: 2.2 + 1.55 * r, raio: r, cor: [78, 118, 56], leve: 'mata', sobe: -r * .3 }); }
 // [tipo, x, y, tamanho]: palmeiras, ciprestes e árvores vistas nas telas (posição aproximada)
 const PLANTAS = [['p', -92, -1296, 11], ['p', -82, -1254, 6], ['p', -80, -1248, 7], ['p', -61, -1168, 6], ['p', -63, -1160, 7], ['p', -66, -1172, 5.5], ['p', -70, -1139, 5], ['p', -74, -1133, 5.5], ['p', -1, -1178, 7], ['p', -88, -1000, 7], ['p', -103, -966, 6], ['p', -5, -905, 6], ['p', -36, -876, 9], ['p', -64, -1111, 8],
   ['c', -10, -1266, 6], ['c', -12, -1276, 7], ['c', -14, -1288, 6.5], ['c', 2, -1268, 8], ['c', -76, -1032, 8], ['c', 46, -1196, 0],
   ['a', -56, -1074, 2.6], ['a', -12, -1205, 2], ['a', 64, -1226, 1.7], ['a', 74, -1236, 2], ['a', 86, -1238, 1.6], ['a', 95, -1240, 1.5], ['a', 68, -1215, 1.5]];
 const PRACA = [[56, -1205], [97, -1234], [104, -1240], [96, -1243], [60, -1240], [51, -1233]];
-function bambu(G, x, y, h, chao) { const z = chao(x, y);
+function bambu(G, x, y, h, chao) { const z = chao(x, y); PLANTAR(x, y, { tom: .85, altura: h * .8, sobe: h * .2, raio: 2.3, cor: [112, 146, 62], leve: 'mata' });
   for (let i = 0; i < 5; i++) { const a = i * 2.399 + x, r = .35 + (i % 3) * .5, bx = x + Math.cos(a) * r, by = y + Math.sin(a) * r, tx = x + Math.cos(a) * (r + 1.3), ty = y + Math.sin(a) * (r + 1.3), hz = h * (.75 + (i % 4) * .09); tubo(G, [bx, by, z - .3], [tx, ty, z + hz * .7], .07, .04, [132, 142, 72], 3);
-    G.tronco(tx, ty, .25, 1.05, z + hz * .45, z + hz * .75, 5, [104, 140, 62]); G.tronco(tx, ty, 1.05, .1, z + hz * .75, z + hz, 5, [122, 156, 70]); } }
-function arvorona(G, x, y, r, chao) { const z = chao(x, y), verde = [[60, 100, 48], [74, 114, 52], [88, 124, 56]][Math.abs(Math.round(x + y)) % 3]; G.tronco(x, y, .22, .14, z - .4, z + r, 4, [104, 88, 70]);
-  for (const [dx, dz, k] of [[0, .7, 1], [.65, .55, .62]]) { const cx = x + r * dx, cz = z + r * dz, q = r * k; G.tronco(cx, y, q * .55, q, cz, cz + q * .55, 7, verde); G.tronco(cx, y, q, q * .85, cz + q * .55, cz + q * 1.1, 7, verde); G.tronco(cx, y, q * .85, q * .12, cz + q * 1.1, cz + q * 1.6, 7, verde.map(v => v * 1.08)); } }
+  } }
+function arvorona(G, x, y, r, chao) { const verde = [[60, 100, 48], [74, 114, 52], [88, 124, 56]][Math.abs(Math.round(x + y)) % 3]; PLANTAR(x, y, { tom: .85, altura: 2.35 * r, raio: 1.15 * r, cor: verde, leve: 'mata' }); }
 function* cenario(G, chao, rn) {
   let t = performance.now();
   for (const [h, hex, tipo, pts] of MUROS) {
@@ -613,7 +613,8 @@ const muroVale = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if 
 let LETREIROS = [];
 const celula = p => Math.max(0, Math.min(2, (p.m[0] + 120) / 130 | 0)) + 3 * (p.m[1] > -1110 ? 1 : 0);
 
-export const montaZ06 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
+export const montaZ06 = ({ chao }) => function* ({ poe, bateP, troca, solta, arvore: plantar, acaba }) {
+  PLANTAR = plantar;
   LISTA = null; LETREIROS = []; Object.assign(TELHADO, { max: 0, naVia: [], n: 0 });
   let s = 60613; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   const lista = predios(); yield;
@@ -637,7 +638,7 @@ export const montaZ06 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
   const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield;
   marco = performance.now();
   for (const [h, , , pts] of MUROS) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (!muroVale(a, b)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * .15, ny = (b[0] - a[0]) / L * .15; bateP([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]], Math.max(chao(...a), chao(...b)) + h); if (performance.now() - marco > 5) { yield; marco = performance.now(); } }
-  fecha(E); solta(); conta.telhado = TELHADO; window.z06 = conta;
+  fecha(E); acaba(); solta(); conta.telhado = TELHADO; window.z06 = conta;
 };
 
 // -------- letreiros (um canvas só), colisão das pontes e pessoas (uma malha só) --------

@@ -196,12 +196,14 @@ function quadrasEsportivas(G, chao, S) {
   for (const q of S.piscinas) { const [, , l, w] = q, c = [[-l / 2, -w / 2], [l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2]]; for (let i = 0; i < 4; i++) vara(P3(mundo(q, ...c[i]), .14), P3(mundo(q, ...c[(i + 1) % 4]), .14), .22, QD); if (l > 8) for (let u = -l / 2 + 2; u < l / 2 - 1; u += 4.5) { const [x, y] = mundo(q, u, w / 2 + 1.6); poste(x, y, 2.1, .03, QD); G.tronco(x, y, 1, .05, z(x, y) + 2, z(x, y) + 2.45, 7, um(TOLDOS)); } }
 }
 
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaTudo
 function arvore(G, x, y, e, z) {
-  const c = um([[74, 112, 48], [92, 126, 52], [62, 100, 50], [112, 134, 56]]); G.tronco(x, y, .14 * e, .09 * e, z - .4, z + 2.1 * e, 5, [96, 76, 58]); G.tronco(x, y, .5 * e, 1.7 * e, z + 1.8 * e, z + 2.8 * e, 6, c, GRAMA, e); G.tronco(x, y, 1.7 * e, .25 * e, z + 2.8 * e, z + 4.3 * e, 6, c, GRAMA, e);
+  const c = um([[74, 112, 48], [92, 126, 52], [62, 100, 50], [112, 134, 56]]); PLANTAR?.(x, y, { tom: .85, altura: 4.4 * e, raio: 1.75 * e, cor: c, leve: true, z });
 }
 
 // cada item recomeça o sorteio de onde estava quando tudo era uma zona só (DIV.sem): cores e detalhes não mudam com a divisão
-function* montaTudo(chao, { obra, poe, bateP, solta }, S, anota) {
+function* montaTudo(chao, { obra, poe, bateP, solta, arvore: plantar, acaba }, S, anota) {
+  PLANTAR = plantar;
   semente = 41; sinais.length = 0; const vez = v => { if (!anota) semente = v; return semente; };
   // oito malhas por região, para a placa de vídeo descartar o que está fora da tela
   const cel = Array.from({ length: 8 }, () => new Obra(0, 0, 0, 0)), qual = (x, y) => cel[(x < 930 ? 0 : x < 1095 ? 1 : x < 1290 ? 2 : 3) + (y < -440 ? 4 : 0)];
@@ -241,7 +243,7 @@ function* montaTudo(chao, { obra, poe, bateP, solta }, S, anota) {
     if (k === 0) brinquedos(O, 8, 8); qual(a, b).junta(O); }
   if (S.areia.length + S.gramados.length + S.piscinas.length) { yield; const G = new Obra(0, 0, 0, 0), s0 = vez(DIV.sem?.quadras); if (anota) anota.quadras = s0; quadrasEsportivas(G, chao, S); yield; qual(900, -320).junta(G); }
   for (const G of cel) if (G.p.length) { yield; poe(G); tri.predios += G.p.length / 9; }
-  solta(); S.sinais = sinais.slice();
+  acaba?.(); solta(); S.sinais = sinais.slice();
   if (anota) anota.fim = semente;
   return { tri: tri.predios, predios: S.predios.length };
 }

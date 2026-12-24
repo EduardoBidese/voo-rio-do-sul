@@ -318,13 +318,15 @@ function painel(G, p, chao, placas) {           // outdoor em treliça de madeir
 }
 function palmeira(G, x, y, z, h, k) { G.tronco(x, y, .24, .16, z - .4, z + h, 6, [150, 140, 122]); G.tronco(x, y, .17, .1, z + h, z + h + .9, 6, [96, 132, 58]); for (let i = 0; i < 10; i++) { const a = i * 2.4 + k, c = Math.cos(a), s = Math.sin(a); let q = [x, y, z + h + .8], t = .8 - (i % 3) * .5; for (let j = 0; j < 3; j++) { const n = [q[0] + c * Math.cos(t) * .95, q[1] + s * Math.cos(t) * .95, q[2] + Math.sin(t) * .95], w = [.3, .32, .03][j], w0 = [.06, .3, .32][j]; G.pol([[q[0] - s * w0, q[1] + c * w0, q[2]], [q[0] + s * w0, q[1] - c * w0, q[2]], [n[0] + s * w, n[1] - c * w, n[2]], [n[0] - s * w, n[1] + c * w, n[2]]], [76 + i % 3 * 10, 110, 50]); q = n; t -= .55; } } }
 function araucaria(G, x, y, z, h) { G.tronco(x, y, .25, .12, z - .4, z + h, 6, [98, 80, 66]); for (let i = 0; i < 5; i++) { const zz = z + h * (.5 + i * .115), R = 3.2 - i * .4; G.tronco(x, y, R, .2, zz, zz + .55, 9, [44, 76, 48], TINTA, i); G.tronco(x, y, .2, R, zz - .25, zz, 9, [36, 62, 40], TINTA, i); } G.tronco(x, y, .9, .1, z + h, z + h + 1.1, 7, [58, 92, 56]); }
-function copa(G, x, y, z, h, k) { const c = [[78, 112, 54], [92, 126, 60], [64, 98, 52]][k % 3]; G.tronco(x, y, .2, .13, z - .3, z + h * .45, 5, [104, 80, 60]); G.tronco(x, y, h * .15, h * .38, z + h * .35, z + h * .55, 8, c, TINTA, k); G.tronco(x, y, h * .38, h * .3, z + h * .55, z + h * .8, 8, [c[0] + 12, c[1] + 14, c[2] + 6], TINTA, k); G.tronco(x, y, h * .3, .1, z + h * .8, z + h, 8, [c[0] + 24, c[1] + 26, c[2] + 10], TINTA, k); }
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ03
+function copa(G, x, y, z, h, k) { const c = [[78, 112, 54], [92, 126, 60], [64, 98, 52]][k % 3]; PLANTAR(x, y, { tom: .85, altura: h, raio: h * .38, cor: [c[0] + 12, c[1] + 14, c[2] + 6], leve: 'mata', z }); }
 
 // ---------- montagem ----------
 let PLACAS = [];
 const celula = p => { const [x, y] = meio(p[7]); return x < -45 ? 0 : x < 62 ? (y > -520 ? 1 : 2) : y > -430 ? 3 : y > -575 ? 4 : 5; };
 
-export const montaZ03 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
+export const montaZ03 = ({ chao }) => function* ({ poe, bateP, troca, solta, arvore: plantar, acaba }) {
+  PLANTAR = plantar;
   PLACAS = []; let s = 90311; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   let marco = performance.now(); const fecha = G => { if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 6; c++) {
@@ -364,11 +366,11 @@ export const montaZ03 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
   for (let k = 0; k < MATA.length; k++) {
     const [x, y, h, nivel] = MATA[k], z = chao(x, y); if (z < nivel) continue;
     const cor = [[46, 74, 40], [58, 88, 46], [40, 66, 38], [72, 98, 50]][k % 4], R = h * (.3 + (k * 7 % 10) * .022);
-    V.tronco(x, y, R * .55, R, z + .2, z + h * .5, 6, cor, TINTA, k); V.tronco(x, y, R, R * .25, z + h * .5, z + h, 6, [cor[0] + 16, cor[1] + 18, cor[2] + 8], TINTA, k);
+    PLANTAR(x, y, { altura: h, raio: R * .9, cor: [cor[0] + 8, cor[1] + 9, cor[2] + 4], leve: 'mata' });
     if (performance.now() - marco > 5) { yield; marco = performance.now(); }
   }
   for (const [a, b] of SEBES) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < L; d += 1.6) { const x = a[0] + (b[0] - a[0]) * d / L, y = a[1] + (b[1] - a[1]) * d / L, z = chao(x, y); V.tronco(x, y, .75, .55, z - .2, z + 1, 6, [116, 134, 52], GRAMA, d); V.tronco(x, y, .55, .1, z + 1, z + 1.3, 6, [142, 150, 60], GRAMA, d); } }
-  yield; fecha(V); solta(); yield;
+  yield; fecha(V); acaba(); solta(); yield;
   const F = new Obra(0, 0, 0, 0);
   for (const [a, b, larg, calc] of PONTES) {     // tabuleiro: a malha corta a rua no trecho de ponte; laje com asfalto, calçadas e guarda-corpo ligando as duas pontas
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, za = chao(...a) + .22, zb = chao(...b) + .22, w = F.par(a[0], a[1], ux, uy), z = u => za + (zb - za) * Math.max(0, Math.min(1, u / L)), M = larg / 2 + calc;

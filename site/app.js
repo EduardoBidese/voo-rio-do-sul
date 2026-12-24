@@ -395,7 +395,7 @@ function montaArvores(b, mata) {
       c *= mix(.45, 1.15, smoothstep(-.95, .8, vAlto)) * (.8 + .4 * ru3(vWP * .35));
       diffuseColor.rgb = c;`,
     fNormal: 'normal = normalize(vNormal);' });
-  matArv = novaCopa(); copaZona = () => ({ mat: novaCopa(), prof: profArv, geo: geoPerto });
+  matArv = novaCopa(); const geoLeve = geoCopa(TOQUE ? 7 : 13, .78, .66, true), geoMata = geoCopa(TOQUE ? 6 : 11, .82, .68, false); copaZona = () => ({ mat: novaCopa(), prof: profArv, perto: geoPerto, leve: geoLeve, mata: geoMata });
   profArv = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); profArv.onBeforeCompile = s => { Object.assign(s.uniforms, extra, { uTempo: tempo }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTempo; uniform vec3 uOlho; uniform float uLim;' + COPA_V).replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat some; transformed = copa(position, some); vFol = aFol;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFol; uniform sampler2D uFolha;').replace('#include <map_fragment>', 'if (vFol.x > -.5 && texture2D(uFolha, vFol).a < .5) discard;'); };
   const extras = [...arvoresParque(chao), ...arvoresSede(mata)]; for (let q = 0; q < 2704; q++) {
     const a = ini[q], f = ini[q + 1], mais = extras.filter(e => Math.floor((e[0] + R) / 200) + 52 * Math.floor((e[1] + R) / 200) === q); if (f <= a && !mais.length) continue; let P = new Float32Array((f - a + mais.length) * 4), C = new Float32Array((f - a + mais.length) * 4), zm = 0, i = 0;
