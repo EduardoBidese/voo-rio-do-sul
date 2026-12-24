@@ -1,7 +1,7 @@
 """Exporta a cidade 3D (projeto mapa-3d-rio-do-sul) para os arquivos leves do site.
 python -X utf8 _scripts/exportar.py [relevo entorno predios arvores agua fachada ruas fotos horizonte vias malha]   (sem argumento faz tudo)
 Coordenadas: metros, x = leste, y = norte, origem no centro da cena (UTM 22S 633603, 6989862). Arquivos .bin = gzip."""
-import gzip, io, json, math, sys, urllib.request
+import gzip, io, json, math, subprocess, sys, urllib.request
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -161,6 +161,7 @@ if "agua" in fazer:
         d.polygon([((x + 5200) * k, (5200 - y) * k) for x, y in r], fill=255)
     a.paste(0, mask=tira); ImageDraw.Draw(a).polygon([((x + 5200) * k, (5200 - y) * k) for x, y in [(402, -392), (440, -371), (472, -378), (502, -402), (484, -434), (476, -444), (440, -418)]], fill=255)   # rio embaixo do Elevado José Thomé
     a.save(D / "agua.webp", quality=80, method=6)
+    subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).with_name("agua.py"))], check=True)     # tira a água falsa da cidade toda
 
 if "fachada" in fazer:
     Image.open(FONTE / "v2" / "fachada_cor.png").save(D / "fachada_cor.webp", quality=88, method=6); Image.open(FONTE / "v2" / "fachada_mapa.png").save(D / "fachada_mapa.webp", quality=92, method=6)
