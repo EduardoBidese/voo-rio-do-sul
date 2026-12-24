@@ -21,7 +21,8 @@ export function ferramentasFachada(cena, chao) {
   zera();
 
   /** paredes de um contorno (sem tampa: o telhado é da zona), de z0 a z0 + altura; piso = cota do 1º andar (abaixo dele, porão liso).
-   *  faces(i, a, b) falso, ou vizinho a menos de ~1 m, deixa a parede lisa. estilo: 0 e 2 casa, 1 prédio com sacada, 3 galpão */
+   *  faces(i, a, b) falso, ou vizinho a menos de ~1 m, deixa a parede lisa. vizinhos: anéis, ou { r: anel, topo: cota do alto da parede };
+   *  com topo, só a parte encoberta fica lisa e os andares acima do vizinho ganham janela. estilo: 0 e 2 casa, 1 prédio com sacada, 3 galpão */
   function parede(anel, z0, altura, op = {}) {
     let r = anel, area = 0; const m = r.length;
     for (let i = 0; i < m; i++) { const a = r[i], b = r[(i + 1) % m]; area += a[0] * b[1] - a[1] * b[0]; }
@@ -40,13 +41,21 @@ export function ferramentasFachada(cena, chao) {
     for (let i = 0; i < m; i++) {
       const j = (i + 1) % m, a = r[virado ? j : i], b = r[virado ? i : j], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue;
       const nx = dy / l, ny = -dx / l;
-      let cega = op.faces ? !op.faces(i, anel[i], anel[j]) : false;
-      if (!cega && op.vizinhos) cega = [.25, .5, .75].filter(t => op.vizinhos.some(v => v !== anel && dentro(v, a[0] + dx * t + nx * .9, a[1] + dy * t + ny * .9))).length > 1;
-      const nb = Math.max(1, Math.round(l / bw)), du = cega || l < 1.6 ? .02 : nb, n0 = P.length / 3;
-      for (const [q, u, z] of [[a, vao, z0], [b, vao + du, z0], [b, vao + du, zt], [a, vao, zt]]) {
-        P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, 0); U.push(u, (z - piso) / fh); I.push(0, estilo | terreo, tom, cega ? 0 : andares);
+      let zc = op.faces && !op.faces(i, anel[i], anel[j]) ? zt : z0;          // lisa de z0 a zc, com janelas de zc a zt
+      if (zc < zt && op.vizinhos) {
+        const alto = [.25, .5, .75].map(t => op.vizinhos.reduce((m, v) => { const c = v.r || v; return c !== anel && dentro(c, a[0] + dx * t + nx * .9, a[1] + dy * t + ny * .9) ? Math.max(m, v.topo ?? zt) : m; }, z0)).sort((p, q) => p - q)[1];
+        if (alto > piso + .8) zc = Math.min(zt, piso + Math.ceil((alto - piso - .8) / fh) * fh); if (zt - zc < 2) zc = alto > piso + .8 ? zt : z0;
       }
-      X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3); vao += nb;
+      const nb = Math.max(1, Math.round(l / bw));
+      for (const [de, ate, lisa] of [[z0, zc, 1], [zc, zt, 0]]) {
+        if (ate - de < .01) continue;
+        const du = lisa || l < 1.6 ? .02 : nb, n0 = P.length / 3;
+        for (const [q, u, z] of [[a, vao, de], [b, vao + du, de], [b, vao + du, ate], [a, vao, ate]]) {
+          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, 0); U.push(u, (z - piso) / fh); I.push(0, estilo | terreo, tom, lisa ? 0 : andares);
+        }
+        X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
+      }
+      vao += nb;
     }
     return { rgb: rgbDoTom(tom), tom, estilo, piso, fh };
   }
