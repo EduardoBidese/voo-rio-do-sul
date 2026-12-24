@@ -1,13 +1,13 @@
 // Fachada e árvore dos prédios genéricos para as zonas usarem. Chegam prontas nas ferramentas de montaX (k):
 //   k.parede(anel, z0, altura, { andares, estilo, terreo, tom, cor, faces, vizinhos, piso, semente })  ->  { rgb, tom, estilo, piso, fh }
-//   k.arvore(x, y, { altura, raio, cor })
+//   k.arvore(x, y, { altura, raio, cor, leve, z, sobe })   leve: true = copa de poucas folhas; 'mata' = idem sem tronco (mata, moitas); z = cota da base; tom escurece a cor vinda de pintura chapada
 //   k.acaba()  no fim de montaX: põe na cena uma malha de paredes e uma de árvores (sem chamar k.troca)
 // O sombreador, o atlas e a copa são os de app.js (defineFachadas); aqui só se montam os atributos. Cada malha ganha um material
 // próprio (o programa é o mesmo, já compilado), para zonas.js poder soltá-lo sem mexer nos genéricos; as texturas são do app.js.
 import * as THREE from './vendor/three.min.js';
 
 let FAB = null, PAL = [[.84, .82, .76], [.80, .72, .56], [.82, .82, .80], [.78, .70, .56], [.64, .68, .70], [.88, .86, .82], [.70, .50, .40], [.80, .76, .60], [.66, .71, .62], [.82, .75, .66], [.86, .86, .88], [.70, .62, .53]];
-/** app.js: { pal, parede: () => material, copa: () => ({ mat, prof, geo: { p, n, u } }) }. Sem isso (node, zonas.mjs) vão materiais lisos */
+/** app.js: { pal, parede: () => material, copa: () => ({ mat, prof, perto, leve, mata }) } (geometrias { p, n, u }). Sem isso (node, zonas.mjs) vão materiais lisos */
 export function defineFachadas(f) { FAB = f; PAL = f.pal || PAL; }
 
 // o mesmo tom do sombreador: PAL[tom % 12] * (.86 + .28 * fract(tom * .0913)), a conta em linear
@@ -17,7 +17,7 @@ const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i
 
 export function ferramentasFachada(cena, chao) {
   let P, N, U, I, X, ARV;
-  const zera = () => { P = []; N = []; U = []; I = []; X = []; ARV = []; };
+  const zera = () => { P = []; N = []; U = []; I = []; X = []; ARV = { perto: [], leve: [], mata: [] }; };
   zera();
 
   /** paredes de um contorno (sem tampa: o telhado é da zona), de z0 a z0 + altura; piso = cota do 1º andar (abaixo dele, porão liso).
@@ -70,7 +70,7 @@ export function ferramentasFachada(cena, chao) {
   }
 
   /** árvore com folha (a mesma copa da cidade): altura total em m, raio da copa, cor [r, g, b] 0..255 */
-  function arvore(x, y, { altura = 6, raio = 0, cor = [66, 92, 44] } = {}) { ARV.push([x, y, altura, raio, cor]); }
+  function arvore(x, y, { altura = 6, raio = 0, cor = [66, 92, 44], leve = false, z, sobe = 0, tom = 1 } = {}) { ARV[leve === 'mata' ? 'mata' : leve ? 'leve' : 'perto'].push([x, y, altura, raio, tom === 1 ? cor : cor.map(v => v * tom), (z ?? chao(x, y)) + sobe]); }
 
   function acaba() {
     if (X.length) {
@@ -81,11 +81,11 @@ export function ferramentasFachada(cena, chao) {
       const malha = new THREE.Mesh(g, FAB ? FAB.parede() : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
       malha.castShadow = malha.receiveShadow = true; malha.matrixAutoUpdate = false; cena.add(malha);
     }
-    if (ARV.length) {
-      const c = FAB ? FAB.copa() : null, n = ARV.length, g = new THREE.InstancedBufferGeometry(), Pos = new Float32Array(n * 4), Cor = new Float32Array(n * 4), caixa = new THREE.Box3(), v = new THREE.Vector3();
-      if (c) { g.setAttribute('position', c.geo.p.clone()); g.setAttribute('normal', c.geo.n.clone()); g.setAttribute('aFol', c.geo.u.clone()); }
-      else { g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(150 * 9), 3)); }
-      ARV.forEach(([x, y, h, raio, cor], i) => { const z = chao(x, y); Pos.set([x, z, -y, h], i * 4); Cor.set([cor[0] / 255, cor[1] / 255, cor[2] / 255, raio || h * .28], i * 4); caixa.expandByPoint(v.set(x, z, -y)); caixa.expandByPoint(v.set(x, z + h, -y)); });
+    for (const [tipo, lista] of Object.entries(ARV)) if (lista.length) {
+      const c = FAB ? FAB.copa() : null, geo = c && c[tipo], n = lista.length, g = new THREE.InstancedBufferGeometry(), Pos = new Float32Array(n * 4), Cor = new Float32Array(n * 4), caixa = new THREE.Box3(), v = new THREE.Vector3();
+      if (geo) { g.setAttribute('position', geo.p.clone()); g.setAttribute('normal', geo.n.clone()); g.setAttribute('aFol', geo.u.clone()); }
+      else { g.setAttribute('position', new THREE.BufferAttribute(new Float32Array({ perto: 98, leve: 44, mata: 32 }[tipo] * 9), 3)); }   // sem app.js (zonas.mjs): os triângulos do celular
+      lista.forEach(([x, y, h, raio, cor, z], i) => { Pos.set([x, z, -y, h], i * 4); Cor.set([cor[0] / 255, cor[1] / 255, cor[2] / 255, raio || h * .28], i * 4); caixa.expandByPoint(v.set(x, z, -y)); caixa.expandByPoint(v.set(x, z + h, -y)); });
       g.instanceCount = n; g.setAttribute('iPos', new THREE.InstancedBufferAttribute(Pos, 4)); g.setAttribute('iCor', new THREE.InstancedBufferAttribute(Cor, 4));
       caixa.expandByScalar(6); g.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere()); g.boundingBox = caixa;
       const malha = new THREE.Mesh(g, c ? c.mat : new THREE.MeshLambertMaterial());

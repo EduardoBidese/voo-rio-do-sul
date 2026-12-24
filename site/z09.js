@@ -494,10 +494,11 @@ function piso(G, chao, r, cor, m, sobe = .12) {
   for (const t of tris(r)) corta(...t.map(i => r[i]), 0);
 }
 const CHAOS = { g: [[150, 140, 124], PISO], d: [[156, 118, 88], PISO], r: [[96, 124, 62], GRAMA], c: [[168, 160, 148], PISO] };
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ09
 function arvore(G, chao, x, y, t, s, rn) {
   if (naPista(x, y, 1.4) || ocupado(x, y)) return;
   const O = new Obra(x, y, rn() * 6.3, chao(x, y)), tronco = [110, 88, 66], verde = [44 + rn() * 16, 80 + rn() * 20, 38];
-  if (t === 'f') { O.tronco(0, 0, .22 * s, .16 * s, -.3, 2.4 * s, 5, tronco); for (const [a, b, c, r] of [[0, 0, 3.7, 1.8], [1.3, .5, 3, 1.3], [-1.1, -.8, 3.1, 1.35], [-.5, 1.3, 3.3, 1.2], [.6, -1.3, 3.2, 1.15]]) { O.tronco(a * s, b * s, r * s * .55, r * s, (c - r * .7) * s, c * s, 9, verde); O.tronco(a * s, b * s, r * s, .05, c * s, (c + r * .75) * s, 9, verde.map(v => v * 1.12)); } }
+  if (t === 'f') { PLANTAR(x, y, { tom: .85, altura: 5.1 * s, raio: 2.3 * s, cor: verde }); return; }
   else if (t === 'a') { O.tronco(0, 0, .26 * s, .14 * s, -.3, 9 * s, 6, tronco); for (const [z, r] of [[6, 2.6], [7.4, 2.9], [8.7, 2.3]]) O.tronco(0, 0, .2, r * s, z * s, (z + .7) * s, 8, [52, 90, 48]); }
   else {
     const ban = t === 'b', h = ban ? 1.7 * s : 4.6 * s, n = ban ? 8 : 12, cor = ban ? [88, 142, 56] : [70, 120, 52];
@@ -523,7 +524,8 @@ function* cenario(G, chao, rn) {
 
 const celula = p => Math.max(0, Math.min(3, (p.m[0] - 1380) / 140 | 0)) + 4 * (p.m[1] > -890 ? 1 : 0);
 
-export const montaZ09 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
+export const montaZ09 = ({ chao }) => function* ({ poe, bateP, troca, solta, arvore: plantar, acaba }) {
+  PLANTAR = plantar;
   LISTA = TERRENOS = null; LETREIROS = []; TRECHOS = []; Object.assign(TELHADO, { max: 0, naVia: [], n: 0 });
   let s = 90919; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   const lista = predios(); yield; terrenos(); yield;
@@ -542,7 +544,7 @@ export const montaZ09 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
     yield; fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 + 10); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico cujo centro cai fora do contorno desenhado
-  const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield; fecha(E); solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z09 = conta;
+  const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield; fecha(E); acaba(); solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z09 = conta;
 };
 
 // -------- letreiro da igreja, colisão dos muros e pessoas (uma malha só) --------

@@ -603,8 +603,9 @@ const murado = (a, b) => [0, .25, .5, .75, 1].some(k => { const x = a[0] + (b[0]
 
 // palmeiras e árvores que se veem nas telas: [x, y, altura, palmeira?]
 const PLANTAS = [[929.5,-889.5,8,1],[936.5,-886.0,9,1],[946.5,-875.0,4.2,0],[963,-868,3.6,0],[988,-861,4.5,0],[999,-854,3.4,0],[939.5,-885.0,4.6,0],[1011,-843,3,0],[1005,-1016,6,1],[1012,-1009,6.5,1],[1022,-1006,5.5,1],[1033,-1008,7,1],[1043,-1014,6,1],[1052,-1024,6.5,1],[1016,-1030,4,0],[1040,-1032,3.6,0],[776.5,-1038.0,7,1],[776,-1046,3.4,0],[1063.5,-930.0,6,1],[875.5,-1257.0,6.5,1],[866,-1245,5,1],[824.0,-1195.5,5,0],[1030,-1130,8,1],[1042,-1135,7,1]];
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ05
 function planta(G, x, y, z, h, palma, k) {
-  if (!palma) { const c = [[78, 116, 54], [96, 132, 58], [66, 102, 52]][k % 3]; G.tronco(x, y, .16, .11, z - .3, z + h * .45, 5, [104, 80, 60]); G.tronco(x, y, .5, h * .36, z + h * .4, z + h * .65, 7, c, TINTA, k); G.tronco(x, y, h * .36, h * .28, z + h * .65, z + h * .85, 7, c.map(v => v + 10), TINTA, k); G.tronco(x, y, h * .28, .15, z + h * .85, z + h, 7, c.map(v => v + 22), TINTA, k); return; }
+  if (!palma) { const c = [[78, 116, 54], [96, 132, 58], [66, 102, 52]][k % 3]; PLANTAR(x, y, { tom: .85, altura: h, raio: h * .36, cor: c.map(v => v + 10), leve: 'mata', z }); return; }
   G.tronco(x, y, .24, .16, z - .4, z + h, 7, [150, 140, 122]); G.tronco(x, y, .17, .1, z + h, z + h + .9, 6, [96, 132, 58]);
   for (let i = 0; i < 9; i++) { const a = i * 2.4 + k, c = Math.cos(a), s = Math.sin(a), e = .8 - (i % 3) * .5; let p = [x, y, z + h + .8], t = e; for (let j = 0; j < 3; j++) { const q = [p[0] + c * Math.cos(t), p[1] + s * Math.cos(t), p[2] + Math.sin(t)], w = [.3, .34, .04][j], w0 = [.06, .3, .34][j]; G.pol([[p[0] - s * w0, p[1] + c * w0, p[2]], [p[0] + s * w0, p[1] - c * w0, p[2]], [q[0] + s * w, q[1] - c * w, q[2]], [q[0] - s * w, q[1] + c * w, q[2]]], [72, 118, 56]); p = q; t -= .62; } }
 }
@@ -614,7 +615,8 @@ const plantaLivre = (x, y) => !naPista(x, y, 1.5) && !dentroDeAlgum(x, y);
 let LETREIROS = [], PREDIOS = null;
 const celula = p => (p.m[0] < 915 ? 0 : 1) + 2 * (p.m[1] > -880 ? 2 : p.m[1] > -1060 ? 1 : 0);
 
-export const montaZ05 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
+export const montaZ05 = ({ chao }) => function* ({ poe, bateP, troca, solta, arvore: plantar, acaba }) {
+  PLANTAR = plantar;
   LISTA = null; LETREIROS = []; Object.assign(TELHADO, { max: 0, naVia: [], n: 0 });
   let s = 50523; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [], passo: 0 };
   const lista = PREDIOS = predios(); yield; grade(); yield; casas(0, 0); yield; for (const p of lista) { vizinhos(p); if (p.i % 12 === 0) yield; } yield;
@@ -644,7 +646,7 @@ export const montaZ05 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
   const E = new Obra(0, 0, 0, 0), E2 = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn, E2); yield;
   let k = 0; for (const [x, y, h, palma] of PLANTAS) { k++; if (!plantaLivre(x, y)) continue; planta(E2, x, y, chao(x, y), h, palma, k); if (k % 3 === 0) yield; }
   yield;
-  yield; fecha(E); solta(); yield; fecha(E2); solta(); conta.telhado = TELHADO; window.z05 = conta;
+  yield; fecha(E); acaba(); solta(); yield; fecha(E2); acaba(); solta(); conta.telhado = TELHADO; window.z05 = conta;
 };
 
 // -------- letreiros (um canvas só) e pessoas (uma malha só) --------

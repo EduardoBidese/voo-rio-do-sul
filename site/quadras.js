@@ -227,7 +227,8 @@ function historico(G, w, L, ze, base, topo, livre) {
 }
 
 // -------- mobiliário --------
-function arvore(O, x, y, z, k, rn, s = 1) { const h = 2 + rn(), c = [[78, 116, 54], [96, 132, 58], [66, 102, 52]][k % 3]; O.tronco(x, y, .14, .1, z - .3, z + h, 5, [104, 80, 60]); O.tronco(x, y, .7 * s, 1.55 * s, z + h - .3, z + h + .7, 7, c, TINTA, k); O.tronco(x, y, 1.55 * s, 1.15 * s, z + h + .7, z + h + 1.6, 7, [c[0] + 12, c[1] + 14, c[2] + 6], TINTA, k); O.tronco(x, y, 1.15 * s, .25 * s, z + h + 1.6, z + h + 2.25, 7, [c[0] + 24, c[1] + 26, c[2] + 10], TINTA, k); }
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaQuadras
+function arvore(O, x, y, z, k, rn, s = 1) { const h = 2 + rn(), c = [[78, 116, 54], [96, 132, 58], [66, 102, 52]][k % 3]; PLANTAR(...O.mundo(x, y), { tom: .85, altura: h + 2.7, raio: 1.65 * s, cor: c.map(v => v + 8), leve: true, z: O.z0 + z }); }
 function onibus(O, cor) { O.caixa(-5.6, 5.6, -1.25, 1.25, .42, 1.35, cor); O.caixa(-5.55, 5.55, -1.22, 1.22, 1.35, 2.35, [36, 48, 60], VIDRO); O.caixa(-5.6, 5.6, -1.25, 1.25, 2.35, 3, [236, 236, 232]); O.caixa(-3, 2, -.9, .9, 3, 3.25, [210, 212, 212]); for (let x = -5.5; x <= 5.5; x += 1.375) for (const s of [-1.235, 1.235]) O.caixa(x - .05, x + .05, s - .015, s + .015, 1.35, 2.35, cor); for (const x of [-3.9, 3.7]) for (const s of [-1, 1]) { const w = O.par(x, s * 1.27, s < 0 ? 1 : -1, 0); w.disco(0, .5, .5, .02, [26, 26, 28], TINTA, 12); w.disco(0, .5, .24, .04, [160, 164, 168], METAL, 8); } O.caixa(5.6, 5.64, -.9, .9, 2.45, 2.85, [30, 30, 34]); }
 function abrigo(O) { for (const x of [-1.9, 1.9]) O.caixa(x - .06, x + .06, .5, .62, -.3, 2.5, [90, 96, 104], METAL); O.caixa(-2.2, 2.2, -.7, .85, 2.5, 2.62, [44, 110, 150], METAL); O.caixa(-1.85, 1.85, .56, .6, .7, 2.2, [120, 150, 170], VIDRO); O.caixa(-1.6, 1.6, .15, .5, .45, .52, [146, 98, 60]); for (const x of [-1.4, 1.4]) O.caixa(x - .04, x + .04, .2, .45, -.2, .45, [70, 72, 74]); }
 function lixeira(O, x, y, z) { O.tronco(x, y, .04, .04, z - .2, z + .55, 5, [80, 82, 86]); O.tronco(x, y, .2, .26, z + .5, z + 1.05, 8, [52, 104, 66]); O.tronco(x, y, .28, .28, z + 1.05, z + 1.1, 8, [40, 42, 44]); }
@@ -235,7 +236,8 @@ function floreira(O, x, y, z, rn) { O.tronco(x, y, .42, .55, z - .1, z + .5, 8, 
 function semaforo(O) { O.tronco(0, 0, .13, .09, -.4, 5.6, 8, [70, 74, 80], METAL); O.caixa(0, 3.6, -.05, .05, 5.35, 5.46, [70, 74, 80], METAL); for (const [x, z] of [[3.4, 4.45], [0, 2.6]]) { O.caixa(x - .17, x + .17, -.14, .14, z, z + .95, [26, 28, 30]); const w = O.par(x - .17, -.14, 1, 0), k = O.par(x + .17, .14, -1, 0); for (const q of [w, k]) [[[200, 44, 36], .74], [[226, 170, 40], .46], [[50, 170, 80], .18]].forEach(([c, h]) => q.disco(.17, z + h + .03, .1, .012, c, TINTA, 8)); } }
 function estatuaSimples(O, cor) { O.caixa(-1.3, 1.3, -1.3, 1.3, -.4, .22, [168, 164, 156]); O.caixa(-1, 1, -1, 1, .22, .44, [176, 172, 164]); O.caixa(-.6, .6, -.6, .6, .44, 1.9, [150, 148, 140]); O.caixa(-.7, .7, -.7, .7, 1.9, 2.05, [176, 172, 164]); O.liso([[0, 0, 2.05, .34, .42], [0, 0, 2.9, .27, .3], [0, 0, 3.45, .24, .34], [0, 0, 3.68, .12, .14]], cor, { n: 10 }); O.esfera(0, 0, 3.92, .2, cor, 1.15); }
 
-export const montaQuadras = ({ chao }) => function* ({ poe, bate, troca, solta }) {
+export const montaQuadras = ({ chao }) => function* ({ poe, bate, troca, solta, arvore: plantar, acaba }) {
+  PLANTAR = plantar;
   let s = 4711; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), lista = yield* prepara(), conta = { tri: 0 }; { const G = new Obra(0, 0, 0, 0); let n = 0; for (const p of lista) { cota(G, p, chao); if (++n % 12 === 0) yield; } }
   const registraPol = p => { for (const t of THREE.ShapeUtils.triangulateShape(p.r.map(q => new THREE.Vector2(...q)), [])) { const q = t.map(i => p.r[i]), M = { z0: 0, mundo: (x, y) => q[x && !y ? 1 : y ? 2 : 0] }; bate(M, 0, 1, 0, 1, p.topo + (TELHADOS[p.id] ? 1.6 : .75)); } };
   const fecha = (G, raio) => { poe(G); conta.tri += G.p.length / 9; troca(raio); };
@@ -244,7 +246,7 @@ export const montaQuadras = ({ chao }) => function* ({ poe, bate, troca, solta }
     if (grupo === 'salesiano') patios(G, chao, rn, bate); if (grupo === 'alameda') terminal(G, chao, bate);
     yield; fecha(G, raio); yield;
   }
-  const M = new Obra(0, 0, 0, 0); yield* mobiliario(M, chao, rn, bate); yield; poe(M); conta.tri += M.p.length / 9; solta(); window.quadras3d = conta;
+  const M = new Obra(0, 0, 0, 0); yield* mobiliario(M, chao, rn, bate); yield; poe(M); conta.tri += M.p.length / 9; acaba(); solta(); window.quadras3d = conta;
 };
 const em = (x, y, a, chao) => new Obra(x, y, a, chao(x, y));
 

@@ -336,12 +336,13 @@ function muro(G, chao, [t, h, x0, y0, x1, y1]) {
     G.junta(O);
   }
 }
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaTudo
 function arvore(G, chao, [t, x, y, h], rn) {
   const O = new Obra(x, y, rn() * 6.3, chao(x, y));
   if (t === 'p') { O.tronco(0, 0, h * .022, h * .012, -.4, h * .9, 6, [104, 84, 66]); for (let i = 0; i < 6; i++) { const z = h * (.22 + i * .13), r = h * .17 * (1 - i * .14); O.tronco(0, 0, r, .1, z, z + h * .1, 7, [44, 84 + i * 4, 52], GRAMA, i); } }
   else if (t === 'c') { O.tronco(0, 0, .2, .15, -.4, 1.4, 6, [104, 84, 66]); O.tronco(0, 0, h * .05, h * .085, 1.2, h * .42, 7, [46, 80, 48], GRAMA); O.tronco(0, 0, h * .085, .05, h * .42, h, 7, [52, 88, 52], GRAMA); }
   else if (t === 'm') { O.tronco(0, 0, .22, .14, -.4, h, 6, [158, 146, 126]); for (let i = 0; i < 9; i++) { const a = i * 2.4, c = Math.cos(a), s = Math.sin(a), l = 2.4, v = .35; O.pol([[0, 0, h + .2], [c * l * .5 - s * v, s * l * .5 + c * v, h + .9], [c * l, s * l, h - .3 - (i % 3) * .4], [c * l * .5 + s * v, s * l * .5 - c * v, h + .9]], [66, 118, 52]); } }
-  else { O.tronco(0, 0, h * .035, h * .02, -.4, h * .5, 6, [108, 88, 68]); for (const [dx, dy, dz, r] of [[0, 0, .72, .3], [.2, .1, .58, .2], [-.18, .14, .6, .2], [-.05, -.2, .62, .22]]) O.esfera(dx * h, dy * h, dz * h, r * h, [62 + dz * 30 | 0, 106 + dx * 60 | 0, 50], .8); }
+  else PLANTAR(x, y, { tom: .85, altura: h, raio: h * .36, cor: [68, 110, 50], leve: 'mata' });
   G.junta(O);
 }
 function caixaDagua(G, chao) {   // estrutura de dois postes com plataforma e reservatório, na esquina da Bela Aliança
@@ -365,7 +366,8 @@ function* praca(G, chao, passo) {        // Praça do Estudante: gramado, caminh
 
 // -------- montagem --------
 const montado = {};
-function* montaTudo(chao, { poe, bateP, troca }) {
+function* montaTudo(chao, { poe, bateP, troca, arvore: plantar }) {
+  PLANTAR = plantar;
   let semente = 91; const rn = () => ((semente = (semente * 16807) % 2147483647) / 2147483647); placas = []; PREDIOS = null; GRADE = null; let tri = 0, t = performance.now();
   const passo = function* () { if (performance.now() - t > 4) { yield; t = performance.now(); } };
   const L = predios(); yield;
@@ -410,7 +412,7 @@ function* montaTudo(chao, { poe, bateP, troca }) {
       for (const [x, y, a] of [[694, -196, 2.05], [699.5, -207.0, 2.05], [705, -219, 2.05], [690.0, -201.5, -1.1]]) { const O = new Obra(x, y, a, chao(x, y)); O.caixa(-3.4, 3.4, -1.15, 1.15, .45, 2.75, [230, 232, 232]); O.caixa(-3.45, 2.9, -1.17, 1.17, 1.55, 2.3, [40, 56, 72], VIDRO); O.caixa(3.38, 3.46, -1.05, 1.05, 1.2, 2.5, [40, 56, 72], VIDRO); for (const s of [-2.3, 2.3]) for (const d of [-1.05, 1.05]) O.caixa(s - .42, s + .42, d - .15, d + .15, 0, .8, ESC); G.junta(O); }
     }
     // moitas na beira do rio (margem vista na imagem recente)
-    for (const [x, y, r, v] of MOITAS) { if (cel(x, y) !== c) continue; const O = new Obra(x, y, rn() * 6, chao(x, y)); O.tronco(0, 0, r, r * .75, -.6, r * .7, 6, [v * .72 | 0, v, 48], GRAMA); O.tronco(0, 0, r * .75, .15, r * .7, r * 1.55, 6, [v * .78 | 0, v + 8, 52], GRAMA); G.junta(O); yield* passo(); }
+    for (const [x, y, r, v] of MOITAS) { if (cel(x, y) !== c) continue; rn(); PLANTAR(x, y, { tom: .85, altura: r * 1.7, raio: r, cor: [v * .75 | 0, v, 48], leve: 'mata', sobe: -r * .45 }); yield* passo(); }
     if (c === 5) outdoor(G, chao, 655, -488, .45, 'CONSELHO TUTELAR', '#1d4f96', 3.6, .8);
     // carros parados nos pátios
     for (const [x, y, a, t2, cr] of [[573, -652, .45, 0, [230, 232, 232]], [576, -652, .45, 1, [30, 32, 36]], [582, -651, .45, 0, [140, 30, 28]], [561, -784, 0, 0, [236, 238, 236]], [561, -792, 0, 2, [48, 50, 56]], [561, -807, 0, 1, [180, 184, 188]], [560, -739, 0, 0, [226, 228, 228]], [622, -759, 2.0, 0, [222, 224, 224]], [628, -771, 2.0, 1, [52, 54, 58]], [574, -679, 1.6, 0, [170, 20, 24]], [577.7, -679, 1.6, 2, [220, 222, 222]], [717.4, -236.4, -1.1, 0, [40, 60, 120]], [712, -184, 2.05, 0, [226, 228, 232]], [716, -192, 2.05, 1, [52, 54, 58]], [682.7, -206.1, -1.1, 0, [150, 30, 28]], [707.3, -229.6, -1.1, 0, [236, 238, 236]], [703.4, -220.9, 2.05, 2, [180, 184, 188]]]) if (cel(x, y) === c) carro(G, x, y, a, chao(x, y) + .05, 0, { tipo: t2, cor: cr });
@@ -421,7 +423,7 @@ function* montaTudo(chao, { poe, bateP, troca }) {
   for (const [x, y] of [...SAI, ...L.map(p => MEIOS[p.id] || centro(p.r)), ...SEM_PAREDE.map(i => centro(pares(P[i][1])))]) bateP([[x - .3, y - .3], [x + .3, y - .3], [x + .3, y + .3], [x - .3, y + .3]], -5e8);
   montado.tri = tri; montado.predios = L.length; montado.placas = placas;
 }
-export const montaZ02 = ({ chao }) => function* (k) { yield* montaTudo(chao, k); window.z02 = montado; };
+export const montaZ02 = ({ chao }) => function* (k) { yield* montaTudo(chao, k); k.acaba(); window.z02 = montado; };
 
 // -------- letreiros e pessoas --------
 function letreiros(cena) {

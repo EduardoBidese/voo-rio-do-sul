@@ -188,7 +188,8 @@ function folhas(G, x, y, z, n, comp, alt, cor, larg) { for (let i = 0; i < n; i+
 function palmeira(G, x, y, H, z) { const zs = [0, .25, .5, .75, 1].map(f => z + H * f), px = f => x + Math.sin(f * 2) * .14; G.tronco(x, y, .3, .2, z - .2, zs[1], 10, [146, 138, 122]); for (let i = 1; i < 4; i++) G.tronco(px(i / 4), y, .2 - i * .012, .19 - i * .012, zs[i], zs[i + 1], 10, [156, 148, 132]);
   for (let a = z + .6; a < z + H - 1; a += .55) G.tronco(x + Math.sin((a - z) / H * 2) * .14, y, .215 - (a - z) / H * .05, .215 - (a - z) / H * .05, a, a + .06, 10, [118, 110, 96]);
   const tx = px(1), T = z + H; G.tronco(tx, y, .17, .12, T - .1, T + 1.2, 8, [96, 132, 56]); folhas(G, tx, y, T + 1.15, 10, 3, .95, FOLHA, .42); folhas(G, tx, y, T + 1.3, 6, 1.8, 1.5, [96, 146, 54], .3); folhas(G, tx, y, T + .7, 3, 2, -.4, [150, 122, 70], .2); }
-function arvore(G, x, y, z) { G.tronco(x, y, .22, .16, z - .2, z + 2.6, 8, [104, 84, 62]); for (const [a, b, c] of [[0, 0, 3.9], [1.1, .3, 3.5], [-.9, .6, 3.4], [-.3, -1, 3.6], [.4, .3, 4.8]]) { tubo(G, [x, y, z + 2.3], [x + a, y + b, z + c - .2], .09, .05, [104, 84, 62], 4); const r = entre(1.05, 1.35); G.liso([[-.85, .5], [-.55, .9], [0, 1], [.5, .82], [.85, .4]].map(([v, s]) => [x + a, y + b, z + c + v * r * .8, r * s, r * s]), um([[70, 112, 46], [82, 126, 50], [62, 102, 44]]), { n: 9, m: GRAMA }); folhas(G, x + a, y + b, z + c, 9, r * 1.35, .4, [86, 132, 52], .22); } }
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaCalcadao
+function arvore(G, x, y, z) { for (let i = 0; i < 5; i++) entre(1.05, 1.35); PLANTAR(x, y, { tom: .85, altura: 5.7, raio: 2.1, cor: [72, 112, 52], z }); }
 function redondo(G, x, y, verde) {       // banco redondo de ripas com floreira no meio
   const z = chaoP(x, y), n = 20; obst(x, y, 1.75); G.tronco(x, y, 1.3, 1.36, z - .1, z + .36, n, MAD); G.tronco(x, y, 1.45, 1.45, z + .36, z + .45, n, [164, 116, 72]); G.tronco(x, y, .82, .9, z + .45, z + 1.05, n, MAD); G.tronco(x, y, .94, .94, z + 1.05, z + 1.11, n, MADE); G.tronco(x, y, .82, .82, z + 1.11, z + 1.13, n, [86, 64, 46]);
   for (let i = 0; i < n; i++) { const t = i * 6.283 / n, c = Math.cos(t), s = Math.sin(t); tubo(G, [x + c * 1.33, y + s * 1.33, z], [x + c * 1.38, y + s * 1.38, z + .36], .012, .012, MADE, 3); tubo(G, [x + c * .835, y + s * .835, z + .45], [x + c * .915, y + s * .915, z + 1.05], .012, .012, MADE, 3); }
@@ -271,10 +272,11 @@ function* mobiliario(N, S) {
 }
 
 export const montaCalcadao = ({ chao }) => function* (k) {
+  PLANTAR = k.arvore;
   const t0 = performance.now(); chao0 = chao; BP = k.bateP; sm = 71; LET.length = SENTAR.length = MESAS.length = OBST.length = 0;
   const N = new Obra(0, 0, 0, 0), S = new Obra(0, 0, 0, 0);
   yield* predios(N, S); yield; yield* mobiliario(N, S); yield;
-  k.poe(N); k.troca(46); yield; k.poe(S); k.troca(62);
+  k.poe(N); k.troca(46); yield; k.poe(S); k.troca(62); k.acaba();
   window.calcadao3d = { tri: (N.p.length + S.p.length) / 9, ms: Math.round(performance.now() - t0) };
 };
 

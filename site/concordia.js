@@ -41,7 +41,7 @@ const deque = h => Math.max(h(20, 25.5), h(32.5, 25.5), h(26, 12)) + .14;
 
 const CONC = [162, 159, 151], CONC2 = [132, 129, 122], BRANCO = [236, 236, 232], AZUL = [34, 66, 132], VERDE = [64, 128, 82], ACO = [170, 176, 178], POSTE = [62, 58, 54], MADEIRA = [128, 88, 58], TELHAC = [166, 96, 66], VJ = [44, 56, 70];
 
-export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca, solta }) {
+export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca, solta, arvore: plantar, acaba }) {
   const t0 = performance.now(), { zd, h: H0 } = nivel(chao), Z = (u, v) => H0(u, v) - .11, nova = () => new Obra(OX, OY, ANG, 0);   // z0 = 0: alturas absolutas
   let O = nova(), tris = 0;
   const cx = (u0, u1, v0, v1, z0, z1, cor, m, ct, mt) => O.caixa(u0, u1, v0, v1, z0, z1, cor, m, ct, mt);
@@ -214,9 +214,9 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
   yield;
   for (let i = 0; i < 14; i++) moita(14 + (i % 3) * .8, 22 + i * .75, .42 + (i % 4) * .09, i % 5 ? [58, 104, 42] : [150, 60, 90]);
   yield;
-  for (const [u, v, r] of [[8, 14, 2.2], [13, 16, 2.4], [16.5, 20.5, 1.9], [11, 10.5, 1.7]]) { const z = Z(u, v); O.tronco(u, v, .2, .14, z - .3, z + 2.2, 6, MADEIRA); O.esfera(u, v, z + 2.2 + r * .7, r, [56, 100, 44], .85); O.esfera(u + r * .5, v - r * .3, z + 2 + r * .5, r * .6, [70, 116, 48]); }
+  for (const [u, v, r] of [[8, 14, 2.2], [13, 16, 2.4], [16.5, 20.5, 1.9], [11, 10.5, 1.7]]) plantar(...W(u, v), { tom: .85, altura: 2.2 + 1.65 * r, raio: 1.15 * r, cor: [62, 108, 48], z: Z(u, v) });
   yield;
-  for (let v = 20; v < 56; v += 5.6) { const u = -1.7, z = Z(u, v); O.tronco(u, v, .12, .09, z - .3, z + 2, 5, MADEIRA); O.esfera(u, v, z + 2.7, 1.15, [62, 108, 46], .85); }
+  for (let v = 20; v < 56; v += 5.6) plantar(...W(-1.7, v), { tom: .85, altura: 3.9, raio: 1.2, cor: [66, 112, 48], z: Z(-1.7, v) });
   // muro do lado da rua (piscinas) e divisas
   yield;
   cerca([[-2.8, 13.2], [-2.8, 57.8]], 2.2, 3, 3, 1.4);
@@ -296,7 +296,7 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
   for (const u of [110, 131]) for (const v of [3, 19.4, 36]) poste(u, v, 7.5);
   yield;
   cerca([[108.4, 1], [108.4, 37.6]], 1.2, 3.6, 3); for (let v = 10; v < 31; v += 2.6) O.pol([[136.9, v, Z(136.9, v) + 1.75], [136.9, v + 2.4, Z(136.9, v) + 1.75], [136.9, v + 2.4, Z(136.9, v) + 3], [136.9, v, Z(136.9, v) + 3]], (v / 2.6 | 0) % 2 ? [30, 70, 150] : [44, 130, 190]);
-  tris += O.p.length / 9; yield; poe(O); troca(80); solta();
+  tris += O.p.length / 9; yield; poe(O); troca(80); acaba(); solta();
 
   yield;
   // tira os prédios genéricos do terreno (inclusive o que o levantamento pôs em cima das quadras): marca ladrilhos abaixo do chão, sem colisão
