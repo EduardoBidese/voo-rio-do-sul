@@ -29,6 +29,7 @@ export const MODULOS = {
   z10: ['Z10', () => import('./z10.js')],                    // Eugênio Schneider: Rua Pará
   z13: ['Z13', () => import('./z13.js')],                    // Eugênio Schneider: Rua Ruy Barbosa
   z12: ['Z12', () => import('./z12.js')],                    // Santana: Avenida Oscar Barcelos e Alameda Aristiliano Ramos
+  z24: ['Z24', () => import('./z24.js')],                    // Budag: Rodovia Ingo Hering, Igreja São Francisco de Assis e praças
 };
 
 let ZONAS = [], VIZ = new Map();
