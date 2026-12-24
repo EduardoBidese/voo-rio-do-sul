@@ -19,7 +19,9 @@ export const MODULOS = {
   z02: ['Z02', () => import('./z02.js')],                   // Centro: Avenida 7 de Setembro
   z03: ['Z03', () => import('./z03.js')],                    // Canoas: Rodovia Ingo Hering
   z04: ['Z04', () => import('./z04.js')],                    // Centro: Ruy Barbosa, XV de Novembro, Ponte dos Arcos e elevado
+  z05: ['Z05', () => import('./z05.js')],                    // Centro: Alameda Aristiliano Ramos e ladeiras até a Rua Humaitá
   z06: ['Z06', () => import('./z06.js')],                    // Canoas: Rua Princesa Isabel, pontes pênsil e Waldemar Bornhausen
+  z07: ['Z07', () => import('./z07.js')],                    // Centro e Jardim América: Tiradentes, Nilo Marchi, batalhão
 };
 
 let ZONAS = [], VIZ = new Map();

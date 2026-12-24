@@ -26,6 +26,8 @@ const LUGARES = {
   unidavi:     { nome: 'Unidavi', x: 655, y: -346, dist: 70, alt: 32, az: 170, mira: 9 },
   arcos:       { nome: 'Ponte dos Arcos', x: 362, y: -1643, dist: 85, alt: 30, az: 258, pino: 24 },
   pensil:      { nome: 'Ponte pênsil', x: 245, y: -945, dist: 100, alt: 30, az: 266, pino: 14 },
+  museu:       { nome: 'Museu Histórico', x: 984, y: -852, dist: 44, alt: 22, az: 185, pino: 14 },
+  batalhao:    { nome: '13º Batalhão da PM', x: 1254, y: -800, dist: 85, alt: 24, az: 344, pino: 14 },
   musico:      { nome: 'Vilson, o cantor', x: 707.05, y: -986.18, dist: 2.9, alt: 2, az: 68, perto: 1, mira: .75 },
   catedral:    { nome: 'Catedral São João Batista', x: 745, y: -869, dist: 105, alt: 42, az: 268, pino: 57 },
   urbana:      { nome: 'Unidade Urbana',      x: 1080,  y: -525,  dist: 78,  alt: 30, az: 262, ifc: 1, pino: 33 },
