@@ -442,6 +442,7 @@ function gente(cena, chao, toque) {
   const cx = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
   const corpo = junta([[new THREE.CylinderGeometry(.2, .15, .66, 7).scale(.75, 1, 1).translate(0, 1.16, 0), 0xffffff], [new THREE.SphereGeometry(.13, 8, 6).translate(0, 1.66, 0), 0xc99a78], [cx(.1, .52, .09, 0, 1.18, .25), 0xffffff], [cx(.1, .52, .09, 0, 1.18, -.25), 0xffffff], [cx(.2, .16, .3, 0, .82, 0), 0x2c3444]]), perna = junta([[cx(.12, .8, .12, 0, -.4, 0), 0x2c3444], [cx(.22, .08, .12, .05, -.8, 0), 0x202020]]);
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), T = new THREE.InstancedMesh(corpo, mat, N), Pn = new THREE.InstancedMesh(perna, mat.clone(), N * 2), roupas = [0xb8453c, 0x3d6c9e, 0xe4e0d6, 0x4f8a5a, 0xd9a13c, 0x6a5590, 0x2f3338, 0xc8708a];
+  for (const m of [T, Pn]) m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);   // reenviadas a cada quadro
   // calçadas: 7 de Setembro (dois lados), Bela Aliança, Gemballa
   const TRECHOS = [[541.85,-556.78,661.92,-499.03],[666.22,-508.05,719.38,-616.15],[537.52,-714.1,542.48,-817.0],[626.21,-399.75,669.29,-491.75],[572.25,-847.18,653.15,-806.72],[735.36,-327.33,660.54,-366.57],[540.53,-575.0,545.37,-659.3],[662.15,-802.18,735.35,-766.22],[524.53,-490.4,528.77,-565.3],[670.75,-494.78,735.25,-462.82],[667.02,-812.35,696.58,-874.15],[706.35,-628.82,655.75,-652.98],[719.38,-229.45,694.62,-179.75],[567.24,-430.73,542.26,-472.27]];
   let s = 5; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), P = [];

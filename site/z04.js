@@ -670,6 +670,7 @@ export function* vidaZ04({ cena, chao, remendo, topoPredio, registra }) {
   const m = O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'quadras-fosco', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' }));
   m.castShadow = false; m.frustumCulled = false; m.userData.miudo = 1; cena.add(m);
   const at = m.geometry.attributes.position, V = at.array;
+  at.setUsage(THREE.DynamicDrawUsage);   // reenviado a cada quadro pelas pessoas
   const move = (q, dt) => {
     q.t = (q.t + q.v * dt) % (2 * q.l); const ida = q.t < q.l, d = ida ? q.t : 2 * q.l - q.t, k = d / q.l, ux = (q.b[0] - q.a[0]) / q.l * (ida ? 1 : -1), uy = (q.b[1] - q.a[1]) / q.l * (ida ? 1 : -1), x = q.a[0] + (q.b[0] - q.a[0]) * k, y = q.a[1] + (q.b[1] - q.a[1]) * k, z = q.z ? q.z[0] + (q.z[1] - q.z[0]) * k : chao(x, y) + .1;
     for (let i = 0; i < q.loc.length / 3; i++) { const lx = q.loc[i * 3], lh = q.loc[i * 3 + 1], ly = -q.loc[i * 3 + 2], j = (q.i0 + i) * 3; V[j] = x + lx * ux - ly * uy; V[j + 1] = z + lh; V[j + 2] = -(y + lx * uy + ly * ux); }

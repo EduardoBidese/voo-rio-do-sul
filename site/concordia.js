@@ -403,6 +403,7 @@ function gente(cena, chao, zp, zi) {
     [1, 4, 8, 70, 0, .9, 0], [1, 132, -.2, -24, 0, 1.1, 10], [1, 115, 32.5, 3, -2, 1.5, 0], [1, 126, 23.8, -3, 2, 1.3, 1], [1, 88, 14, 6, 8, 1.8, 0], [1, 94, 26, -5, -7, 1.5, 3],
     [0, 20, 43, 0, 0, 0, .3], [0, 33.6, 4.6, 0, 0, 0, 1.6, .7], [0, 37.5, 1.2, 0, 0, 0, 2.4, .65], [3, 4.5, 24, 3, 2, .35, 0, .65], [3, 8, 30, -2.5, -2, .3, 2, .6], [4, 24.5, 15.8, 0, 0, 0, -.6], [0, 103, 17, 0, 0, 0, 3]];
   const N = G.length, R = new THREE.InstancedMesh(roupa, new THREE.MeshLambertMaterial({ vertexColors: true }), N), B = new THREE.InstancedMesh(corpo, new THREE.MeshLambertMaterial({ vertexColors: true }), N), c = new THREE.Color(), cores = [0xf2f2ec, 0xc04438, 0x2f64a8, 0x3f8f5a, 0xe0a832, 0x7a5aa0, 0x33363c, 0xd46e90];
+  for (const m of [R, B]) m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);   // reenviadas a cada quadro
   G.forEach((p, i) => R.setColorAt(i, c.set(p[0] === 2 ? 0xc99a78 : cores[i % 8])));
   const { h } = nivel(chao), qz = deque(h), M = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), e = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0); let t = 0;
   const poe = () => {

@@ -5,6 +5,7 @@
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { laje, carro, tubo } from './centro.js';
+import { foraCaminho } from './avenidas.js';
 
 // cotas [topo, contorno x,y,...] em metros (contorno anti-horário)
 const P = {8444:[7.9,448.2,-1272.2,455.4,-1271.2,454.2,-1262.4,447,-1263.4], 8445:[22,462,-1242.2,460.4,-1225,439.6,-1227,441.4,-1244.2], 8446:[6.7,448.2,-1213,447,-1209.6,442.4,-1211.2,443.6,-1214.6], 8447:[10.1,441.8,-1209.4,437.6,-1210.8,439.6,-1216.2,443.6,-1214.6],
@@ -570,7 +571,10 @@ export function* vidaZ01({ cena, chao, remendo, topoPredio, registra }) {
   const rotas = []; for (let i = 0; TR.length && i < 34; i++) rotas.push(TR.splice(rn() * TR.length | 0, 1)[0]);
   const ROUPA = [[182, 52, 48], [46, 92, 158], [56, 120, 84], [222, 176, 60], [230, 230, 226], [50, 52, 60], [150, 76, 140], [214, 122, 60]], PELE = [[232, 190, 156], [196, 142, 104], [134, 92, 66], [244, 208, 178]], CAB = [[40, 30, 24], [92, 62, 40], [180, 140, 80], [150, 150, 146], [24, 22, 22]];
   const O = new Obra(0, 0, 0, 0), G = [];
-  for (const [a, b] of rotas) {
+  for (const par of rotas) {
+    // quem andava na avenida alargada passa para a calçada, o caminho inteiro; se lá houver prédio, fica o maior trecho livre
+    let [a, b] = foraCaminho(...par, .7);
+    if (a !== par[0]) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])), p = i => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]; let ini = -1, m = [0, 0]; for (let i = 0; i <= n + 1; i++) { const [x, y] = p(i); if (i <= n && topoPredio(x, y) < chao(x, y) + .4) { if (ini < 0) ini = i; } else if (ini >= 0) { if (i - 1 - ini > m[1] - m[0]) m = [ini, i - 1]; ini = -1; } } if (m[1] - m[0] < 5) continue; [a, b] = [p(m[0]), p(m[1])]; }
     const Q = new Obra(0, 0, 0, 0), c = ROUPA[rn() * ROUPA.length | 0], pe = PELE[rn() * 4 | 0], h = .9 + rn() * .16, pernas = [];
     for (const l of [-1, 1]) { const i0 = Q.p.length / 3; Q.caixa(-.07, .07, l * .1 - .07, l * .1 + .07, 0, .82, [52, 56, 74]); pernas.push([i0, Q.p.length / 3, l]); }
     Q.frusto([-.11, .11, -.18, .18], .8, [-.12, .12, -.23, .23], 1.45, c); for (const l of [-1, 1]) Q.caixa(-.05, .05, l * .27 - .045, l * .27 + .045, .82, 1.42, c);
@@ -581,6 +585,7 @@ export function* vidaZ01({ cena, chao, remendo, topoPredio, registra }) {
   const m = O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'quadras-fosco', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' }));
   m.castShadow = false; m.frustumCulled = false; m.userData.miudo = 1; cena.add(m);
   const at = m.geometry.attributes.position, nat = m.geometry.attributes.normal, V = at.array, N0 = nat.array.slice();
+  at.setUsage(THREE.DynamicDrawUsage); nat.setUsage(THREE.DynamicDrawUsage);   // reenviados a cada quadro pelas pessoas
   // Obra guarda (leste, altura, -norte): no referencial da pessoa x local = V[0] e y local = -V[2]
   const move = (q, dt) => {
     q.t = (q.t + q.v * dt) % (2 * q.l); const ida = q.t < q.l, d = ida ? q.t : 2 * q.l - q.t, ux = (q.b[0] - q.a[0]) / q.l * (ida ? 1 : -1), uy = (q.b[1] - q.a[1]) / q.l * (ida ? 1 : -1), x = q.a[0] + (q.b[0] - q.a[0]) * d / q.l, y = q.a[1] + (q.b[1] - q.a[1]) * d / q.l, z = chao(x, y), fase = q.t * 4.2, n = q.loc.length / 3;
