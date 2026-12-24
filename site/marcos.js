@@ -209,7 +209,12 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
     vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR, uOcB;',
     fCor: `
       vec3 c = pow(vCorM, vec3(2.2)); float dC = distance(vWP, cameraPosition), pt = 1. - smoothstep(25., 160., dC);
-      if (vMat < .5) c *= .90 + .10 * ru3(vWP * vec3(.5, .16, .5)) + pt * .06 * (ru3(vWP * 5.) - .5);
+      if (vMat > 6.5) {   // zona leve (_scripts/leves.mjs): parede com janelas desenhadas, um vão a cada 2,8 m e um andar a cada 3 m
+        vec3 nn = normalize(cross(dFdx(vWP), dFdy(vWP))); float u = dot(vWP.xz, normalize(vec2(-nn.z, nn.x) + 1e-5)) / 2.8, v = vWP.y / 3.;
+        float j = step(.26, fract(u)) * step(fract(u), .74) * step(.34, fract(v)) * step(fract(v), .78);
+        c *= .90 + .10 * ru3(vWP * vec3(.5, .16, .5)); c = mix(c, vec3(.045, .06, .075), mix(j * .8, .17, smoothstep(180., 450., dC)));
+      }
+      else if (vMat < .5) c *= .90 + .10 * ru3(vWP * vec3(.5, .16, .5)) + pt * .06 * (ru3(vWP * 5.) - .5);
       else if (vMat < 1.5) c *= .7 + .6 * h31(floor(vWP * .8));
       else if (vMat < 2.5) { vec3 nn = normalize(cross(dFdx(vWP), dFdy(vWP))); vec2 q = abs(nn.x) > abs(nn.z) ? vWP.zx : vWP.xz; float r = fract(q.x * 3.6), l = fract(q.y * 2.4); c *= .74 + .34 * ru3(vWP * 1.1) + .18 * h21(floor(vec2(q.x * 3.6, q.y * 2.4))); c *= mix(1., (.62 + .55 * sin(r * 3.1416)) * (.72 + .36 * smoothstep(0., .22, l)), pt); }
       else if (vMat < 3.5) { vec2 g = abs(fract(vWP.xz * vec2(.95, .55)) - .5) * 2.; c = mix(c, vec3(.42), step(.93, max(g.x, g.y)) * (1. - smoothstep(120., 500., dC)) * .8); }
@@ -269,6 +274,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
     if (k === 'logo') { const h = (u1 - u0) / (1024 / 290); z1 = z0 + h; } const g = new THREE.BufferGeometry(), q = [w.p(u0, z0, .1), w.p(u1, z0, .1), w.p(u1, z1, .1), w.p(u0, z1, .1)].map(e => w.o.v(e)); if (!VAZADA.has(k)) { w.caixa(u0, u1, z0, z1, 0, .08); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.flat()), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); const m = new THREE.Mesh(g, M[k]); m.receiveShadow = true; m.renderOrder = 1; cena.add(m);
   }
+  kit.material = material;   // zonas.js: as versões leves usam o mesmo sombreador (mesma cor e mesma luz)
   return kit;
 }
 
