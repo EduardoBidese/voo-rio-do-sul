@@ -1,7 +1,7 @@
 """Exporta a cidade 3D (projeto mapa-3d-rio-do-sul) para os arquivos leves do site.
 python -X utf8 _scripts/exportar.py [relevo entorno predios arvores agua fachada ruas fotos horizonte vias malha]   (sem argumento faz tudo)
 Coordenadas: metros, x = leste, y = norte, origem no centro da cena (UTM 22S 633603, 6989862). Arquivos .bin = gzip."""
-import gzip, io, json, math, subprocess, sys, urllib.request
+import gzip, io, json, math, statistics, subprocess, sys, urllib.request
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -51,7 +51,418 @@ def fachadas():
         return melhor
     return raio
 
+AREA_REAL = (-1600, 2800, -2800, 400)      # blocos inteiros dentro da área em que os postes reais foram lidos
+
+def confere(finais):
+    """Contas contra a geometria sem a tabela de traçado (a mesma da main): nenhuma curva em S nova e nenhum desvio acima de 3,5 m fora das exceções nomeadas."""
+    tab = COR.pop("tracado", {})
+    POS0, vs0 = ruas_osm(TIPOS_CONFERE)
+    COR["tracado"] = tab
+    exc = COR.get("excecoes", [])
+    def cadeias(vs, P):
+        linhas = {}
+        for e, nos_, *_ in vs:
+            l = linhas.setdefault(e["id"], []); pts = [(round(float(P[n][0]), 1), round(float(P[n][1]), 1)) for n in nos_]
+            l += [q for q in pts if not l or q != l[-1]]
+        pontas = defaultdict(list)
+        for i, l in linhas.items():
+            for q in (l[0], l[-1]): pontas[q].append(i)
+        feito, saida = set(), []
+        for i in linhas:
+            if i in feito: continue
+            feito.add(i); c = list(linhas[i])
+            for _ in (0, 1):
+                while len(pontas[c[-1]]) == 2:
+                    j = next((j for j in pontas[c[-1]] if j not in feito), None)
+                    if j is None: break
+                    feito.add(j); l = linhas[j]; c += l[1:] if l[0] == c[-1] else l[::-1][1:]
+                c.reverse()
+            saida.append(c)
+        return saida
+    def esses(cadeias_):
+        achados = []
+        for c in cadeias_:
+            g_ = []; s = 0.0
+            for i in range(1, len(c) - 1):
+                s += math.dist(c[i - 1], c[i])
+                t = math.atan2(c[i + 1][1] - c[i][1], c[i + 1][0] - c[i][0]) - math.atan2(c[i][1] - c[i - 1][1], c[i][0] - c[i - 1][0])
+                t = math.degrees((t + math.pi) % (2 * math.pi) - math.pi)
+                if g_ and s - g_[-1][0] < 3 and t * g_[-1][1] >= 0: g_[-1] = [s, g_[-1][1] + t, c[i]]
+                else: g_.append([s, t, c[i]])
+            g_ = [q for q in g_ if 25 < abs(q[1]) < 150]
+            achados += [a[2] for a, b in zip(g_, g_[1:]) if a[1] * b[1] < 0 and b[0] - a[0] < 25]
+        return achados
+    C, C0 = cadeias(finais[1], finais[0]), cadeias(vs0, POS0)
+    s0 = esses(C0); novas = [q for q in esses(C) if all(math.dist(q, a) > 20 for a in s0)]
+    grade = defaultdict(list)
+    for c in C0:
+        for a, b in zip(c, c[1:]):
+            for i in range(int(min(a[0], b[0]) // 50) - 1, int(max(a[0], b[0]) // 50) + 2):
+                for j in range(int(min(a[1], b[1]) // 50) - 1, int(max(a[1], b[1]) // 50) + 2): grade[i, j].append((a, b))
+    def dist(p):
+        m = 1e9
+        for a, b in grade.get((int(p[0] // 50), int(p[1] // 50)), []):
+            dx, dy = b[0] - a[0], b[1] - a[1]; t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+            m = min(m, math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t))
+        return m
+    longe = []
+    for c in C:
+        for a, b in zip(c, c[1:]):
+            n = max(1, int(math.dist(a, b) // 4))
+            for k in range(n):
+                p = (a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n)
+                v = dist(p)
+                if v > 3.55 and not any(math.dist(p, (x, y)) <= r for x, y, r, _ in exc): longe.append((round(p[0]), round(p[1]), round(min(v, 99), 1)))
+    print(f"conferência contra a geometria sem traçado: curvas em S novas {len(novas)}, pontos a mais de 3,5 m {len(longe)}")
+    for q in novas[:60]: print("  S em", round(q[0]), round(q[1]))
+    for q in longe[:60]: print("  longe em", q)
+    F, B_ = trechos(finais[0], finais[1]), trechos(POS0, vs0)
+    fechados = []
+    lados = pares(POS0, B_)
+    por_base, por_fim = defaultdict(list), defaultdict(list)
+    for q in B_: por_base[q[0]].append(q)
+    for q in F: por_fim[q[0]].append(q)
+    for i, j in lados:
+        a, b = B_[i], B_[j]; m = ((POS0[a[2]][0] + POS0[a[3]][0]) / 2, (POS0[a[2]][1] + POS0[a[3]][1]) / 2)
+        if not por_fim[a[0]] or not por_fim[b[0]]: continue
+        g0 = vao_em(POS0, do_lado(POS0, por_base[a[0]], m, 16) or [a], do_lado(POS0, por_base[b[0]], m, 40) or [b], m)
+        g1 = vao_em(finais[0], do_lado(finais[0], por_fim[a[0]], m, 22) or por_fim[a[0]], do_lado(finais[0], por_fim[b[0]], m, 46) or por_fim[b[0]], m)
+        if g1 < g0 - .5: fechados.append((round(m[0]), round(m[1]), round(g0 - g1, 1)))
+    def degraus(P_, S_):
+        o = []
+        for i, j, _ in vizinhos(P_, S_):
+            if abs(S_[i][4] - S_[j][4]) > 1.5: n = ({S_[i][2], S_[i][3]} & {S_[j][2], S_[j][3]}).pop(); o.append(P_[n])
+        return o
+    d0 = degraus(POS0, B_); degr = [p for p in degraus(finais[0], F) if all(math.dist(p, q) > 15 for q in d0)]
+    def ligados(vs_):
+        o = defaultdict(set)
+        for e, nos_, *_ in vs_:
+            for n in nos_: o[n].add(e["id"])
+        return o
+    lf = ligados(finais[1]); soltas = [POS0[n] for n, l in ligados(vs0).items() if n >= 0 and len(l) > 1 and not l <= lf.get(n, set())]
+    cad = defaultdict(list)
+    for e, nos_, *_ in vs0: cad[e["id"]] += [POS0[n] for n in nos_]
+    rapidas = []
+    for e, nos_, *_ in finais[1]:
+        c = cad[e["id"]]; ant = None
+        for n in nos_:
+            p = finais[0][n]; d_ = min((math.dist(p, perto_seg(p, a, b)) for a, b in zip(c, c[1:]) if a != b), default=0)
+            if ant and abs(d_ - ant[0]) > .1 * math.dist(p, ant[1]) + .35: rapidas.append((round(p[0]), round(p[1]), round(abs(d_ - ant[0]), 1)))
+            ant = (d_, p)
+    print(f"  pares de pista com o vão fechado {len(fechados)}, degraus de largura novos {len(degr)} (da base {len(d0)}), ligações perdidas {len(soltas)}, deslocamento que varia depressa {len(rapidas)}")
+    for q in fechados[:12]: print("  vão fechado em", q)
+    for q in degr[:12]: print("  degrau em", round(q[0]), round(q[1]))
+    for q in soltas[:12]: print("  soltou em", round(q[0]), round(q[1]))
+    for q in rapidas[:12]: print("  varia depressa em", q)
+    return len(novas) + len(longe) + len(fechados) + len(degr) + len(soltas) + len(rapidas)
+
+TIPOS_CONFERE = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service", "pedestrian", "track", "trunk_link", "primary_link", "secondary_link", "tertiary_link"}
+
+def larg_de(e, medida):
+    w = medida or largura(e["tags"], LARGURAS[e["tags"]["highway"]])
+    try: w = min(14, max(3, float(e["tags"]["width"])))
+    except (KeyError, ValueError): pass
+    return w
+
+LARGURAS = dict(trunk=11, primary=10, secondary=10, tertiary=9, unclassified=7.5, residential=7.5, living_street=7.5, service=4.5, pedestrian=5, track=3, trunk_link=6, primary_link=6, secondary_link=6.5, tertiary_link=6)
+
+def parada(t):
+    """ponta de ponte, túnel, rampa, elevado e rotatória não se movem"""
+    return t.get("bridge", "no") != "no" or t.get("tunnel", "no") != "no" or t.get("layer", "0") != "0" or t.get("junction") in ("roundabout", "circular") or t["highway"].endswith("_link") or "Elevado" in t.get("name", "")
+
+def trechos(P, vs):
+    """[[id da via, elemento, nó, nó, largura]] de uma versão das ruas"""
+    return [[e["id"], e, a, b, larg_de(e, w)] for e, nos, w, *_ in vs for a, b in zip(nos, nos[1:]) if a != b and math.dist(P[a], P[b]) > .05]
+
+def vizinhos(P, S):
+    """pares de trechos que se continuam (mesma via ou mesma rua quase em linha, ou só os dois no nó): (i, j, degrau admitido)"""
+    no = defaultdict(list)
+    for i, s in enumerate(S): no[s[2]].append((i, s[3])); no[s[3]].append((i, s[2]))
+    saida = []
+    for n, l in no.items():
+        for k, (i, a) in enumerate(l):
+            for j, b in l[k + 1:]:
+                u = (P[a][0] - P[n][0], P[a][1] - P[n][1]); v = (P[b][0] - P[n][0], P[b][1] - P[n][1]); c = (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v) or 1)
+                nome = S[i][1]["tags"].get("name")
+                if S[i][0] == S[j][0]: saida.append((i, j, .5))
+                elif len(l) == 2 or (nome and nome == S[j][1]["tags"].get("name") and c < -.7): saida.append((i, j, 1.5))
+    return saida
+
+def pares(P, S):
+    """pistas separadas (mãos opostas lado a lado): [(trecho, trecho do outro lado)]"""
+    grade = defaultdict(list)
+    mao = [s[1]["tags"].get("oneway") == "yes" and not s[1]["tags"]["highway"].endswith("_link") and s[1]["tags"]["highway"] != "service" for s in S]
+    for i, s in enumerate(S):
+        if mao[i]: m = ((P[s[2]][0] + P[s[3]][0]) / 2, (P[s[2]][1] + P[s[3]][1]) / 2); grade[int(m[0] // 40), int(m[1] // 40)].append(i)
+    saida = []
+    for i, s in enumerate(S):
+        if not mao[i]: continue
+        a, b = P[s[2]], P[s[3]]; m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); l = math.dist(a, b); u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l); melhor = None
+        for gx in range(int(m[0] // 40) - 1, int(m[0] // 40) + 2):
+            for gy in range(int(m[1] // 40) - 1, int(m[1] // 40) + 2):
+                for j in grade.get((gx, gy), []):
+                    if S[j][0] == s[0]: continue
+                    c, d = P[S[j][2]], P[S[j][3]]; lj = math.dist(c, d)
+                    if (u[0] * (d[0] - c[0]) + u[1] * (d[1] - c[1])) / lj > -.9: continue
+                    q = perto_seg(m, c, d); v = math.dist(m, q); ao_longo = abs((q[0] - m[0]) * u[0] + (q[1] - m[1]) * u[1])
+                    if 3 < v < 30 and ao_longo < 3 and (melhor is None or v < melhor[0]): melhor = (v, j)
+        if melhor: saida.append((i, melhor[1]))
+    return saida
+
+def perto_seg(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]; t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+    return a[0] + dx * t, a[1] + dy * t
+
+def vao(P, s, o):
+    """vão entre duas pistas: do meio do trecho ao outro, descontadas as meias larguras"""
+    m = ((P[s[2]][0] + P[s[3]][0]) / 2, (P[s[2]][1] + P[s[3]][1]) / 2)
+    return math.dist(m, perto_seg(m, P[o[2]], P[o[3]])) - (s[4] + o[4]) / 2
+
+def vao_em(P, A, B, m):
+    """vão no ponto m: do ponto da pista A mais perto de m até a pista B, descontadas as meias larguras"""
+    def perto(l, p): return min(((math.dist(p, q), q, s[4]) for s in l for q in (perto_seg(p, P[s[2]], P[s[3]]),)), key=lambda v: v[0])
+    _, qa, wa = perto(A, m); d, _, wb = perto(B, qa)
+    return d - (wa + wb) / 2
+
+def do_lado(P, S, m, raio=30):
+    """por via, os trechos a menos de `raio` do ponto"""
+    return [s for s in S if math.dist(m, perto_seg(m, P[s[2]], P[s[3]])) < raio]
+
+def regras():
+    """A tabela de traçado é só o alvo. O que vale é a geometria sem ela mais um deslocamento que cumpre as regras:
+    no máximo 3,4 m; varia no máximo 1 m a cada 10 m; zero em ponte, túnel, rampa, elevado, rotatória e em cruzamento cuja outra via não se move;
+    o vão entre pistas separadas não fecha; a largura muda aos poucos; o que ligava continua ligando (os nós são os mesmos)."""
+    tab = COR.pop("tracado"); P0, vs0 = ruas_cru(TIPOS_CONFERE); COR["tracado"] = tab; P1, vs1 = ruas_cru(TIPOS_CONFERE)
+    voltar = COR.get("voltar", [])
+    volta = lambda p: any(math.dist(p, (x, y)) <= r for x, y, r, _ in voltar)
+    alvo = defaultdict(list)
+    for e, nos, w, cal in vs1:
+        if str(e["id"]) in tab and len(nos) > 1: alvo[e["id"]].append(([P1[n] for n in nos], w, cal))
+    P = dict(P0); novo = min(min(P), 0) - 1
+    S = []      # trechos [id, elemento, nó, nó, largura, calçada]
+    for e, nos, w, cal in vs0:
+        mexe = e["id"] in alvo
+        for a, b in zip(nos, nos[1:]):
+            if a == b: continue
+            k = max(1, math.ceil(math.dist(P[a], P[b]) / 4)) if mexe else 1; ant = a
+            for j in range(1, k + 1):
+                if j < k: n = novo; novo -= 1; P[n] = (P[a][0] + (P[b][0] - P[a][0]) * j / k, P[a][1] + (P[b][1] - P[a][1]) * j / k)
+                else: n = b
+                if math.dist(P[ant], P[n]) > .05 or j == k: S.append([e["id"], e, ant, n, larg_de(e, w), cal])
+                ant = n
+    ids = list(P); IX = {n: i for i, n in enumerate(ids)}; N = len(ids); X = np.array([P[n] for n in ids], float)
+    das = defaultdict(set); viz = defaultdict(set)
+    for wid, e, a, b, *_ in S: das[a].add(wid); das[b].add(wid); viz[a].add(b); viz[b].add(a)
+    parados = {n for wid, e, a, b, *_ in S if parada(e["tags"]) or wid not in alvo for n in (a, b)}
+    # deslocamento medido (perpendicular) e largura da tabela
+    normais = defaultdict(list); W0 = np.array([s[4] for s in S], float); W = W0.copy(); C = [s[5] for s in S]
+    def mais_perto(wid, p):
+        melhor = None
+        for pts, w, cal in alvo[wid]:
+            for a, b in zip(pts, pts[1:]):
+                q = perto_seg(p, a, b); v = math.dist(p, q)
+                if melhor is None or v < melhor[0]: melhor = (v, q, w, cal)
+        return melhor
+    for i, (wid, e, a, b, *_) in enumerate(S):
+        if wid not in alvo: continue
+        l = math.dist(P[a], P[b]) or 1; n_ = (-(P[b][1] - P[a][1]) / l, (P[b][0] - P[a][0]) / l)
+        for no in (a, b):
+            m = mais_perto(wid, P[no])
+            if m and m[0] <= 14: normais[no].append((n_, (m[1][0] - P[no][0]) * n_[0] + (m[1][1] - P[no][1]) * n_[1]))
+        m = mais_perto(wid, ((P[a][0] + P[b][0]) / 2, (P[a][1] + P[b][1]) / 2))
+        if m and m[0] <= 14 and not parada(e["tags"]): W[i] = min(m[2], W0[i] + 1.5); C[i] = m[3]
+    T = np.zeros((N, 2)); peso = np.zeros(N)
+    for no, l in normais.items():
+        A = np.eye(2) * .04; v = np.zeros(2)
+        for n_, d_ in l: A += np.outer(n_, n_); v += np.array(n_) * d_
+        t = np.linalg.solve(A, v); i = IX[no]
+        if np.linalg.norm(t) > 3.6: t *= 0
+        T[i] = t; x, y = X[i]; peso[i] = 1.2 if 1360 <= x <= 2700 and -340 <= y <= 200 else .15
+    # cruzamento em que a outra via não se move: ali o deslocamento é zero
+    def anda(no, wid, dist=30):
+        visto, fila, val = {no}, [(no, 0.0)], []
+        while fila:
+            n, s = fila.pop()
+            for m in viz[n]:
+                if m in visto or wid not in das[m]: continue
+                t = s + math.dist(P[n], P[m]); visto.add(m); val.append(np.linalg.norm(T[IX[m]]))
+                if t < dist: fila.append((m, t))
+        return sum(val) / len(val) if val else 0
+    for no, w_ in das.items():
+        if len(w_) < 2 or len(viz[no]) < 3: continue
+        t = T[IX[no]]
+        for wid in w_:      # a outra via só "se mexeria" se o deslocamento fosse de lado para ela; ao longo dela, o nó apenas desliza
+            if anda(no, wid) >= .5: continue
+            for m in viz[no]:
+                if wid not in das[m]: continue
+                u = (P[m][0] - P[no][0], P[m][1] - P[no][1]); l = math.hypot(*u) or 1
+                if abs(t[0] * u[1] - t[1] * u[0]) / l > 1: parados.add(no)
+    livre = np.array([n not in parados and not volta(P[n]) for n in ids])
+    for i, (wid, e, a, b, *_) in enumerate(S):
+        if volta(P[a]) or volta(P[b]): W[i] = W0[i]
+    Ei = np.array([IX[n] for n in ids for m in viz[n]]); Ej = np.array([IX[m] for n in ids for m in viz[n]])
+    El = np.maximum(np.linalg.norm(X[Ei] - X[Ej], axis=1), .5); w_ = 4 / np.maximum(El, 2); lim = .095 * El
+    sw = peso + np.bincount(Ei, w_, N); D = np.where(livre[:, None], T, 0.0)
+    for _ in range(1500):
+        s = peso[:, None] * T + np.stack([np.bincount(Ei, w_ * D[Ej, k], N) for k in (0, 1)], 1)
+        D = np.where(livre[:, None], .3 * D + .7 * s / np.maximum(sw, 1e-9)[:, None], 0.0)
+    D *= np.minimum(1, 3.4 / np.maximum(np.linalg.norm(D, axis=1), 1e-9))[:, None]
+    metade = [(i, j, l) for i, j, l in zip(Ei.tolist(), Ej.tolist(), lim.tolist()) if i < j]
+    def amarra():      # limite de variação: o maior dos dois se aproxima do menor, até ninguém passar
+        for _ in range(400):
+            dif = np.linalg.norm(D[Ei] - D[Ej], axis=1); ruins = np.flatnonzero((dif > lim + 1e-3) & (Ei < Ej))
+            if not len(ruins): return
+            for k in ruins:
+                i, j = Ei[k], Ej[k]
+                if (D[i] ** 2).sum() < (D[j] ** 2).sum(): i, j = j, i
+                v = D[i] - D[j]; L = math.hypot(*v)
+                if L > lim[k]: D[i] = D[j] + v * (lim[k] / L)
+    por_via = defaultdict(list)
+    for i, v in enumerate(S): por_via[v[0]].append(i)
+    viz_t = vizinhos(P, S); mexivel = [wid in alvo and not parada(e["tags"]) for wid, e, *_ in S]
+    def alisa():
+        for _ in range(200):
+            mudou = False
+            for i, j, l in viz_t:
+                if W[i] < W[j]: i, j = j, i
+                if W[i] - W[j] > l + 1e-6:
+                    if mexivel[i]: W[i] = W[j] + l; mudou = True
+                    elif mexivel[j]: W[j] = W[i] - l; mudou = True
+            if not mudou: return
+    Sb = [s[:4] + [w] for s, w in zip(S, W0)]
+    lados = []
+    for i, j in pares(P, Sb):
+        m = ((P[S[i][2]][0] + P[S[i][3]][0]) / 2, (P[S[i][2]][1] + P[S[i][3]][1]) / 2)
+        A = [k for k in (por_via[S[i][0]]) if math.dist(m, perto_seg(m, P[S[k][2]], P[S[k][3]])) < 16]
+        B = [k for k in (por_via[S[j][0]]) if math.dist(m, perto_seg(m, P[S[k][2]], P[S[k][3]])) < 40]
+        lados.append((m, A, B, vao_em(P, [Sb[k] for k in A], [Sb[k] for k in B], m)))
+    amarra(); alisa()
+    for volta_ in range(14):
+        Q = {n: (X[k, 0] + D[k, 0], X[k, 1] + D[k, 1]) for k, n in enumerate(ids)}
+        agora = lambda l: [S[k][:4] + [math.floor(W[k] * 2 + .5) / 2] for k in l]
+        ruins = [(A, B) for m, A, B, g in lados if vao_em(Q, agora(A), agora(B), m) < g - .4]
+        if not ruins: break
+        for A, B in ruins:
+            for k in A + [k for k in B if math.dist(Q[S[k][2]], Q[S[A[0]][2]]) < 25]:
+                if W[k] > W0[k]: W[k] = W0[k]
+                elif volta_ > 1:
+                    for n in S[k][2:4]: D[IX[n]] *= 0 if volta_ > 8 else .6
+                if volta_ > 6 and mexivel[k]: W[k] = max(3, min(W[k], W0[k]) - .5)
+        amarra(); alisa()
+    Q = {n: (float(X[k, 0] + D[k, 0]), float(X[k, 1] + D[k, 1])) for k, n in enumerate(ids)}
+    # prédio encostado na pista: estreita até 1,5 m, se isso bastar para livrar (estreitar não fecha vão nem cria curva)
+    c_ = np.load(FONTE / "foto.npz"); n_ = c_["n"]; P_ = c_["P"]; off = np.r_[0, np.cumsum(n_)]
+    grade = defaultdict(list)
+    for i, v in enumerate(S):
+        a, b = Q[v[2]], Q[v[3]]
+        for gx in range(int(min(a[0], b[0]) // 12), int(max(a[0], b[0]) // 12) + 1):
+            for gy in range(int(min(a[1], b[1]) // 12), int(max(a[1], b[1]) // 12) + 1): grade[gx, gy].append(i)
+    cede = {}
+    for k in range(len(n_)):
+        r = P_[off[k]:off[k + 1]]; x0, y0 = r[0]
+        if len(r) < 3 or not any((int(x0 // 12) + i, int(y0 // 12) + j) in grade for i in range(-6, 7) for j in range(-6, 7)): continue
+        dentro_ = {}
+        for a, b in zip(r, np.roll(r, -1, axis=0)):
+            m = max(1, int(math.dist(a, b) // 1.2))
+            for t in range(m):
+                q = (a[0] + (b[0] - a[0]) * t / m, a[1] + (b[1] - a[1]) * t / m); gx, gy = int(q[0] // 12), int(q[1] // 12)
+                for i in {i for u in (-1, 0, 1) for v_ in (-1, 0, 1) for i in grade.get((gx + u, gy + v_), ())}:
+                    pen = (math.floor(W[i] * 2 + .5) / 2) / 2 - math.dist(q, perto_seg(q, Q[S[i][2]], Q[S[i][3]]))
+                    if pen > .3 and pen > dentro_.get(i, 0): dentro_[i] = pen
+        novas_ = {}
+        for i, pen in dentro_.items():
+            w = math.floor(W[i] * 2 + .5) / 2; nw = math.floor((w - 2 * (pen - .28)) * 2) / 2; h = S[i][1]["tags"]["highway"]
+            if not mexivel[i] or w - nw > 1.5 or nw < min(w, 3.5 if h in ("service", "pedestrian", "track") else 5.5): break
+            novas_[i] = nw
+        else:
+            for i, nw in novas_.items(): cede[i] = min(nw, cede.get(i, 99))
+    for i, nw in cede.items(): W[i] = min(W[i], nw)
+    alisa()
+    # um pedaço por (largura de meio metro, calçada)
+    por = defaultdict(list)
+    for i, s in enumerate(S): por[s[0]].append(i)
+    def enxuga(nos):
+        if len(nos) < 3: return nos
+        a, b = Q[nos[0]], Q[nos[-1]]; l = math.dist(a, b) or 1
+        d_ = [abs((Q[n][0] - a[0]) * (b[1] - a[1]) - (Q[n][1] - a[1]) * (b[0] - a[0])) / l for n in nos[1:-1]]; k = max(range(len(d_)), key=d_.__getitem__) + 1
+        return [nos[0], nos[-1]] if d_[k - 1] < .12 else enxuga(nos[:k + 1])[:-1] + enxuga(nos[k:])
+    def limpa(nos):
+        saida_, ini = [nos[0]], 0
+        for i in range(1, len(nos)):
+            if nos[i] >= 0 or i == len(nos) - 1: saida_ += enxuga(nos[ini:i + 1])[1:]; ini = i
+        return saida_
+    saida, feitas = [], set()
+    for e, nos, w, cal in vs0:
+        if e["id"] not in alvo: saida.append((e, nos, w, cal)); continue
+        if e["id"] in feitas: continue
+        feitas.add(e["id"]); l = por[e["id"]]; h = e["tags"]["highway"]
+        ws = [math.floor(W[i] * 2 + .5) / 2 for i in l]
+        cs = [C[i] for i in l]; cs = [statistics.median_low(cs[max(0, k - 5):k + 6]) for k in range(len(cs))]
+        if h == "service": cs = [0] * len(cs)
+        elif h in ("primary", "secondary", "tertiary", "residential", "unclassified", "living_street"): cs = [1.0 if v <= 5 and c < .8 else c for c, v in zip(cs, ws)]
+        pedacos = []
+        for i, v, c in zip(l, ws, cs):
+            a, b = S[i][2], S[i][3]
+            if pedacos and pedacos[-1][1] == v and pedacos[-1][2] == c and pedacos[-1][0][-1] == a: pedacos[-1][0].append(b)
+            else: pedacos.append([[a, b], v, c])
+        saida += [(e, limpa(nos_), v, c) for nos_, v, c in pedacos]
+    # o que sobrou de degrau depois de enxugar os pontos: o pedaço mais largo cede
+    Sb_ = trechos(P, vs0); de_base = []
+    for i, j, _ in vizinhos(P, Sb_):
+        if abs(Sb_[i][4] - Sb_[j][4]) > 1.5: de_base.append(P[({Sb_[i][2], Sb_[i][3]} & {Sb_[j][2], Sb_[j][3]}).pop()])
+    for _ in range(20):
+        F = []
+        for k, (e, nos, w, cal) in enumerate(saida): F += [t_ + [k] for t_ in trechos(Q, [(e, nos, w, cal)])]
+        mudou = False
+        for i, j, _lim in vizinhos(Q, F):
+            if F[i][4] < F[j][4]: i, j = j, i
+            if F[i][4] - F[j][4] <= 1.5: continue
+            n = ({F[i][2], F[i][3]} & {F[j][2], F[j][3]}).pop()
+            if any(math.dist(Q[n], q) <= 15 for q in de_base): continue
+            for quem, v in ((F[i], F[j][4] + 1.5), (F[j], F[i][4] - 1.5)):
+                if quem[0] in alvo and not parada(quem[1]["tags"]):
+                    e, nos, w, cal = saida[quem[5]]; saida[quem[5]] = (e, nos, v, cal); mudou = True; break
+        if not mudou: break
+    return Q, saida
+
+def ajusta(P, saida, tipos):
+    """acertos pontuais vistos na ortofoto: estreita ou desloca uma via perto de um ponto ([via, x, y, raio, largura, dx, dy]) e acrescenta as que faltam no mapa"""
+    novo = -10 ** 9
+    for via, x, y, r, larg, dx, dy, _ in COR.get("ajustes", []):
+        mexidos = set(); fim = []
+        for e, nos, w, cal in saida:
+            if e["id"] != via or all(math.dist((x, y), perto_seg((x, y), P[a], P[b])) >= r for a, b in zip(nos, nos[1:])): fim.append((e, nos, w, cal)); continue
+            d_ = [nos[0]]
+            for a, b in zip(nos, nos[1:]):
+                k = max(1, math.ceil(math.dist(P[a], P[b]) / 3))
+                for j in range(1, k): P[novo] = (P[a][0] + (P[b][0] - P[a][0]) * j / k, P[a][1] + (P[b][1] - P[a][1]) * j / k); d_.append(novo); novo -= 1
+                d_.append(b)
+            pedacos = []
+            for a, b in zip(d_, d_[1:]):
+                dist = math.dist((x, y), ((P[a][0] + P[b][0]) / 2, (P[a][1] + P[b][1]) / 2)); v = w
+                if larg and dist < r: v = min(larg_de(e, w), math.floor((larg + max(0, dist - r / 2) * .5) * 2) / 2)
+                if pedacos and pedacos[-1][1] == v: pedacos[-1][0].append(b)
+                else: pedacos.append([[a, b], v])
+            mexidos.update(d_); fim += [(e, n_, v, cal) for n_, v in pedacos]
+        saida = fim
+        for n in mexidos:
+            f = max(0, min(1, (r - math.dist((x, y), P[n])) / (r / 2)))
+            if f: P[n] = (P[n][0] + dx * f, P[n][1] + dy * f)
+    for k, (h, larg, pts, _) in enumerate(COR.get("novas", [])):
+        if h not in tipos: continue
+        nos = []
+        for q in pts: P[novo] = tuple(q); nos.append(novo); novo -= 1
+        saida.append(({"type": "way", "id": -1 - k, "tags": {"highway": h}, "nodes": nos}, nos, larg, 0))
+    return P, saida
+
+FEITO = []
 def ruas_osm(tipos):
+    if not COR.get("tracado"): return ajusta(*ruas_cru(tipos), tipos)
+    if not FEITO: FEITO.append(regras())
+    Q, saida = FEITO[0]
+    return ajusta(dict(Q), [v for v in saida if v[0]["tags"]["highway"] in tipos], tipos)
+
+def ruas_cru(tipos):
     """vias do OSM com as correções: ({nó: (x, y)}, [(elemento, [nós], largura medida ou None)]).
     As avenidas largas não são simétricas em volta do eixo do mapa: cada meia pista para a 1,5 m da parede mais próxima (o eixo se desloca; faltando espaço, estreita)."""
     from rasterio.warp import transform
@@ -63,10 +474,15 @@ def ruas_osm(tipos):
             if i not in pos: pos[i] = (q["lon"], q["lat"]); ids.append(i)
     X, Y = transform("EPSG:4326", "EPSG:32722", [pos[i][0] for i in ids], [pos[i][1] for i in ids])
     pos = {i: (a - CX, b - CY) for i, a, b in zip(ids, X, Y)}
+    for e in vs:      # acesso que acaba dentro de um prédio: a ponta recua
+        m = COR.get("aparar", {}).get(str(e["id"]))
+        if m:
+            a, b = pos[e["nodes"][-2]], pos[e["nodes"][-1]]; f = max(0, 1 - m / math.dist(a, b)); pos[e["nodes"][-1]] = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+    TRAC = COR.get("tracado", {})
     raio = fachadas(); desvio = defaultdict(list); largas = {}; novo = -1
     for e in vs:
         t = e["tags"]
-        if t.get("name") not in COR["largura"]["nomes"] or t.get("lanes") not in COR["largura"]["por_faixas"] or t.get("bridge", "no") != "no" or t.get("tunnel", "no") != "no": continue
+        if str(e["id"]) in TRAC or t.get("name") not in COR["largura"]["nomes"] or t.get("lanes") not in COR["largura"]["por_faixas"] or t.get("bridge", "no") != "no" or t.get("tunnel", "no") != "no": continue
         W_ = largura(t, 10)
         nos = [e["nodes"][0]]
         for a, b in zip(e["nodes"], e["nodes"][1:]):
@@ -104,14 +520,22 @@ def ruas_osm(tipos):
         return saida_
     saida = []
     for e in vs:
-        if e["id"] not in largas: saida.append((e, e["nodes"], None)); continue
+        if str(e["id"]) in TRAC:      # traçado, largura e calçada medidos na faixa pública (entre as quadras da prefeitura)
+            for w_, cal, pts in TRAC[str(e["id"])]:
+                nos = []
+                for no, x, y in pts:
+                    if not no: no = novo; novo -= 1
+                    pos[no] = (x, y); nos.append(no)
+                saida.append((e, nos, w_, 0 if t["highway"] == "service" else cal))      # acesso e pátio não têm calçada
+            continue
+        if e["id"] not in largas: saida.append((e, e["nodes"], None, 0)); continue
         nos, larg = largas[e["id"]]; pedacos = []      # um pedaço por largura (meio metro); pedaço com menos de 15 m se junta ao vizinho, na menor largura
         for i in range(len(nos) - 1):
             w_ = math.floor(min(larg[i], larg[i + 1]) * 2) / 2; l = math.dist(pos[nos[i]], pos[nos[i + 1]])
             if pedacos and (pedacos[-1][2] == w_ or pedacos[-1][3] < 15 and abs(pedacos[-1][2] - w_) <= 1.5): q = pedacos[-1]; q[1] = i + 1; q[2] = min(q[2], w_); q[3] += l
             else: pedacos.append([i, i + 1, w_, l])
         while len(pedacos) > 1 and pedacos[-1][3] < 15 and abs(pedacos[-1][2] - pedacos[-2][2]) <= 1.5: f = pedacos.pop(); q = pedacos[-1]; q[1] = f[1]; q[2] = min(q[2], f[2]); q[3] += f[3]
-        for i, j, w_, _ in pedacos: saida.append((e, limpa(nos[i:j + 1]), w_))
+        for i, j, w_, _ in pedacos: saida.append((e, limpa(nos[i:j + 1]), w_, 0))
     return pos, saida
 
 def grava(nome, *partes):
@@ -239,7 +663,7 @@ if "vias" in fazer:      # ruas com largura em volta dos pontos marcados: o site
     POS, vs = ruas_osm(LARG); vs = [v for v in vs if "bridge" not in v[0]["tags"]]
     for nome, (cx, cy, m) in AREAS.items():
         l = []
-        for e, nos_, medida in vs:
+        for e, nos_, medida, _ in vs:
             t = e["tags"]; X = np.array([POS[i][0] for i in nos_]); Y = np.array([POS[i][1] for i in nos_])
             if X.max() < cx - m or X.min() > cx + m or Y.max() < cy - m or Y.min() > cy + m: continue
             piso = 1 if t.get("surface") in ("sett", "paving_stones", "pebblestone", "cobblestone") else 2 if t.get("surface") in ("unpaved", "gravel", "dirt", "ground", "compacted") else 0
@@ -259,7 +683,7 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
     TIPOS = list(LARGM); GRANDE = ("trunk", "primary", "secondary", "tertiary")
     pos, vs = ruas_osm(LARGM)
     W = []
-    for e, nos_, medida in vs:
+    for e, nos_, medida, cal in vs:
         t = e["tags"]; h = t["highway"]; s = t.get("surface")
         piso = 1 if s in ("sett", "paving_stones", "pebblestone", "cobblestone") else 2 if s in ("unpaved", "gravel", "dirt", "ground", "compacted", "fine_gravel", "earth") or h == "track" else 0
         larg = medida or largura(t, LARGM[h])
@@ -269,7 +693,7 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
         if t.get("oneway") == "yes" or t.get("junction") == "roundabout":
             try: mao = max(1, min(5, int(t["lanes"])))
             except (KeyError, ValueError): mao = 2 if h in GRANDE[:3] and larg >= 9 else 1
-        W.append(dict(n=nos_, p=[pos[i] for i in nos_], h=h, w=larg, piso=piso, mao=mao, nome=t.get("name"), ar=1 if ("bridge" in t and t["bridge"] != "no") or ("tunnel" in t and t["tunnel"] != "no") else 0, rot=t.get("junction") == "roundabout"))
+        W.append(dict(id=e["id"], n=nos_, p=[pos[i] for i in nos_], cal=cal, h=h, w=larg, piso=piso, mao=mao, nome=t.get("name"), ar=1 if ("bridge" in t and t["bridge"] != "no") or ("tunnel" in t and t["tunnel"] != "no") else 0, rot=t.get("junction") == "roundabout"))
     braços = defaultdict(list)          # nó -> [(via, índice, vizinho)]
     for k, w in enumerate(W):
         for i, no in enumerate(w["n"]):
@@ -280,6 +704,13 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
     from scipy.spatial import cKDTree
     c_ = np.load(FONTE / "foto.npz"); n_ = c_["n"]; off = np.r_[0, np.cumsum(n_)[:-1]]; cen = np.add.reduceat(c_["P"], off) / n_[:, None]; arv = cKDTree(cen)
     urbano = lambda a, b: len(arv.query_ball_point(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 60)) >= 3
+    tab_ = COR.pop("tracado", {}); pos0, vs0 = ruas_osm(LARGM); COR["tracado"] = tab_
+    urbanos = defaultdict(list)
+    for e, nos_, *_ in vs0:
+        if str(e["id"]) not in tab_: continue
+        for i, j in zip(nos_, nos_[1:]):
+            a, b = pos0[i], pos0[j]
+            if urbano(a, b): urbanos[e["id"]].append((((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), math.dist(a, b) / 2 + 8))
     def direcao(a, b):
         dx, dy = b[0] - a[0], b[1] - a[1]; d = math.hypot(dx, dy) or 1; return dx / d, dy / d
     def anda(k, i, passo, dist):
@@ -416,6 +847,12 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
         elif "traffic_calming" in t:
             m = perto(p["x"], p["y"], 5)
             if m: lombadas.append((m[4][0], m[4][1], ang(m[5]), W[m[1]]["w"] / 2, 1 if t["traffic_calming"] == "table" else 0))
+    fora = 0      # faixas lidas na ortofoto de 2022 (avenidas): encaixadas no eixo da rua; a lida vale mais que a do OSM a menos de 9 m
+    for x, y, mesa in COR.get("faixas", []):
+        m = perto(x, y, 9, lambda w: w["h"] not in ("service", "track"))
+        if not m: fora += 1; continue
+        pt = (m[4][0], m[4][1]); faixas[:] = [f for f in faixas if math.dist(pt, f[:2]) >= 9]; faixas.append((pt[0], pt[1], ang(m[5]), W[m[1]]["w"] / 2, mesa, 0))
+    print("faixas lidas na ortofoto:", len(COR.get("faixas", [])) - fora, "sem rua perto:", fora)
     n_osm = len(faixas)
     for no in sorted(cruz):     # faixas nos cruzamentos principais (ilustrativas): dois ou mais braços de via grande
         if sum(W[k]["h"] in GRANDE[1:] for k, _, _ in braços[no]) < 3: continue
@@ -438,7 +875,7 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
     # o que as áreas feitas à mão já puseram (para não duplicar)
     am = json.loads(re.search(r"const D = (\{.*\});", (AQUI / "site" / "america.js").read_text(encoding="utf8")).group(1))
     # blocos
-    blocos = defaultdict(lambda: dict(n=[], v=[], e=[], j=[], s=[], f=[], l=[], o=[]))
+    blocos = defaultdict(lambda: dict(n=[], v=[], e=[], j=[], s=[], f=[], l=[], o=[], p=[]))
     onde = lambda x, y: (int(x // LM), int(y // LM))
     def nome_local(b, n):
         if n not in b["n"]: b["n"].append(n)
@@ -447,7 +884,9 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
     for w in W:
         p = w["p"]; segs = []
         for i in range(len(p) - 1):
-            a, b = p[i], p[i + 1]; urb = 1 if urbano(a, b) else 0
+            a, b = p[i], p[i + 1]; meio = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            # com a tabela de traçado os segmentos são outros: onde a via original era urbana (e tinha calçada), continua sendo
+            urb = 1 if urbano(a, b) or any(math.dist(meio, m) <= r for m, r in urbanos.get(w["id"], ())) else 0
             for gx in range(int((min(a[0], b[0]) - 30) // LM), int((max(a[0], b[0]) + 30) // LM) + 1):
                 for gy in range(int((min(a[1], b[1]) - 30) // LM), int((max(a[1], b[1]) + 30) // LM) + 1): segs.append(((gx, gy), urb, i))
         por = defaultdict(list)
@@ -455,7 +894,7 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
         for (gx, gy), l in por.items():
             corrida = []
             def fecha():
-                if corrida: blocos[(gx, gy)]["v"].append([TIPOS.index(w["h"]), d(w["w"]), w["piso"], w["mao"], w["ar"] | corrida[0][1] << 1] + [c for q in p[corrida[0][0]:corrida[-1][0] + 2] for c in (d(q[0] - gx * LM), d(q[1] - gy * LM))])
+                if corrida: blocos[(gx, gy)]["v"].append([TIPOS.index(w["h"]), d(w["w"]), w["piso"], w["mao"], w["ar"] | corrida[0][1] << 1 | round(w["cal"] * 5) << 2] + [c for q in p[corrida[0][0]:corrida[-1][0] + 2] for c in (d(q[0] - gx * LM), d(q[1] - gy * LM))])
             for i, urb in l:
                 if corrida and (i != corrida[-1][0] + 1 or urb != corrida[-1][1]): fecha(); corrida = []
                 corrida.append((i, urb))
@@ -464,6 +903,19 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
         gx, gy = onde(x, y); return blocos[(gx, gy)], d(x - gx * LM), d(y - gy * LM)
     for x, y, l in esquinas:
         b, a, c = rel(x, y); b["e"].append([a, c] + [v for n, g in l for v in (nome_local(b, n), g)])
+    # postes reais (camada de iluminação pública da prefeitura) que ficam na beira de uma rua: empurrados para fora da pista, braço virado para ela
+    reais = 0
+    for x, y in COR.get("postes", []):
+        m = perto(x, y, 14, lambda w: w["h"] not in ("service", "track", "pedestrian"))
+        if not m: continue
+        d_, k, i, f, c, u = m; meia = W[k]["w"] / 2
+        if d_ < meia + .4:
+            if d_ < .2: continue
+            x, y = c[0] + (x - c[0]) / d_ * (meia + .5), c[1] + (y - c[1]) / d_ * (meia + .5)
+        b, a, c_ = rel(x, y); b["p"] += [a, c_, ang((c[0] - x, c[1] - y))]; reais += 1
+    for (gx, gy), b in (blocos.items() if reais else ()):      # onde há poste real, o site não inventa poste
+        if AREA_REAL[0] <= gx * LM and (gx + 1) * LM <= AREA_REAL[1] and AREA_REAL[2] <= gy * LM and (gy + 1) * LM <= AREA_REAL[3]: b["pr"] = 1
+    print("postes reais na beira das ruas:", reais)
     for x, y, r in juntas:
         b, a, c = rel(x, y); b["j"] += [a, c, d(r)]
     for x, y, g, m, tipo in postes:
@@ -504,7 +956,7 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
     ja = dict(placas=[[round(v[0], 1), round(v[1], 1)] for v in am["placas"]], onibus=[[round(v[0], 1), round(v[1], 1)] for v in am["onib"]])
     # pontes sem módulo próprio: o site faz um tabuleiro simples (site/malha.js). Trechos seguidos de mesmo nome viram uma peça só
     PT = COR["pontes"]; pt = []
-    for (e, nos_, _), w_ in zip(vs, W):
+    for (e, nos_, _, _), w_ in zip(vs, W):
         t = e["tags"]
         if t.get("bridge", "no") == "no" or t.get("tunnel", "no") != "no" or t.get("name") in PT["de_modulo"]: continue
         pt.append(dict(n=t.get("name"), nos=list(nos_), w=w_["w"], ids=[str(e["id"])]))
@@ -536,6 +988,7 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
                     if x: sobre += [round(x[0], 1), round(x[1], 1)]
         pensil = "Pênsil" in (b["n"] or "")
         dono = next((PT["de_zona"][k] for k in [b["n"], *b["ids"]] if k in PT["de_zona"]), "")      # pelo nome ou pelo número da via no OSM
-        pontes_.append(dict(n=b["n"] or "", w=3 if pensil else b["w"], s=1 if pensil else 0, d=dono, c=sobre, p=[round(v, 1) for q in p for v in q]))
+        pontes_.append(dict(n=b["n"] or "", w=3 if pensil else PT["largura"].get(b["n"], b["w"]), s=1 if pensil else 0, d=dono, c=sobre, p=[round(v, 1) for q in p for v in q]))
     (saida / "indice.json").write_text(json.dumps(dict(lado=LM, blocos=lista, ja=ja, pontes=pontes_), ensure_ascii=False, separators=(",", ":")), encoding="utf8"); print("pontes com tabuleiro genérico:", len(pontes_), [b["n"] for b in pontes_ if b["c"]], "passam sobre rua")
     print(f"malha: {len(lista)} blocos, {tot/1e6:.2f} MB, maior {maior/1e3:.0f} kB; esquinas {len(esquinas)}, postes de sinal {len(postes)} (pare/preferência/semáforo {[sum(p[4]==i for p in postes) for i in (1,2,3)]}), faixas {n_osm} do OSM + {len(faixas)-n_osm}, lombadas {len(lombadas)}, ônibus {len(onibus)}")
+    if confere(ruas_osm(LARGM)): sys.exit("ERRO: o traçado não passou na conferência")

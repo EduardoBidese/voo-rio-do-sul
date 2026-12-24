@@ -35,6 +35,10 @@ export const MODULOS = {
   z16: ['Z16', () => import('./z16.js')],                    // Sumaré: Rua XV de Novembro, parque e bosque
   z22: ['Z22', () => import('./z22.js')],                    // Canoas: Rodovia Ingo Hering, ao norte
   z29: ['Z29', () => import('./z29.js')],                    // Laranjeiras: Rua XV de Novembro, Igreja São José Operário e Praça Griseldis Larsen
+  z28: ['Z28', () => import('./z28.js')],                    // Jardim América: Rua Prefeito Wenceslau Borini
+  z14: ['Z14', () => import('./z14.js')],                    // Jardim América: Alameda Aristiliano Ramos e Ponte Dom Tito Buss
+  z15: ['Z15', () => import('./z15.js')],                    // Santana: Estrada Blumenau e Aristiliano Ramos
+  z18: ['Z18', () => import('./z18.js')],                    // Budag: Avenida Governador Jorge Lacerda, hospital, igreja e cemitério
 };
 
 let ZONAS = [], VIZ = new Map();

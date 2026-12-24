@@ -63,6 +63,8 @@ const sha = (...b) => { const h = createHash('sha1'); for (const x of b) h.updat
 mkdirSync(guarda, { recursive: true });
 const eu = readFileSync(new URL(import.meta.url)), comum = sha(eu, bin('predios.bin'), bin('relevo.bin'));
 const familia = (n, v = new Map()) => { if (v.has(n)) return v; const b = readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n'); v.set(n, b); for (const m of b.matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)) familia(m[1], v); return v; };
+// prédio genérico disputado: a zona listada abre mão dele
+const CEDE = { z14: [18097, 18280] };
 const zonas = [];
 for (const chave of chaves) {
   const [nome, importa] = MODULOS[chave], mod = await importa(), partes = mod.PARTES;
@@ -89,7 +91,7 @@ for (const chave of chaves) {
       for (const t of Object.values(m.material)) if (t?.isTexture && !t.userData.fixa && !vistas.has(t)) { vistas.add(t); tex += (t.image?.width || 0) * (t.image?.height || 0) * 4 * 4 / 3; } });
     const todos = [...feitos, ...outros], cr = limites(todos.flatMap(f => f.r));
     const meios = feitos.map(f => ({ r: f.r, m: meio(f.r), c: limites(f.r) }));
-    const g = []; genericos.forEach((p, i) => { if (p && meios.some(f => f.c[2] >= p.c[0] && f.c[0] <= p.c[2] && f.c[3] >= p.c[1] && f.c[1] <= p.c[3] && (dentro(f.r, p.m[0], p.m[1]) || dentro(p.r, f.m[0], f.m[1])))) g.push(i); });
+    const g = []; genericos.forEach((p, i) => { if (p && !CEDE[chave]?.includes(i) && meios.some(f => f.c[2] >= p.c[0] && f.c[0] <= p.c[2] && f.c[3] >= p.c[1] && f.c[1] <= p.c[3] && (dentro(f.r, p.m[0], p.m[1]) || dentro(p.r, f.m[0], f.m[1])))) g.push(i); });
     const livre = raster((x, y) => mod['livre' + nome](x, y, op.so), cr), carro = raster((x, y) => mod['semCarro' + nome](x, y, op.so), cr);
     const caixa = limites([cr, livre.usado, carro.usado, ...g.map(i => genericos[i].c)].filter(c => c[0] < 1e8).flatMap(c => [[c[0], c[1]], [c[2], c[3]]])).map((v, i) => i < 2 ? Math.floor(v) : Math.ceil(v));
     // áreas de ruas em que a zona pinta alguma coisa

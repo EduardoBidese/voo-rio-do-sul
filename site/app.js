@@ -49,6 +49,9 @@ const LUGARES = {
   tunel:       { nome: 'Túnel do Fundo Canoas', x: -95.8, y: -204, dist: 16, alt: 6.5, az: 325, perto: 1, mira: 2, pino: 13 },
   elevado:     { nome: 'Elevado José Thomé', x: 230, y: -349, dist: 95, alt: 26, az: 205, pino: 20 },
   sede:        { nome: 'Sede',                x: -940,  y: 2580,  dist: 125, alt: 48, az: 78,  ifc: 1, pino: 21 },
+  cultural:    { nome: 'Centro Cultural', x: 1455, y: -95, dist: 95, alt: 42, az: 165, pino: 24 },
+  colegio:     { nome: 'Colégio Henrique Fontes', x: 2258, y: 150, dist: 84, alt: 40, az: 196, pino: 16 },
+  igreja:      { nome: 'Igreja Luterana', x: 82, y: -2012, dist: 58, alt: 24, az: 46, pino: 20 },
 };
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

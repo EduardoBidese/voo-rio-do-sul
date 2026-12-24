@@ -91,8 +91,9 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     // cota: encosta no chão nas cabeceiras (onde a malha corta a rua). Vão longo sobe no meio para 4,4 m acima da água, como as pontes das zonas
     const hA = solo(...p[0]) + .12, hB = solo(...p.at(-1)) + .12;
     let agua = 1e9; for (let s = 0; s <= total; s += 3) agua = Math.min(agua, chao(...em(s)));
-    const meio = total >= 50 ? agua + 4.4 : -1e9, sobe = Math.min(30, total * .3);
-    const cota = s => { const reta = hA + (hB - hA) * s / total, r = Math.max(0, Math.min(1, s / sobe, (total - s) / sobe)); return Math.max(reta + Math.max(0, meio - reta) * r * r * (3 - 2 * r), solo(...em(s)) + .12); };
+    // a lombada não passa de 10% de rampa: sobe no máximo 1/30 do comprimento, em 15 m para cada metro (curva suave, inclinação máxima 1,5 × altura / trecho)
+    const alto_ = total >= 50 ? Math.max(0, Math.min(total / 30, agua + 4.4 - (hA + hB) / 2)) : 0, sobe = 15 * alto_ || 1;
+    const cota = s => { const reta = hA + (hB - hA) * s / total, r = Math.max(0, Math.min(1, s / sobe, (total - s) / sobe)); return Math.max(reta + alto_ * r * r * (3 - 2 * r), solo(...em(s)) + .12); };
     // pontilhão e bueiro (menos de 1 m de vão por baixo) ou passagem baixa sobre outra rua: sem laje no alto, só a rua sobre o chão com guarda-corpo
     let vao = -1e9; for (let s = 0; s <= total; s += 2) vao = Math.max(vao, cota(s) - .8 - chao(...em(s)));
     let raso = vao < 1;
@@ -145,7 +146,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       }
     }
     (window.pontesMalha ||= []).push({ n: P.n, d: P.d, raso, p: [p[0], p.at(-1)], vao: +vao.toFixed(2),
-      degrau: [0, total].map(s => Math.max(...[-meia, 0, meia].map(v => Math.abs(piso(s, v) - solo(...lado(s, v)))))).map(v => +v.toFixed(2)), meioZ: +(piso(total / 2, 0) - solo(...em(total / 2))).toFixed(2) });
+      degrau: [0, total].map(s => Math.max(...[-meia, 0, meia].map(v => Math.abs(piso(s, v) - solo(...lado(s, v)))))).map(v => +v.toFixed(2)), meioZ: +(piso(total / 2, 0) - solo(...em(total / 2))).toFixed(2), rampa: Math.round(100 * Math.max(...Array.from({ length: Math.floor(total / 4) }, (_, i) => Math.abs(piso(i * 4 + 4, 0) - piso(i * 4, 0)) / 4), 0)) });
   }
   /** uma ponte por quadro (sem travar o voo); no fim, uma malha por dono */
   function pontes() {
@@ -178,12 +179,12 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
 
   // ---------- leitura de um bloco ----------
   function le(d, bx, by) {
-    const ways = d.v.map(([t, w, piso, mao, fl, ...c]) => ({ t: TIPOS[t], w: w / 10, piso, mao, ar: fl & 1, urb: fl >> 1, p: Array.from({ length: c.length / 2 }, (_, i) => [bx + c[2 * i] / 10, by + c[2 * i + 1] / 10]) }));
+    const ways = d.v.map(([t, w, piso, mao, fl, ...c]) => ({ t: TIPOS[t], w: w / 10, piso, mao, ar: fl & 1, urb: fl >> 1 & 1, cal: (fl >> 2) / 5, p: Array.from({ length: c.length / 2 }, (_, i) => [bx + c[2 * i] / 10, by + c[2 * i + 1] / 10]) }));
     const S = []; for (const w of ways) for (let i = 0; i + 1 < w.p.length; i++) { const [ax, ay] = w.p[i], [cx, cy] = w.p[i + 1], dx = cx - ax, dy = cy - ay, l = Math.hypot(dx, dy); if (l > .05) S.push({ w, ax, ay, l, ux: dx / l, uy: dy / l }); }
     const grupos = (a, n, f) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(f(...a.slice(i, i + n))); return o; }, X = v => bx + v / 10, Y = v => by + v / 10;
     const ponto = (x, y, g, m) => ({ x: X(x), y: Y(y), a: g * RAD, m: m / 10 });
     return {
-      nomes: d.n, ways, S,
+      nomes: d.n, ways, S, reais: !!d.pr, postes: grupos(d.p || [], 3, (x, y, g) => ({ x: X(x), y: Y(y), a: g * RAD })),
       esquinas: d.e.map(([x, y, ...r]) => ({ x: X(x), y: Y(y), r: grupos(r, 2, (n, g) => [n, g * RAD]) })),
       juntas: grupos(d.j, 3, (x, y, r) => [X(x), Y(y), r / 10]),
       sinais: grupos(d.s, 5, (x, y, g, m, t) => ({ ...ponto(x, y, g, m), t })),
@@ -220,15 +221,15 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     const terras = [];                   // trechos de terra e de pedra: desenhados como geometria
     for (const w of D.ways) {
       if (cansou()) { yield; marco = performance.now(); }
-      if (w.ar) continue; const trunk = w.t.startsWith('trunk'), cal = w.urb && w.w > 5 && !trunk && w.piso !== 2;
+      if (w.ar) continue; const trunk = w.t.startsWith('trunk'), cal = w.urb && (w.w > 5 || w.cal) && !trunk && w.piso !== 2, passeio = w.cal || 2.3;      // w.cal: até a divisa dos lotes (medida)
       for (let i = 0; i + 1 < w.p.length; i++) {
         const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 3));
         for (let j = 0; j < n; j++) {
           const p = [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n], q = [a[0] + (b[0] - a[0]) * (j + 1) / n, a[1] + (b[1] - a[1]) * (j + 1) / n], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
           if (noPredio(mx, my)) continue;       // o asfalto para na parede em vez de atravessar o prédio
-          if (cal) poe('#00ff00', w.w + 4.6, 'source-over', p, q);
+          if (cal) poe('#00ff00', w.w + 2 * passeio, 'source-over', p, q);
           if (w.piso !== 2) poe('#ff0000', w.w + (trunk ? 1.2 : 0), 'lighter', p, q); if (w.piso && l > .05) terras.push([p, q, w]);
-          marca(mx, my, w.w / 2 + (cal ? 3 : 1.2) + l / n / 2);
+          marca(mx, my, w.w / 2 + (cal ? passeio + .7 : 1.2) + l / n / 2);
         }
       }
     }
@@ -424,13 +425,19 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
           instCarro(x, y, ang + (e > 0 && !w.mao ? Math.PI : 0), esc.set(.92 + r1 * .14, .92 + r2 * .22, 1)); const c = CORES[r3 * CORES.length | 0]; cc.push(c[0] / 255, c[1] / 255, c[2] / 255);
         }
         falta -= l;
-        for (; sp < l; sp += 34) {
+        if (!D.reais) for (; sp < l; sp += 34) {
           const x = a[0] + ux * sp + uy * (w.w / 2 + .65), y = a[1] + uy * sp - ux * (w.w / 2 + .65);
           if (!dentro(x, y) || emArea(x, y) || pertoJunta(x, y, 3) || perto(postados, x, y, 3) || semCarro(x, y) || !livreDe(x, y, .35)) continue;
           inst(mp, x, y, chao(x, y), ang + Math.PI / 2);
         }
         sp -= l;
       }
+    }
+    // postes onde a prefeitura diz que estão (o braço aponta para a rua); nas áreas feitas à mão quem põe é o montaRuas
+    for (const p of D.postes) {
+      if (cansou()) { yield; marco = performance.now(); }
+      if (!dentro(p.x, p.y) || emArea(p.x, p.y) || perto(postados, p.x, p.y, 1.5) || reservado(p.x, p.y, 4) || !vago(p.x, p.y, .2)) continue;
+      inst(mp, p.x, p.y, chao(p.x, p.y), p.a);
     }
     B.carros = new Float32Array(mc); B.tintas = new Float32Array(cc); B.postes = new Float32Array(mp); mudou = true;
     yield; marco = performance.now();
