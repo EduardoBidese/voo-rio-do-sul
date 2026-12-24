@@ -1,5 +1,5 @@
 // Quadras do Centro em volta da praça e da Catedral. Contornos e alturas: levantamento de dados/predios.bin; onde há lote ou telhado novo, o mapa
-// público da prefeitura (satélite de 2025), que também dá a cor e a forma dos telhados.
+// público da prefeitura (satélite de 2025), que dá a forma dos telhados; a cor deles é da ortofoto (2022; 2012 onde ela não cobre).
 // Com foto aberta (Wikimedia Commons, série "Centro de Rio do Sul - 05.06.2021", CC BY-SA, só para olhar; número = fim do nome do arquivo):
 // 17 prédio branco de faixa azul na praça (71); 20 prédio bege de telhado escuro com placas solares (70); 48 escola de telha vermelha (50, 71);
 // 52 galeria atrás da abside (63); 53 colégio: fachada antiga (56), alas do pátio e torre de vidro (57, 59); Cristo, gradil e palmeiras do adro (50).
@@ -32,7 +32,7 @@ const CAD = [
 const EXTRA = { MA: [8.2, [[795, -1045.5], [807, -1041.5], [810.5, -1051], [825, -1048.5], [829.5, -1051], [831.5, -1058], [818.5, -1062], [817.5, -1059], [796.5, -1066], [794.5, -1059.5], [799, -1058]]], MB: [7.4, [[790, -1075.5], [839, -1057.5], [841, -1064.6], [792, -1084.6]]],
   AN: [7, [[817.9, -827.1], [837.9, -816.5], [832.5, -804.3], [810.4, -813.8]]], G5: [6.4, [[670.5, -1023.5], [678, -1020], [689.4, -1035.4], [682, -1040.5]]], G6: [6, [[801.5, -1031], [818, -1030], [818, -1034.5], [802, -1036]]],
   D1: [6, [[687, -762.5], [697.6, -762.7], [705, -782], [694.8, -786.8], [695.2, -778.5]]],
-  // quadra entre a Alameda Aristiliano, a rua do terminal e a praça: um contorno por lote do mapa da prefeitura (telhado do satélite de 2025)
+  // quadra entre a Alameda Aristiliano, a rua do terminal e a praça: um contorno por lote do mapa da prefeitura (forma do telhado pelo satélite de 2025)
   A248: [10.3, [[748.8, -973.6], [762, -967.3], [767.8, -975.2], [757.8, -983.8], [753.3, -983.3]]], A261: [9.5, [[742.9, -961.5], [763, -951.5], [773.2, -972.8], [767.8, -975.2], [762, -967.3], [748.8, -973.6]]],
   A273: [6.5, [[737.4, -951.1], [752, -943.4], [758.4, -953.2], [742, -961.8]]], A302: [26.5, [[730.6, -938.6], [745, -932], [752, -943.4], [736.6, -951.4]]],
   A314: [8.9, [[746, -933], [756.5, -927.7], [767.5, -949.8], [763, -951.5], [760, -944.7], [754.5, -947], [752, -943.4]]], A327: [7.4, [[756.5, -927.7], [767.4, -921.9], [785.8, -960.6], [778.8, -967.7], [769.8, -954.6], [767.5, -949.8]]],
@@ -40,11 +40,11 @@ const EXTRA = { MA: [8.2, [[795, -1045.5], [807, -1041.5], [810.5, -1051], [825,
   B378: [9.5, [[801.5, -904.5], [812.8, -898.7], [827.8, -927.5], [816.3, -934.5]]], B391: [11, [[812.8, -898.7], [825.2, -892.5], [839.3, -920.7], [827.8, -927.5]]], B401: [10.4, [[825.2, -892.5], [833.6, -887.9], [847.8, -916.2], [839.3, -920.7]]],
   B411: [10, [[833.6, -887.9], [842.6, -883.3], [857, -911.4], [847.8, -916.2]]], B424: [10.9, [[842.6, -883.3], [854.6, -877.4], [868, -905.5], [857, -911.4]]], B437: [12.7, [[854.6, -877.4], [866.3, -872.3], [878.7, -898.6], [868, -905.5]]],
   B462: [11.5, [[866.3, -872.3], [887.5, -862], [893, -876.5], [897.5, -888.5], [878.7, -898.6]]], B474: [14, [[888.3, -861.6], [899.8, -856], [903, -862.6], [901.3, -864], [901, -868], [893.6, -873]]] };
-// cor do telhado (satélite de 2025), prédio a prédio; sem entrada: laje cinza
+// cor do telhado (ortofoto de 2022 ou 2012 da prefeitura), prédio a prédio; sem entrada: laje cinza
 const ESC_T = [78, 82, 88], CINZA_T = [142, 144, 146], CLARO_T = [206, 205, 198], BEGE_T = [190, 176, 154], MARROM_T = [112, 88, 76];
-const TETO = { 3: CLARO_T, 6: BEGE_T, 15: ESC_T, 16: CLARO_T, 17: CLARO_T, 20: ESC_T, 21: MARROM_T, 22: CLARO_T, 23: TEL, 24: ESC_T, 105: CINZA_T, 106: CLARO_T, 107: ESC_T, 110: ESC_T, 111: CINZA_T, G5: ESC_T, G6: CINZA_T, 30: CLARO_T, 32: MARROM_T, 33: BEGE_T, 87: CINZA_T, AN: ESC_T,
-  A248: ESC_T, A261: ESC_T, A273: BEGE_T, A302: CINZA_T, A314: CLARO_T, A327: CINZA_T, A341: ESC_T, A353: CINZA_T, 44: CLARO_T, 45: ESC_T, 46: CLARO_T,
-  B378: ESC_T, B391: CLARO_T, B401: CLARO_T, B411: BEGE_T, B424: ESC_T, B437: CLARO_T, B462: ESC_T, B474: CINZA_T, 65: ESC_T, 55: ESC_T, 57: CINZA_T };
+const TETO = { 3: [138, 76, 58], 6: [133, 132, 132], 15: [126, 123, 121], 16: [102, 103, 108], 17: [138, 76, 58], 20: [183, 184, 164], 21: [76, 62, 60], 22: [130, 98, 68], 23: [113, 104, 96], 24: [96, 95, 110], 105: [48, 42, 46], 106: [136, 132, 114], 107: [144, 141, 139], 110: [134, 132, 130], 111: [171, 177, 186], G5: [93, 88, 89], G6: [110, 74, 58], 30: [120, 109, 99], 32: [133, 122, 98], 33: [179, 160, 115], 87: [132, 122, 102], AN: [176, 96, 60],
+  A248: [64, 59, 59], A261: [107, 87, 82], A273: [83, 75, 62], A302: [105, 105, 111], A314: [115, 109, 100], A327: [180, 183, 171], A341: [168, 170, 166], A353: [140, 136, 117], 44: [186, 188, 173], 45: [119, 116, 101], 46: [157, 154, 136],
+  B378: [176, 96, 60], B391: [110, 74, 58], B401: [144, 142, 137], B411: [115, 112, 103], B424: [49, 57, 73], B437: [108, 102, 100], B462: [208, 210, 208], B474: [115, 112, 104], 65: [118, 110, 100], 55: [114, 104, 96], 57: [154, 147, 124] };
 const AGUAS = { 3: 1, 6: 1, 44: 1, 46: 1, B391: 1, 20: 1 };   // galpões e telhados de duas águas vistos no satélite
 // telhados de telha (quatro águas) por retângulo [x, y, ângulo, comprimento, largura, cor]
 const naSal = (u, v) => [750 + u * .8991 - v * .4377, -800 + u * .4377 + v * .8991];
