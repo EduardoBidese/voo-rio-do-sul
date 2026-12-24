@@ -32,6 +32,17 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
   let tela = null;                  // um canvas só para o chão: os pontos são copiados para a textura na própria montagem
   let marco = 0, indice = null, pedindo = false, ant = null, vx = 0, vy = 0, espera = 0, solto = null, lado = 400, baixando = 0, montando = null, relogio = 1, mudou = false, assinatura = '';
 
+  // salto (atalho): o chão do destino, sob o drone e à frente da câmera, passa na frente de todo o resto
+  const CHAO = 'chao';            // a montagem para aqui: o que fica em pé vem depois do chão de todos
+  let alvo = null;                // { x, y, r, t, blocos } do clique até a câmera sair do destino
+  /** blocos do destino: o de baixo e os que o leque à frente (300 m, ±35°) alcança, do mais perto ao mais longe */
+  function blocosDoAlvo() {
+    const o = new Set(), fx = -Math.sin(alvo.r), fy = Math.cos(alvo.r);
+    for (let r = 0; r <= 300; r += 25) for (let g = -.61; g <= .62; g += .0871) { const c = Math.cos(g), n = Math.sin(g), k = Math.floor((alvo.x + (fx * c + fy * n) * r) / lado) + '_' + Math.floor((alvo.y + (fy * c - fx * n) * r) / lado); if (indice.tem.has(k)) o.add(k); }
+    return [...o];
+  }
+  const semChao = c => { const B = vivos.get(c); return !B || !B.temChao || !!B.chao && fila.includes(B.chao); };
+
   // ---------- materiais (um por bloco, reaproveitados: o programa não é recompilado) ----------
   const vazia = new THREE.DataTexture(new Uint8Array(4), 1, 1); vazia.needsUpdate = true;
   const tapetes = [], letreiros = [];
@@ -91,8 +102,9 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     // cota: encosta no chão nas cabeceiras (onde a malha corta a rua). Vão longo sobe no meio para 4,4 m acima da água, como as pontes das zonas
     const hA = solo(...p[0]) + .12, hB = solo(...p.at(-1)) + .12;
     let agua = 1e9; for (let s = 0; s <= total; s += 3) agua = Math.min(agua, chao(...em(s)));
-    const meio = total >= 50 ? agua + 4.4 : -1e9, sobe = Math.min(30, total * .3);
-    const cota = s => { const reta = hA + (hB - hA) * s / total, r = Math.max(0, Math.min(1, s / sobe, (total - s) / sobe)); return Math.max(reta + Math.max(0, meio - reta) * r * r * (3 - 2 * r), solo(...em(s)) + .12); };
+    // a lombada não passa de 10% de rampa: sobe no máximo 1/30 do comprimento, em 15 m para cada metro (curva suave, inclinação máxima 1,5 × altura / trecho)
+    const alto_ = total >= 50 ? Math.max(0, Math.min(total / 30, agua + 4.4 - (hA + hB) / 2)) : 0, sobe = 15 * alto_ || 1;
+    const cota = s => { const reta = hA + (hB - hA) * s / total, r = Math.max(0, Math.min(1, s / sobe, (total - s) / sobe)); return Math.max(reta + alto_ * r * r * (3 - 2 * r), solo(...em(s)) + .12); };
     // pontilhão e bueiro (menos de 1 m de vão por baixo) ou passagem baixa sobre outra rua: sem laje no alto, só a rua sobre o chão com guarda-corpo
     let vao = -1e9; for (let s = 0; s <= total; s += 2) vao = Math.max(vao, cota(s) - .8 - chao(...em(s)));
     let raso = vao < 1;
@@ -145,7 +157,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       }
     }
     (window.pontesMalha ||= []).push({ n: P.n, d: P.d, raso, p: [p[0], p.at(-1)], vao: +vao.toFixed(2),
-      degrau: [0, total].map(s => Math.max(...[-meia, 0, meia].map(v => Math.abs(piso(s, v) - solo(...lado(s, v)))))).map(v => +v.toFixed(2)), meioZ: +(piso(total / 2, 0) - solo(...em(total / 2))).toFixed(2) });
+      degrau: [0, total].map(s => Math.max(...[-meia, 0, meia].map(v => Math.abs(piso(s, v) - solo(...lado(s, v)))))).map(v => +v.toFixed(2)), meioZ: +(piso(total / 2, 0) - solo(...em(total / 2))).toFixed(2), rampa: Math.round(100 * Math.max(...Array.from({ length: Math.floor(total / 4) }, (_, i) => Math.abs(piso(i * 4 + 4, 0) - piso(i * 4, 0)) / 4), 0)) });
   }
   /** uma ponte por quadro (sem travar o voo); no fim, uma malha por dono */
   function pontes() {
@@ -178,12 +190,12 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
 
   // ---------- leitura de um bloco ----------
   function le(d, bx, by) {
-    const ways = d.v.map(([t, w, piso, mao, fl, ...c]) => ({ t: TIPOS[t], w: w / 10, piso, mao, ar: fl & 1, urb: fl >> 1, p: Array.from({ length: c.length / 2 }, (_, i) => [bx + c[2 * i] / 10, by + c[2 * i + 1] / 10]) }));
+    const ways = d.v.map(([t, w, piso, mao, fl, ...c]) => ({ t: TIPOS[t], w: w / 10, piso, mao, ar: fl & 1, urb: fl >> 1 & 1, cal: (fl >> 2) / 5, p: Array.from({ length: c.length / 2 }, (_, i) => [bx + c[2 * i] / 10, by + c[2 * i + 1] / 10]) }));
     const S = []; for (const w of ways) for (let i = 0; i + 1 < w.p.length; i++) { const [ax, ay] = w.p[i], [cx, cy] = w.p[i + 1], dx = cx - ax, dy = cy - ay, l = Math.hypot(dx, dy); if (l > .05) S.push({ w, ax, ay, l, ux: dx / l, uy: dy / l }); }
     const grupos = (a, n, f) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(f(...a.slice(i, i + n))); return o; }, X = v => bx + v / 10, Y = v => by + v / 10;
     const ponto = (x, y, g, m) => ({ x: X(x), y: Y(y), a: g * RAD, m: m / 10 });
     return {
-      nomes: d.n, ways, S,
+      nomes: d.n, ways, S, reais: !!d.pr, postes: grupos(d.p || [], 3, (x, y, g) => ({ x: X(x), y: Y(y), a: g * RAD })),
       esquinas: d.e.map(([x, y, ...r]) => ({ x: X(x), y: Y(y), r: grupos(r, 2, (n, g) => [n, g * RAD]) })),
       juntas: grupos(d.j, 3, (x, y, r) => [X(x), Y(y), r / 10]),
       sinais: grupos(d.s, 5, (x, y, g, m, t) => ({ ...ponto(x, y, g, m), t })),
@@ -196,6 +208,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
   // ---------- montagem de um bloco, em etapas (um gerador: cada yield pode passar o quadro) ----------
   function* monta(B) {
     const { x0, y0 } = B, D = le(B.dados, x0, y0);
+    B.naTela = true;      // até ler o canvas, que é um só, esta montagem não pode ser posta de lado
     B.versao = versao(B);
     const q = zonaMontada('quadras'), tem = { placas: [...(q ? JA.placas : []), ...(zonaMontada('calcadao') ? JA.calcadao : [])], semaforos: q ? JA.semaforos : [], onibus: q ? JA.onibus : [] };
     // o Jardim América são três zonas: só sai daqui a placa ou o ponto da parte que está montada (a placa é marcada em livre, o ponto em semCarro)
@@ -220,15 +233,15 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     const terras = [];                   // trechos de terra e de pedra: desenhados como geometria
     for (const w of D.ways) {
       if (cansou()) { yield; marco = performance.now(); }
-      if (w.ar) continue; const trunk = w.t.startsWith('trunk'), cal = w.urb && w.w > 5 && !trunk && w.piso !== 2;
+      if (w.ar) continue; const trunk = w.t.startsWith('trunk'), cal = w.urb && (w.w > 5 || w.cal) && !trunk && w.piso !== 2, passeio = w.cal || 2.3;      // w.cal: até a divisa dos lotes (medida)
       for (let i = 0; i + 1 < w.p.length; i++) {
         const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 3));
         for (let j = 0; j < n; j++) {
           const p = [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n], q = [a[0] + (b[0] - a[0]) * (j + 1) / n, a[1] + (b[1] - a[1]) * (j + 1) / n], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
           if (noPredio(mx, my)) continue;       // o asfalto para na parede em vez de atravessar o prédio
-          if (cal) poe('#00ff00', w.w + 4.6, 'source-over', p, q);
+          if (cal) poe('#00ff00', w.w + 2 * passeio, 'source-over', p, q);
           if (w.piso !== 2) poe('#ff0000', w.w + (trunk ? 1.2 : 0), 'lighter', p, q); if (w.piso && l > .05) terras.push([p, q, w]);
-          marca(mx, my, w.w / 2 + (cal ? 3 : 1.2) + l / n / 2);
+          marca(mx, my, w.w / 2 + (cal ? passeio + .7 : 1.2) + l / n / 2);
         }
       }
     }
@@ -247,9 +260,23 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000';
     for (const a of areas) g.fillRect(a.x - a.m * .9, a.y - a.m * .9, a.m * 1.8, a.m * 1.8);
     yield; marco = performance.now();
-    const rgba = g.getImageData(0, 0, Q.tex, Q.tex).data;
+    let rgba = g.getImageData(0, 0, Q.tex, Q.tex).data;
     yield; marco = performance.now();
-    const dois = new Uint8Array(Q.tex * Q.tex * 2); for (let i = 0, n = Q.tex * Q.tex; i < n; i++) { dois[2 * i] = rgba[4 * i]; dois[2 * i + 1] = rgba[4 * i + 1]; }
+    B.naTela = false;
+    const dois = new Uint8Array(Q.tex * Q.tex * 2), rg = new Uint16Array(dois.buffer); let px = new Uint32Array(rgba.buffer); for (let i = 0, n = Q.tex * Q.tex; i < n; i++) rg[i] = px[i];      // R e G de cada ponto de uma vez (os dois bytes baixos)
+    rgba = px = null;
+    // borra em um ponto (1-2-1 nas duas direções): o traço do canvas só tem um ponto de transição, e o corte em .5 seguia o degrau dos pontos,
+    // com a borda ondulada. R e G vão juntos (média dos dois bytes sem passar um para o outro) e o corte em trecho reto continua no mesmo lugar
+    const n = Q.tex, meio = (a, b) => (a & b) + (((a ^ b) & 0xfefe) >> 1), media = (a, b, c) => { const t = meio(a, c); return (t | b) - (((t ^ b) & 0xfefe) >> 1); };
+    for (let y = 0; y < n; y++) {
+      for (let i = y * n, f = i + n - 1, a = rg[i]; i <= f; i++) { const b = rg[i], c = i < f ? rg[i + 1] : b; if (a !== b || b !== c) rg[i] = media(a, b, c); a = b; }
+      if ((y & 63) === 63 && cansou()) { yield; marco = performance.now(); }
+    }
+    const acima = rg.slice(0, n);       // a linha de cima como era antes de borrar
+    for (let y = 0; y < n; y++) {
+      for (let x = 0, i = y * n, d = y < n - 1 ? n : 0; x < n; x++, i++) { const a = acima[x], b = rg[i], c = rg[i + d]; if (a !== b || b !== c) rg[i] = media(a, b, c); acima[x] = b; }
+      if ((y & 63) === 63 && cansou()) { yield; marco = performance.now(); }
+    }
     yield; marco = performance.now();
 
     // 2) geometria do chão: células de 8 m do relevo (mesma diagonal) e as marcas recortadas nos mesmos triângulos, para colar sem piscar
@@ -316,9 +343,10 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       if (terra1 > terra0) { const ix = new Uint32Array(M.length); let n = 0; for (const [de, ate] of [[terra0, terra1], [0, terra0], [terra1, M.length]]) for (let i = de; i < ate; i++) ix[n++] = i; ge.setIndex(new THREE.BufferAttribute(ix, 1)); }
       const tx = new THREE.DataTexture(dois, Q.tex, Q.tex, THREE.RGFormat); tx.anisotropy = aniso; tx.generateMipmaps = true; tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.needsUpdate = true;
       const mt = matTapete(); mt.userData.u.uP.value = tx; mt.userData.u.uA.value.set(x0 - MARGEM, -(y0 - MARGEM + tam), tam);
-      const ma = new THREE.Mesh(ge, mt); ma.position.set(x0, 0, -y0); ma.updateMatrix(); ma.matrixAutoUpdate = false; ma.receiveShadow = true; ma.renderOrder = .65; ma.userData.dono = B; B.chao = ma; B.tx = tx; fila.push(ma);
+      const ma = new THREE.Mesh(ge, mt); ma.position.set(x0, 0, -y0); ma.updateMatrix(); ma.matrixAutoUpdate = false; ma.receiveShadow = true; ma.renderOrder = .65; ma.userData.dono = B; B.chao = ma; B.tx = tx; if (alvo?.blocos?.includes(B.chave)) fila.unshift(ma); else fila.push(ma);
     }
-    yield; marco = performance.now();
+    P.length = N.length = M.length = terras.length = 0; camadas.clear();      // a montagem pode ficar parada aqui: não segura o que já foi usado
+    B.temChao = true; yield CHAO; marco = performance.now();
 
     // 3) o que fica em pé
     const O = new Obra(0, 0, 0, 0), quadros = [], usados = new Map(), postados = [], paradasPostas = [], cantos = [];
@@ -424,13 +452,19 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
           instCarro(x, y, ang + (e > 0 && !w.mao ? Math.PI : 0), esc.set(.92 + r1 * .14, .92 + r2 * .22, 1)); const c = CORES[r3 * CORES.length | 0]; cc.push(c[0] / 255, c[1] / 255, c[2] / 255);
         }
         falta -= l;
-        for (; sp < l; sp += 34) {
+        if (!D.reais) for (; sp < l; sp += 34) {
           const x = a[0] + ux * sp + uy * (w.w / 2 + .65), y = a[1] + uy * sp - ux * (w.w / 2 + .65);
           if (!dentro(x, y) || emArea(x, y) || pertoJunta(x, y, 3) || perto(postados, x, y, 3) || semCarro(x, y) || !livreDe(x, y, .35)) continue;
           inst(mp, x, y, chao(x, y), ang + Math.PI / 2);
         }
         sp -= l;
       }
+    }
+    // postes onde a prefeitura diz que estão (o braço aponta para a rua); nas áreas feitas à mão quem põe é o montaRuas
+    for (const p of D.postes) {
+      if (cansou()) { yield; marco = performance.now(); }
+      if (!dentro(p.x, p.y) || emArea(p.x, p.y) || perto(postados, p.x, p.y, 1.5) || reservado(p.x, p.y, 4) || !vago(p.x, p.y, .2)) continue;
+      inst(mp, p.x, p.y, chao(p.x, p.y), p.a);
     }
     B.carros = new Float32Array(mc); B.tintas = new Float32Array(cc); B.postes = new Float32Array(mp); mudou = true;
     yield; marco = performance.now();
@@ -499,6 +533,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       const c = i + '_' + j; if (!indice.tem.has(c)) continue; const B = { x0: i * lado, y0: j * lado }, d = dist(B, x, y), df = dist(B, fx, fy); if (Math.min(d, df) >= Q.entra) continue;
       const e = entrada(B); quer.push([e ?? 1000 + Math.min(d + 140, df) + Math.hypot(i * lado + 200 - meio, j * lado + 200 - my) * .05, c, i, j]);
     }
+    alvo?.blocos?.forEach((c, k) => { const i = quer.findIndex(q => q[1] === c); if (i >= 0) quer.splice(i, 1); quer.push([k - 100, c, ...c.split('_').map(Number)]); });
     quer.sort((a, b) => a[0] - b[0]); quer.length = Math.min(quer.length, Q.max); const certos = new Set(quer.map(q => q[1]));
     for (const [c, B] of vivos) if (dist(B, x, y) > Q.sai && !certos.has(c)) solta(c);
     const sobra = vivos.size + quer.filter(q => !vivos.has(q[1])).length - Q.max;
@@ -523,6 +558,8 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
 
   return {
     vivos,
+    /** começo (ou abandono, com nulo) de um salto: o destino `v` ({ x, y, r }) */
+    vai(v) { alvo = v && { x: v.x, y: v.y, r: v.r, t: 0, blocos: null }; relogio = 1; },
     passo(dt, x, y) {
       if (!(dt > 0)) return;           // nada antes da partida
       if (!indice) {
@@ -536,18 +573,27 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       ant = [x, y];
       // no máximo um envio à placa de vídeo por quadro, e só com o quadro folgado (ou depois de meio segundo de espera)
       if (solto) { solto.frustumCulled = true; solto = null; }
-      if (fila.length && ((espera += dt) > .5 || dt < .024)) {
+      if (alvo) { alvo.blocos ||= blocosDoAlvo(); const d = Math.hypot(x - alvo.x, y - alvo.y); if (d < 10) alvo.chegou = true; if (alvo.chegou ? d > 60 : (alvo.t += dt) > 30) alvo = null; }      // vale até sair do destino: solto antes, o bloco da frente seria jogado fora e refeito
+      if (fila.length && ((espera += dt) > .5 || dt < .024 || alvo?.blocos.includes(fila[0].userData.dono.chave) && fila[0] === fila[0].userData.dono.chao)) {
         espera = 0; solto = fila.shift(); solto.frustumCulled = false; solto.visible = true; cena.add(solto);
-        const B = solto.userData.dono, v = B.velho; if (v) { solto === B.chao ? tiraChao(v) : tiraPlacas(v); if (!v.chao && !v.placas) B.velho = null; }
+        const B = solto.userData.dono, v = B.velho; if (v) { solto === B.chao ? tiraChao(v) : tiraPlacas(v); if (!v.chao && !v.placas && B.pronto) B.velho = null; }      // antes de terminar, o velho ainda diz quem ele substitui
       }
       if ((relogio += dt) > .25) { relogio = 0; escolhe(x, y); }
+      // no salto, o chão que falta no destino: interrompe o que estiver montando e gasta mais do quadro (a tela está trocando de lugar)
+      let urgente = false;
+      if (alvo) for (const c of alvo.blocos) {
+        const B = vivos.get(c); if (!B?.dados || B.temChao) continue; urgente = true;
+        const m = montando; if (m && !m.B.naTela) { m.B.g = m.g; montando = null; } else if (m && !alvo.blocos.includes(m.B.chave)) montando = null;      // no meio do canvas não dá para guardar: recomeça depois
+        break;
+      }
       const t0 = performance.now();
-      while (performance.now() - t0 < (dt < .024 || montando?.B.ordem < 250 ? 3 : 1.5)) {      // bloco logo à frente: monta sem poupar
+      while (performance.now() - t0 < (urgente ? Math.min(40, Math.max(10, dt * 600)) : dt < .024 || montando?.B.ordem < 250 ? 3 : 1.5)) {      // bloco logo à frente: monta sem poupar
         if (!montando) {
-          let B = null, m = 1e9; for (const v of vivos.values()) { const b = v.novo || v, o = v.ordem + (v.novo ? 150 : 0); if (b.dados && !b.pronto && o < m) { m = o; B = b; } }      // bloco que falta passa à frente do que se refaz
-          if (!B) break; montando = { B, g: monta(B) };
+          let B = null, m = 1e9; for (const v of vivos.values()) { const b = v.novo || v, o = v.ordem + (v.novo ? 150 : 0) + (urgente && b.temChao ? 1e4 : 0); if (b.dados && !b.pronto && o < m) { m = o; B = b; } }      // bloco que falta passa à frente do que se refaz; no salto, o chão vem antes do que fica em pé
+          if (!B) break; montando = { B, g: B.g || monta(B) }; B.g = null;
         }
         const { B, g } = montando; marco = performance.now(); let r; try { r = g.next(); } catch (e) { console.error('malha', B.chave, e); r = { done: true }; }
+        if (r.value === CHAO && urgente) { B.g = g; montando = null; if (!alvo.blocos.some(c => { const v = vivos.get(c); return v?.dados && !v.temChao; })) break; continue; }      // fora do salto, segue direto como um só
         if (r.done) {
           B.pronto = true; B.dados = null; montando = null; mudou = true;
           const v = B.velho; if (v) { if (!B.chao) tiraChao(v); if (!B.placas) tiraPlacas(v); if (!v.chao && !v.placas) B.velho = null; v.novo = null; vivos.set(B.chave, B); }

@@ -112,6 +112,7 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
     for (const t of THREE.ShapeUtils.triangulateShape(r.map(p => new THREE.Vector2(...p)), [])) { const [a, b, c] = t.map(i => r[i]), o = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0 ? [a, b, c] : [a, c, b]; O.pol(o.map(p => [p[0], p[1], z + 7.05]), [78, 82, 90], METAL); }
     yield;
     for (let i = 0; i < r.length; i++) {
+      yield;
       const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 5) continue;
       const w = O.par(a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l);
       if ((a[0] + b[0]) / 2 < 52) { w.fita(.5, l - .5, z + .15, z + 2.75, 1.5, { cor: VJ, quadro: [200, 204, 204], div: .2 }); w.fita(1.2, l - 1.2, z + 3.9, z + 5.2, 1.9, { cor: VJ, quadro: BRANCO, div: 0 }); // pergolado de madeira escura com cobertura translúcida
@@ -252,6 +253,7 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
     const [u0, u1] = COB, um = (u0 + u1) / 2, v0 = -39, v1 = 1, z = Math.max(Z(u0, v0), Z(u1, v1), Z(u0, v1), Z(u1, v0)), h = 8, c = 1.8, TR = [196, 200, 198];
     yield;
     for (let v = v0 + .4; v <= v1; v += (v1 - v0 - .8) / 6) {
+      yield;
       for (const u of [u0 + .3, u1 - .3]) { for (const d of [-.22, .22]) barra([u, v + d, Z(u, v) - .4], [u, v + d, z + h], .065, TR, 5); for (let q = .3; q < h - .5; q += .9) barra([u, v - .22, z + q], [u, v + .22, z + q + .45], .025, TR, 3); }
       barra([u0 + .3, v, z + h - .55], [u1 - .3, v, z + h - .55], .06, TR); barra([u0, v, z + h], [um, v, z + h + c], .07, TR); barra([um, v, z + h + c], [u1, v, z + h], .07, TR);
       for (let k = 1; k < 8; k++) { const u = u0 + (u1 - u0) * k / 8, t = z + h + c * (1 - Math.abs(k - 4) / 4); barra([u, v, z + h - .55], [u, v, t], .025, TR, 3); }
@@ -347,10 +349,12 @@ function* piso(chao, toque) {
   yield;
   // recorta o fundo das piscinas (a borda cobre a emenda)
   g.globalCompositeOperation = 'destination-out'; for (const p of [PISCINA, INFANTIL]) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); }
+  yield;
   const P = [], U = [], I = [], nu = Math.ceil(lu / 1.5), nv = Math.ceil(lv / 1.5);
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = PU[0] + lu * i / nu, v = PV[0] + lv * j / nv, [x, y] = W(u, v); P.push(x, h(u, v), -y); U.push(i / nu, j / nv); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; I.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1); }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.setIndex(I); ge.computeVertexNormals();
+  yield;
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
   const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: tx, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
 }

@@ -34,6 +34,9 @@ const LUGARES = {
   medico:      { nome: 'Centro médico', x: 801, y: -1397, dist: 82, alt: 34, az: 243, pino: 34 },
   humaita:     { nome: 'Rua Humaitá', x: 1296, y: -1353, dist: 60, alt: 27, az: 325, pino: 30 },
   parque_sumare: { nome: 'Parque Samuel José Köhler', x: 424, y: -2606, dist: 75, alt: 40, az: 105, pino: 22 },
+  saojose:     { nome: 'Igreja São José Operário', x: 615, y: -3049, dist: 74, alt: 32, az: 262, pino: 24 },
+  gracas:      { nome: 'Igreja N. Sra. das Graças', x: 1501, y: -1380, dist: 62, alt: 26, az: 0, pino: 18 },
+  boavista:    { nome: 'Escola João Custódio da Luz', x: 1612, y: -1486, dist: 82, alt: 38, az: 232, pino: 16 },
   bicicross:   { nome: 'Pista de bicicross', x: -142, y: -1627, dist: 62, alt: 30, az: 152, pino: 8 },
   saojudas:    { nome: 'Igreja São Judas Tadeu', x: 1825, y: -618, dist: 58, alt: 24, az: 340, pino: 16 },
   saofrancisco: { nome: 'Igreja São Francisco', x: -1052, y: -1855, dist: 85, alt: 40, az: 180, pino: 30 },
@@ -48,6 +51,9 @@ const LUGARES = {
   tunel:       { nome: 'Túnel do Fundo Canoas', x: -95.8, y: -204, dist: 16, alt: 6.5, az: 325, perto: 1, mira: 2, pino: 13 },
   elevado:     { nome: 'Elevado José Thomé', x: 230, y: -349, dist: 95, alt: 26, az: 205, pino: 20 },
   sede:        { nome: 'Sede',                x: -940,  y: 2580,  dist: 125, alt: 48, az: 78,  ifc: 1, pino: 21 },
+  cultural:    { nome: 'Centro Cultural', x: 1455, y: -95, dist: 95, alt: 42, az: 165, pino: 24 },
+  colegio:     { nome: 'Colégio Henrique Fontes', x: 2258, y: 150, dist: 84, alt: 40, az: 196, pino: 16 },
+  igreja:      { nome: 'Igreja Luterana', x: 82, y: -2012, dist: 58, alt: 24, az: 46, pino: 20 },
 };
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -328,11 +334,20 @@ function atlas(img) {               // 4 colunas x 5 linhas -> 20 camadas (assim
   const t = new THREE.DataArrayTexture(d, L, L, 20); t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Q.aniso; t.needsUpdate = true; return t;
 }
 const PAL = [[.84, .82, .76], [.80, .72, .56], [.82, .82, .80], [.78, .70, .56], [.64, .68, .70], [.88, .86, .82], [.70, .50, .40], [.80, .76, .60], [.66, .71, .62], [.82, .75, .66], [.86, .86, .88], [.70, .62, .53]];
+// telhado de barro dos prédios genéricos, que mostram a própria foto: a mesma subida das zonas (_scripts/telhado_cor.py), só na saturação.
+// Some em 0,62; só matiz de barro (-20 a 38 graus), nem cinza nem sombra. ?telha=0 desliga. A conta é em raiz (perto do sRGB), sem textura.
+const REALCA_TELHA = new URLSearchParams(location.search).get('telha') !== '0';
+const TELHA_GLSL = `vec3 realceTelha(vec3 c){
+  vec3 q = sqrt(c); float M = max(q.r, max(q.g, q.b)), d = M - min(q.r, min(q.g, q.b)), s = d / max(M, .001), h = (q.g - q.b) / max(d, .001);
+  float k = step(M, q.r) * smoothstep(.15, .22, s) * smoothstep(.22, .30, M) * smoothstep(-.333, -.26, h) * (1. - smoothstep(.55, .633, h));
+  vec3 r = M - (M - q) * (1. + k * .10 * clamp((.62 - s) / .26, 0., 1.) / max(s, .15)); return r * r;
+}`;
 function matPredio(u) {
   return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
     vCab: 'attribute vec2 aUV; attribute vec4 aInf; varying vec2 vUVf; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf;',
     fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; flat varying vec4 vInf; float gVidro; float gFoto;
-      const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});`,
+      const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
+      ${TELHA_GLSL}`,
     fCor: `
       gVidro = 0.; gFoto = 0.; float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
       float suj = ru2(vWP.xz * .35 + vWP.y * .4) * .16 + .92; float dC = distance(vWP, cameraPosition);
@@ -344,7 +359,7 @@ function matPredio(u) {
           c = mix(t, t * tinta * 1.28, mm.g); gVidro = mm.r;
         }
         c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y));
-      } else if (tipo < 1.5) { c = fotoEm(vWP.xz); gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
+      } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
       else if (tipo < 2.5) c = vec3(.40,.40,.385) * suj * (.8 + .4 * fract(tom * .173));
       else if (tipo < 3.5) c = mix(vec3(.30,.085,.04), vec3(.42,.16,.075), fract(tom * .29)) * (suj + (ru2(vWP.xz * 5.) - .5) * .25);
       else if (tipo < 4.5) { vec2 g = fract(vWP.xz * vec2(.55, .55)); c = mix(vec3(.02,.03,.07), vec3(.35), step(.95, max(g.x, g.y))); }
@@ -463,6 +478,7 @@ function vaiPara(id) {
 function vaiPara2(L, x, y, z, r, zc, dist) {
   const t = Math.atan2(zc + (L.mira || (L.perto ? 3.1 : 8)) - z, L.dist);
   viagem = { alvo: L, t: 0, dur: clamp(2.2 + dist / 900, 2.5, 7), de: { ...drone }, x, y, z, r: drone.rumo + Math.atan2(Math.sin(r - drone.rumo), Math.cos(r - drone.rumo)), tl: t, arco: Math.min(260, dist * .09), pe: Math.min(4, L.alt) };
+  malha?.vai(viagem);      // o chão do destino começa no clique
   if (pronto) zonas?.olha(cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), viagem, viagem.r, viagem.tl);   // a zona do destino começa no clique
 }
 function viaja(dt) {
@@ -509,7 +525,7 @@ function botaoJato() {
 const RITMO = [['½×', .5, 'lenta'], ['1×', 1, 'normal'], ['2×', 2, 'rápida']]; let ritmo = 1, terceira = true, zoom = 58, recuo = 7.5;
 function trocaRitmo(d) { ritmo = (ritmo + d + 3) % 3; $('ritmo').textContent = 'Vel. ' + RITMO[ritmo][0]; $('ritmo').setAttribute('aria-label', 'Velocidade ' + RITMO[ritmo][2] + ', tocar para mudar'); }
 function trocaCamera() { terceira = !terceira; $('camera').textContent = terceira ? '3ª pessoa' : '1ª pessoa'; }
-function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; sinc(); } }
+function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; malha?.vai(null); sinc(); } }
 
 // comandos
 const usadas = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyV', 'KeyX', 'KeyB', 'KeyP']);
@@ -533,12 +549,13 @@ function mapinha() { const c = $('mapa'), g = c.getContext('2d'), w = c.width; g
   g.save(); g.translate(px(drone.x), py(drone.y)); g.rotate(-drone.rumo); g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-26, -58); g.lineTo(26, -58); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.fill(); g.restore(); }
 function painel() { const x = drone.x, y = drone.y, h = drone.z - chao(x, y); $('alt').textContent = Math.round(h) + ' m'; const v = Math.hypot(vel.x, vel.y) * 3.6; $('vel').textContent = Math.round(v) + ' km/h'; $('rua').textContent = rua(x, y) || 'Rio do Sul, SC'; mapinha(); }
 const pv = new THREE.Vector3();
+const PERTO = 300;                // metros: a etiqueta de um lugar só aparece com o drone perto dele
 function etiquetas() {             // a mais perto fica; a de trás some se for ficar por cima dela
   const w = innerWidth, h = innerHeight, vistas = [], eu = terceira && meuDrone ? pv.copy(meuDrone.G.position).project(cam).clone() : null, topo = $('lugares').getBoundingClientRect().bottom + 52;
-  for (const m of marcas) { pv.copy(m.p).project(cam); m.dist = m.p.distanceTo(cam.position); m.sx = (pv.x + 1) / 2 * w; m.sy = (1 - pv.y) / 2 * h; m.vis = voando && pv.z < 1 && Math.abs(pv.x) < 1 && Math.abs(pv.y) < .95 && m.dist < 5000 && m.dist > 25 && m.sy > topo && !(eu && Math.abs((eu.x + 1) / 2 * w - m.sx) < m.larg / 2 + 45 && Math.abs((1 - eu.y) / 2 * h - m.sy + 20) < 75); }
+  for (const m of marcas) { pv.copy(m.p).project(cam); m.dist = m.p.distanceTo(cam.position); m.sx = (pv.x + 1) / 2 * w; m.sy = (1 - pv.y) / 2 * h; m.vis = voando && pv.z < 1 && Math.abs(pv.x) < 1 && Math.abs(pv.y) < .95 && m.dist < PERTO && m.dist > 25 && m.sy > topo && !(eu && Math.abs((eu.x + 1) / 2 * w - m.sx) < m.larg / 2 + 45 && Math.abs((1 - eu.y) / 2 * h - m.sy + 20) < 75); }
   for (const m of [...marcas].sort((a, b) => a.dist - b.dist)) {
     if (m.vis && vistas.some(o => Math.abs(o.sx - m.sx) < (o.larg + m.larg) / 2 && Math.abs(o.sy - m.sy) < 44)) m.vis = false; if (m.vis) vistas.push(m); m.el.hidden = !m.vis; if (!m.vis) continue;
-    m.el.style.transform = `translate(${clamp(m.sx, Math.min(m.larg / 2 + 6, w / 2), Math.max(w - m.larg / 2 - 6, w / 2)).toFixed(1)}px,${m.sy.toFixed(1)}px)`; m.d.textContent = m.dist > 950 ? (m.dist / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m.dist / 10) * 10 + ' m';
+    m.el.style.transform = `translate(${clamp(m.sx, Math.min(m.larg / 2 + 6, w / 2), Math.max(w - m.larg / 2 - 6, w / 2)).toFixed(1)}px,${m.sy.toFixed(1)}px)`; m.el.style.opacity = clamp((PERTO - m.dist) / 50, 0, 1).toFixed(2); m.d.textContent = Math.round(m.dist / 10) * 10 + ' m';
   }
 }
 
