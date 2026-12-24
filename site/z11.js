@@ -1,6 +1,6 @@
 // Zona Z11: Canoas pela Rua Dom Pedro II, as duas margens do Itajaí do Oeste até a Avenida Barão do Rio Branco e a Governador Jorge Lacerda.
 // Contornos: levantamento de dados/predios.bin e o que a ortofoto de 2022 (mapa público da prefeitura) e a imagem de 2025 mostram além dele.
-// NÃO há tela de rua guardada desta zona: TODOS os prédios são ESTIMADOS (telhado, existência e contorno vistos de cima, só para olhar;
+// NÃO há tela de rua guardada desta zona: TODOS os prédios são ESTIMADOS (forma do telhado, existência e contorno vistos de cima, só para olhar; cor do telhado tirada da ortofoto da prefeitura (2022; 2012 onde ela não cobre);
 // andares pela altura de 2012 e pela sombra; paredes em cores variadas, inventadas; portas, janelas, muros, carros e pessoas ilustrativos).
 // Nenhuma imagem está aqui.
 // Letreiro: só o tipo de comércio marcado no mapa e o nome da escola, da igreja e da praça. As linhas "const D", "RUAS", "MUROS", "PATIOS",
