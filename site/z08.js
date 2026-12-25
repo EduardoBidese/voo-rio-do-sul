@@ -150,7 +150,7 @@ function casa(G, p, chao, rn, L) {
     for (let k = 0; k < nf; k++) {
       const z = base + k * fh; 
       for (let i = 0; i < n; i++) {
-        const u = (i + .5) * f.L / n; if (!f.livre(u, z + 1.5) || z + 1 < ze) continue;
+        const u = (i + .5) * f.L / n; if (!f.livre(u, z + 1.5) || z + 1 < ze || chao(...w.p(u, 0, .3).slice(0, 2)) > z + 1.15) continue;     // janela no barranco não aparece
         if (eFrente && k === 0 && M('R') && i === 0) { const l = Math.min(3, f.L / n - .2); w.placa(u - l / 2, u + l / 2, ze - .1, Math.max(ze + 2.3, z + 2.3), .05, nf > 1 ? ESC : [120, 122, 124]); continue; }
         if (eFrente && k === 0 && i === (n >> 1)) { w.placa(u - .55, u + .55, z, z + 2.2, .06, PORTA); w.placa(u - .65, u + .65, ze - .3, z + .02, .08, CONC); continue; }
         if (M('Q') && eFrente) arco(w, u, z + .9, 1.3, 1.5, quadro);
@@ -198,7 +198,7 @@ function plano(G, p, chao, rn, L) {
         continue;
       }
       const n = Math.floor((f.L - .2) / (eFrente || f.rua ? 3 : 5)); for (let i = 0; i < n; i++) {
-        const u = .1 + (i + .5) * (f.L - .2) / n; if (!f.livre(u, z + 1.4) || z + 1 < ze) continue;
+        const u = .1 + (i + .5) * (f.L - .2) / n; if (!f.livre(u, z + 1.4) || z + 1 < ze || chao(...w.p(u, 0, .3).slice(0, 2)) > z + 1.15) continue;
         if (eFrente && k === 0 && M('R') && i === 0) { w.placa(u - 1.3, u + 1.3, ze - .1, Math.max(ze + 2.4, z + 2.3), .05, ESC); continue; }
         if (eFrente && k === 0 && i === n - 1) { w.placa(u - .55, u + .55, z, z + 2.25, .06, PORTA); continue; }
         janela(w, u, z + .95, 1.45, 1.2, M('D') ? ESC : BR);
