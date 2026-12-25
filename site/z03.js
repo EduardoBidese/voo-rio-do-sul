@@ -27,11 +27,12 @@ const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) =
 
 // outdoors: [x, y, azimute para onde olha (graus, matemático), largura, altura da lona, altura do pé, desenho, duas faces]
 const PAINEIS = [[3, -236, 100, 22, 4, 2.6, 0, 0], [-68, -240, 20, 11, 3.6, 2, 1, 0], [-63, -254, 35, 9, 3.4, 2, 2, 0], [165, -303, 180, 13, 5, 6.8, 3, 1], [-45, -335, 75, 12, 4.4, 11, 4, 1], [-56, -322, 15, 13, 4.2, 3, 2, 0],
-  [232, -326, 0, 9, 3.4, 11, 1, 1], [294, -319, 170, 9, 3, 11, 0, 1], [-108, -404, 0, 10, 3.2, 3, 1, 0], [-108, -428, 0, 10, 3.2, 3, 4, 0], [-50, -309, 180, 14, 4.4, 4, 3, 0], [59, -404, 165, 9, 3.2, 3, 2, 0], [161, -327, 90, 8, 3, 9, 4, 1]];
+  [239.6, -331.7, 81, 7.5, 3.4, 11, 1, 1], [297.3, -329.1, 170, 7.5, 3, 11, 0, 1], [-108, -404, 0, 10, 3.2, 3, 1, 0], [-108, -428, 0, 10, 3.2, 3, 4, 0], [-50, -309, 180, 14, 4.4, 4, 3, 0], [59, -404, 165, 9, 3.2, 3, 2, 0], [161, -327, 90, 8, 3, 9, 4, 1]];
 // palmeiras e araucárias vistas nos quintais: [x, y, altura, tipo 0 palmeira, 1 araucária, 2 copa redonda]
 const ARVORES = [[79, -404, 11, 0], [83, -410, 9, 0], [74, -398, 13, 1], [88, -398, 10, 1], [66, -440, 9, 0], [69, -436, 8, 0], [214, -604, 10, 0], [219, -603, 11, 0], [224, -603, 9, 0], [229, -602, 10, 0], [72, -556, 9, 0], [75, -553, 8, 0],
   [190, -524, 16, 1], [196, -522, 14, 1], [206, -523, 15, 1], [226, -532, 9, 0], [242, -532, 10, 0], [115, -578, 8, 0], [168, -432, 11, 1], [169, -440, 10, 1], [170, -448, 11, 1], [171, -456, 12, 1], [172, -464, 10, 1], [186, -434, 11, 1], [187, -443, 12, 1], [188, -452, 10, 1], [189, -461, 11, 1],
   [148, -432, 6, 0], [153, -446, 4, 2], [140, -452, 5, 2], [206, -452, 6, 2], [127, -395, 9, 2], [150, -385, 8, 2], [161, -376, 10, 1], [158, -365, 7, 2], [128, -372, 8, 2], [-88, -668, 10, 0], [-14, -268, 7, 2], [-9, -262, 6, 2], [262, -538, 8, 0]];
+const EM_PREDIO = new Set([0, 3, 6, 7, 10, 11]);   // estas caem dentro de casa na ortofoto de 2022: ficam na lista (o índice dá a forma), mas não se plantam
 const SEBES = [[[174.5, -428], [175, -468]], [[183.5, -428], [184, -468]]];
 // pontes pequenas sem tabuleiro na malha: [de, até, largura]
 const PONTES = [[[111.2, -167.7], [126, -160], 9, 1.7], [[369.1, -211.1], [386.4, -191.5], 4.5, 0]];
@@ -369,7 +370,7 @@ export const montaZ03 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
   for (const [x, y, a, t, cor] of CARROS) { if (naPista(x, y, .7)) continue; carro(E, x, y, a, chao(x, y) + .04, 0, { tipo: t, cor: TINTAS[cor] }); if (performance.now() - marco > 5) { yield; marco = performance.now(); } }
   yield; fecha(E); solta(); yield; marco = performance.now();
   const V = new Obra(0, 0, 0, 0);     // vegetação numa malha própria
-  for (const [k, [x, y, h, t]] of ARVORES.entries()) { if (k % 8 === 7) yield; if (naPista(x, y, .4)) continue; if (t === 0) palmeira(V, x, y, chao(x, y), h, k); else if (t === 1) araucaria(V, x, y, chao(x, y), h); else copa(V, x, y, chao(x, y), h, k); }
+  for (const [k, [x, y, h, t]] of ARVORES.entries()) { if (k % 8 === 7) yield; if (EM_PREDIO.has(k) || naPista(x, y, .4)) continue; if (t === 0) palmeira(V, x, y, chao(x, y), h, k); else if (t === 1) araucaria(V, x, y, chao(x, y), h); else copa(V, x, y, chao(x, y), h, k); }
   yield; marco = performance.now();
   for (let k = 0; k < MATA.length; k++) {
     const [x, y, h, nivel] = MATA[k], z = chao(x, y); if (z < nivel || k === NA_AGUA) continue;
