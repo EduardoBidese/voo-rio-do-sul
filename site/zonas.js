@@ -107,7 +107,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
   async function carregaLeve(i) {
     const z = lista[i]; baixando++; z.pedida = true; let m = null, passaVez = () => {};
     try {
-      const b = new Uint8Array(await baixa(`dados/leves/${z.id}.bin`, r => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })); { const antes = vez; vez = new Promise(r => { passaVez = () => { preparando = false; r(); }; }); await antes; } preparando = true; await folga();
+      const b = new Uint8Array(await baixa(`dados/leves/${z.id}.bin?f=2`, r => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })); { const antes = vez; vez = new Promise(r => { passaVez = () => { preparando = false; r(); }; }); await antes; } preparando = true; await folga();
       let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); }, corre = async () => { if (performance.now() - t0 > fatiaLeve()) await passo(); };      // fatias de 4 ms, uma por quadro (aparelho lento: até 12% do quadro)
       const sobe = () => quadro < 60 ? passo() : corre();      // envio à placa: em aparelho rápido, sempre num quadro só dele
       const [cx, cz, y0, np, nv, ne, nf, nt] = new Int32Array(b.buffer, 0, 8); let o = 32;
