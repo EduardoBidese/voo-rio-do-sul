@@ -270,7 +270,7 @@ const grade = new Map(), feitos = [];
 const SAI = [[-68.4, -212], [-55.6, -215.4], [-951, 2590], [-951, 2560], [-1006, 2572], [-953, 2577], [8, -181], [12, -176], [22, -160], [57, -165], [56, -161], [48, -165], [-153, -1619], [-112, -1642], [-118, -1627], [-130, -1630], [-128, -1621], [-131, -1614], [-112, -1610], [1845.8, 786], [1901, 830], [1909, 838], [-2831, 1624], [-2833.3, 1619], [-2903.4, 1644.4], [-200, -3059.6], [960, 316], [-992, 752.5], [1045, 370], [-1468, -2524.6], [378.6, -252.2], [-528.6, -664.8]];   // passarelas da Sede e pista de skate, refeitas em marcos.js e centro.js; os últimos são lombadas da pista de bicicross (z11), que o levantamento deu como casas; e os anexos demolidos em volta do prédio novo e coberturas leves que o levantamento pôs como casa em cima da rua
 const VAZIO = [[121, -727], [196, -734], [209, -760], [201, -866], [178, -877], [122, -871], [112, -850]];   // gramado e pista do estádio: nada de casa genérica nem árvore
 const casas = r => { const X = r.map(p => p[0]), Y = r.map(p => p[1]), f = v => Math.floor(v / 60), c = []; for (let gx = f(Math.min(...X)); gx <= f(Math.max(...X)); gx++) for (let gy = f(Math.min(...Y)); gy <= f(Math.max(...Y)); gy++) c.push(gx * 1000 + gy); return c; };
-function registra(r, zt, zb) { const reg = { r, zt, zb }; for (const c of casas(r)) (grade.get(c) || grade.set(c, []).get(c)).push(reg); return reg; }
+function registra(r, zt, zb, onde = grade) { const reg = { r, zt, zb }; for (const c of casas(r)) (onde.get(c) || onde.set(c, []).get(c)).push(reg); return reg; }
 function retira(regs) { const fora = new Set(regs); for (const c of new Set(regs.flatMap(g => casas(g.r)))) { const l = (grade.get(c) || []).filter(g => !fora.has(g)); if (l.length) grade.set(c, l); else grade.delete(c); } }
 // prédios genéricos que uma zona substitui: índices no fim do quadrante, tirados do desenho e da colisão enquanto o detalhe está montado
 const DONOS = new Map(), trocaveis = [], montadas = new Set();   // índice no predios.bin → zonas; [zonas, colisão]; índices das zonas montadas
@@ -324,13 +324,19 @@ function montaPredios(b) {
     } else if (tel === 0 && ar > 90 && larg > 7 && ar / ret.A > .75 && (!ex || rnd() < .45)) {
       const nd = Math.min(3, 1 + (ar / 260 | 0)); for (let i = 0; i < nd; i++) { const w = i ? entre(.5, .8) : entre(1, 1.7), h = w * entre(.8, 1.2), p = entre(ret.p0 + 2.5 + w, Math.max(ret.p0 + 2.6 + w, ret.p1 - 2.5 - w)), q = entre(ret.q0 + 2.2 + h, Math.max(ret.q0 + 2.3 + h, ret.q1 - 2.2 - h)); const sobe = i ? entre(.6, 1.2) : entre(2.2, 2.7); if (!telha) caixa(0, w, h, p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], ret.u, ret.w, zt, zt + sobe, [6, 0, tom, 0]); }   // sobre telha não vai caixa; o sorteio anda igual
     }
-    const reg = registra(r, zt + mureta); if (dono) { trocaveis.push([dono, reg]); reg.off = true; sem = guardado; }   // a colisão deles só entra depois de postos os carros
+    const reg = registra(r, zt + mureta); if (dono) { trocaveis.push([dono, reg]); reg.donos = dono; reg.off = true; sem = guardado; }   // a colisão deles só entra depois de postos os carros
   }
   malhas();
 }
 function dentro(r, x, y) { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; }
 function topoPredio(x, y, z) { let t = -1e9;   // z: altura de quem pergunta; por baixo de um elevado (zb) ele não conta
   for (const p of grade.get(Math.floor(x / 60) * 1000 + Math.floor(y / 60)) || []) if (p.zt > t && !p.off && !(p.zb !== undefined && z < p.zb) && dentro(p.r, x, y)) t = p.zt; return t; }
+/** o mundo como ficará com a zona dentro, sem mexer no que vale agora: a colisão dela (posta aos poucos por `poe`) no lugar dos genéricos que ela substitui */
+function topoCom(zona) {
+  const dela = new Map(); let n = 0;
+  return { poe(regs) { for (; n < regs.length; n++) registra(...regs[n], dela); },
+    topo(x, y, z) { let t = -1e9; const c = Math.floor(x / 60) * 1000 + Math.floor(y / 60); for (const g of [grade, dela]) for (const p of g.get(c) || []) if (p.zt > t && !p.off && !p.donos?.includes(zona) && !(p.zb !== undefined && z < p.zb) && dentro(p.r, x, y)) t = p.zt; return t; } };
+}
 function tetoSobre(x, y, z) { let t = 1e9; for (const p of grade.get(Math.floor(x / 60) * 1000 + Math.floor(y / 60)) || []) if (!p.off && p.zb !== undefined && z < p.zb && p.zb < t && dentro(p.r, x, y)) t = p.zb; return t; }
 
 let texFach, texFachM;
@@ -428,8 +434,8 @@ function texFolhas() {
 const COPA_V = `attribute vec4 iPos, iCor; attribute vec2 aFol; varying vec3 vCor; varying float vAlto; varying vec2 vFol;
   vec3 copa(vec3 p, out float some){
     float g = fract(iPos.x * .713 + iPos.z * .397) * 6.283, cs = cos(g), sn = sin(g); vec3 q = vec3(p.x * cs - p.z * sn, p.y, p.x * sn + p.z * cs);
-    float d = distance(iPos.xz, uOlho.xz); some = 1. - smoothstep(uLim * .8, uLim, d); float h = iPos.w, r = max(iCor.a, min(h * .30, 5.)); float bal = sin(uTempo * 1.3 + iPos.x * .1 + iPos.z * .07) * .012 * h * (p.y + 1.);
-    return vec3(iPos.x + q.x * r + bal, iPos.y + (h * .60 + q.y * h * .42) * mix(.2, 1., some), iPos.z + q.z * r);
+    float d = distance(iPos.xz, uOlho.xz); some = 1. - smoothstep(uLim * .8, uLim, d); float h = iPos.w, r = max(iCor.a, min(h * .30, 5.)), ci = step(iCor.a, -.001); r = mix(r, -iCor.a * mix(1.05, .22, smoothstep(-.35, 1., p.y)), ci); float bal = sin(uTempo * 1.3 + iPos.x * .1 + iPos.z * .07) * .012 * h * (p.y + 1.);
+    return vec3(iPos.x + q.x * r + bal, iPos.y + (h * mix(.60, .53, ci) + q.y * h * mix(.42, .46, ci)) * mix(.2, 1., some), iPos.z + q.z * r);
   }`;
 const olho = { value: new THREE.Vector3() };
 // a sombra escura das torres foi lida como copa: sem árvore encostada nos prédios modelados
@@ -676,14 +682,21 @@ async function inicio() {
   marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
   { const L = LUGARES.musico, z = chao(L.x, L.y) + (L.piso || 0), t = L.az * Math.PI / 180; musico = criaMusico(remendo, L.x, L.y, z, L.az); cena.add(musico.G); registra([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [L.x + a * Math.cos(t) + b * Math.sin(t), L.y - a * Math.sin(t) + b * Math.cos(t)]), z + 1.3); }
   montaPredios(pr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 1664, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); try { const l = JSON.parse(sa); for (let i = 0; i < l.length; i += 2) for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) foraPista.add((Math.round(l[i] * 10) + a) * 200003 + Math.round(l[i + 1] * 10) + c); } catch { } montaArvores(ar, JSON.parse(mt)); generico();
-  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, pesoGenerico, toque: TOQUE, marcas: () => marcasP, resolucao: () => dpr, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
+  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoCom, montadas, generico, pesoGenerico, toque: TOQUE, marcas: () => marcasP, resolucao: () => dpr, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
   ruas = JSON.parse(ru).map(([n, l]) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) for (let i = 0; i < s.length; i += 2) { b[0] = Math.min(b[0], s[i]); b[1] = Math.min(b[1], s[i + 1]); b[2] = Math.max(b[2], s[i]); b[3] = Math.max(b[3], s[i + 1]); } return { n, l, b }; });
   for (const L of Object.values(LUGARES)) if (L.pino) {
     const el = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'); el.className = L.ifc ? 'marca ifc' : 'marca'; el.hidden = true; b.append(L.nome); if (L.ifc) b.prepend(document.createElement('i')); b.append(d); el.append(b); $('marcas').append(el);
     marcas.push({ larg: L.nome.length * 7.6 + (L.ifc ? 110 : 76), el, d, p: new THREE.Vector3(L.x, chao(L.x, L.y) + L.pino, -L.y) });
   }
   curva = new THREE.CatmullRomCurve3(ROTA, true, 'centripetal'); passo(0); const p = curva.getPointAt(tPasseio), a = curva.getPointAt(tPasseio + .02); drone.rumo = Math.atan2(-(a.x - p.x), -(a.z - p.z)); atualizaDetalhe(); pronto = true;
-  document.body.classList.add('pronto'); $('decolar').disabled = false; $('estado').textContent = 'Cidade pronta'; render.setAnimationLoop(laco);
+  document.body.classList.add('pronto'); $('decolar').disabled = false; $('estado').textContent = 'Cidade pronta'; render.setAnimationLoop(laco); setTimeout(aquece, 400);
+}
+// programas da placa de vídeo: os dos materiais que a cidade já tem na abertura compilam em segundo plano, um por vez, com a cidade já na tela.
+// Sem isso, cada um era compilado no primeiro quadro em que aparecia (chegando ao centro: 5 paradas, 0,85 s somados com CPU 4x mais lenta)
+async function aquece() {
+  const vistos = new Set(), fila = [];
+  cena.traverse(m => { const q = m.material; if (!q || Array.isArray(q)) return; const k = [q.type, q.customProgramCacheKey(), !!q.map, q.side, q.transparent, q.vertexColors, q.alphaTest, !!m.isInstancedMesh, !!m.instanceColor, m.receiveShadow, q.type === 'ShaderMaterial' ? q.uuid : ''].join('|'); if (!vistos.has(k)) { vistos.add(k); fila.push(m); } });
+  for (const m of fila) { await new Promise(r => setTimeout(r, 30)); if (m.parent) try { await render.compileAsync(m, cam, cena); } catch { } }
 }
 // atalhos: botões e também o endereço (…/#prefeitura abre direto na prefeitura)
 let soLente = false;

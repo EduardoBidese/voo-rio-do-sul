@@ -7,6 +7,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { laje, carro, tubo } from './centro.js';
 import { foraCaminho } from './avenidas.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // cotas [topo, contorno x,y,...] em metros (contorno anti-horário)
@@ -175,7 +176,7 @@ const RUAS = [[9.0,[[328.3,-1305.7],[322.3,-1310.9]]],
 
 const dSeg = (x, y, a, b) => { const ux = b[0] - a[0], uy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1))); return Math.hypot(x - a[0] - ux * t, y - a[1] - uy * t); };
 const SEG = RUAS.flatMap(([w, p]) => p.slice(1).map((b, i) => [p[i], b, w / 2, Math.min(p[i][0], b[0]) - w / 2, Math.max(p[i][0], b[0]) + w / 2, Math.min(p[i][1], b[1]) - w / 2, Math.max(p[i][1], b[1]) + w / 2]));
-const naPista = (x, y, m = 0) => { for (const [a, b, h, x0, x1, y0, y1] of SEG) if (x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m && dSeg(x, y, a, b) < h + m) return true; return false; };
+const naPista = criaNaPista(RUAS.flatMap(([w, p]) => p.slice(1).map((b, i) => [...p[i], ...b, w])));
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 // empurra o ponto para fora das pistas (ref: ponto que diz de que lado ficar)
 function beira(x, y, m, ref) {
@@ -506,14 +507,16 @@ function colegio(G, p, chao) {
 // -------- ponte --------
 // caixa alinhada ao eixo, centrada em (d, v)
 function naEixo(G, d, v, lu, lv, z0, z1, cor, m) { const u = d < KD ? U1 : U2, [x, y] = pp(d, v), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + u[0] * lu * a - u[1] * lv * b, y + u[1] * lu * a + u[0] * lv * b]); G.prisma(q, z0, z1, cor, m); }
-function ponte(G, chao) {
+function* ponte(G, chao) {
   const meia = 6.4, Q = (d, v, h) => [...pp(d, v), PZ(d) + h];
   for (let i = 1; i < ESTACOES.length; i++) {
     const d = ESTACOES[i - 1], e = ESTACOES[i], tira = (v0, v1, h, cor, m) => G.pol([Q(d, v0, h), Q(e, v0, h), Q(e, v1, h), Q(d, v1, h)], cor, m), lado = (v, h0, h1, cor) => G.pol([Q(d, v, h0), Q(e, v, h0), Q(e, v, h1), Q(d, v, h1)], cor);
     tira(-4.5, 4.5, .02, [96, 94, 92]); tira(-meia, -4.5, .17, [160, 158, 150], PISO); tira(4.5, meia, .17, [160, 158, 150], PISO);
     for (const s of [-1, 1]) { tira(s * 4.5, s * 4.3, .18, AMAR); lado(s * 4.5, 0, .17, AMAR); lado(s * meia, -.65, .17, CONC); lado(s * 3.2, -1.15, -.65, [150, 146, 138]); }
     tira(-meia, meia, -.65, [140, 136, 128]);
+    if (i % 12 === 0) yield;
   }
+  yield;
   for (let d = 1.3; d < PL - 1.5; d += 3.2) G.pol([Q(d, -.07, .035), Q(d + 1.2, -.07, .035), Q(d + 1.2, .07, .035), Q(d, .07, .035)], AMAR);   // eixo da pista
   for (const s of [-1, 1]) {
     const v = s * (meia - .2);
@@ -521,12 +524,14 @@ function ponte(G, chao) {
     const pts = [PG, ...ESTACOES.filter(d => d > PG)];
     for (const h of [.65, 1.07]) for (let i = 1; i < pts.length; i++) tubo(G, Q(pts[i - 1], v, h), Q(pts[i], v, h), .09, .09, AMAR, 4);
     for (const d of [PG, PL - .35]) naEixo(G, d, v, .35, .3, PZ(d) - .65, PZ(d) + 1.55, AZUL);   // remates do guarda-corpo
+    yield;
   }
   // aterro das duas cabeceiras: muro de pedra onde há terra seca por baixo, e a face virada para o rio
   const seco = d => Math.min(chao(...pp(d, 6.3)), chao(...pp(d, -6.3)), chao(...pp(d, 0))) > 1.8;
   for (let d = 0; d < PL; d += 2) { const e = Math.min(PL, d + 2); if (!(d < KD ? seco(e) : d > PL - 40 && seco(d))) continue;
     for (const s of [-1, 1]) { const z0 = Math.min(chao(...pp(d, s * 6.3)), chao(...pp(e, s * 6.3))) - 1; if (z0 + 1 < PZ(d) - .65) G.pol([[...pp(d, s * 6.3), z0], [...pp(e, s * 6.3), z0], Q(e, s * 6.3, -.6), Q(d, s * 6.3, -.6)], PEDRA); }
     if (!seco(d < KD ? e + 2 : d - 2)) { const x = d < KD ? e : d, z0 = chao(...pp(x, 0)) - 1.5; G.pol([[...pp(x, -6.3), z0], [...pp(x, 6.3), z0], Q(x, 6.3, -.6), Q(x, -6.3, -.6)], PEDRA); } }
+  yield;
   // pilares com travessa, ao longo de todo o vão
   for (const d of PILARES) { const b = chao(...pp(d, 0)) - 2.5; naEixo(G, d, 0, .55, 4.4, b, PZ(d) - 1.1, CONC); naEixo(G, d, 0, .9, 5.6, PZ(d) - 1.15, PZ(d) - .65, CONC); }
   // postes altos de iluminação
@@ -534,7 +539,8 @@ function ponte(G, chao) {
 }
 
 // -------- praça, muros, terrenos, miudezas --------
-function cipreste(O, x, y, z, h) { O.tronco(x, y, .14, .12, z - .4, z + .8, 5, [92, 72, 54]); O.tronco(x, y, .55, .95, z + .6, z + h * .35, 7, [44, 78, 48]); O.tronco(x, y, .95, .72, z + h * .35, z + h * .72, 7, [50, 88, 52]); O.tronco(x, y, .72, .06, z + h * .72, z + h, 7, [58, 96, 56]); }
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ01
+const cipreste = (x, y, h) => PLANTAR(x, y, { altura: h, raio: h * .1, cor: [62, 104, 60], tom: .85, sobe: .2, cipreste: true });
 function palmeira(G, x, y, z, k, alt = 6.5) { G.tronco(x, y, .24, .16, z - .4, z + alt, 7, [150, 140, 122]); G.tronco(x, y, .18, .11, z + alt, z + alt + .9, 7, [96, 132, 58]); for (let i = 0; i < 9; i++) { const a = i * 2.4 + k, c = Math.cos(a), s = Math.sin(a), e = .9 - (i % 3) * .6; let p = [x, y, z + alt + .9], t = e; for (let j = 0; j < 3; j++) { const q = [p[0] + c * Math.cos(t), p[1] + s * Math.cos(t), p[2] + Math.sin(t)], w = [.3, .34, .04][j], w0 = [.06, .3, .34][j]; G.pol([[p[0] - s * w0, p[1] + c * w0, p[2]], [p[0] + s * w0, p[1] - c * w0, p[2]], [q[0] + s * w, q[1] - c * w, q[2]], [q[0] - s * w, q[1] + c * w, q[2]]], [78 + i % 3 * 10, 112, 52]); p = q; t -= .55; } } }
 // remendo de chão que acompanha o relevo (fora das áreas pintadas): o contorno exato, cortado em triângulos pequenos
 function chaoPoli(G, chao, p, cor, alto = .18) {
@@ -545,7 +551,7 @@ function chaoPoli(G, chao, p, cor, alto = .18) {
 }
 function* cenario(obra, chao, rn) {
   let n = 0;
-  for (const q of PISOS) { if (!q.some(v => v[1] < -1148) || TERRENOS.some(([, t]) => den(t, (q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2))) continue; const G = obra(...q[0]), v = q.map(([a, b]) => [a, b, chao(a, b) + .1]); G.pol([v[0], v[1], v[2]], [158, 154, 146], PISO); G.pol([v[0], v[2], v[3]], [158, 154, 146], PISO); if (++n % 250 === 0) yield; }
+  for (const q of PISOS) { if (!q.some(v => v[1] < -1148) || TERRENOS.some(([, t]) => den(t, (q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2))) continue; const G = obra(...q[0]), v = q.map(([a, b]) => [a, b, chao(a, b) + .1]); G.pol([v[0], v[1], v[2]], [158, 154, 146], PISO); G.pol([v[0], v[2], v[3]], [158, 154, 146], PISO); if (++n % 60 === 0) yield; }
   // terrenos abaixo da área pintada e grama
   for (const [t, p] of TERRENOS) if (p.some(q => q[1] < -1148) && !naFoto(NA_FOTO, t, p)) { chaoPoli(obra(p[0][0], p[0][1]), chao, p, t === 'a' ? [116, 114, 110] : t === 'b' ? [148, 138, 122] : [108, 136, 70]); yield; }
   // carros estacionados nos terrenos
@@ -554,7 +560,7 @@ function* cenario(obra, chao, rn) {
   for (const [c, h, pts] of MUROS) { const cor = c === 'pedra' ? PEDRA : C[c]; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 3); for (let k = 0; k < n; k++) { const q = t => [a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n], p0 = q(k), p1 = q(k + 1), m = q(k + .5); if ([p0, m, p1].some(v => naPista(...v, .25)) || dentroDeAlgum(...m)) continue; const z = Math.min(chao(...p0), chao(...p1)), G = obra(...m), w = G.par(p0[0], p0[1], (p1[0] - p0[0]) / (L / n), (p1[1] - p0[1]) / (L / n)); w.caixa(0, L / n, z - .8, z + h, -.14, .14, cor); w.caixa(-.02, L / n + .02, z + h, z + h + .12, -.2, .2, c === 'pedra' ? [156, 150, 138] : BR); if (c === 'pedra') for (let zz = z + .5; zz < z + h; zz += .55) w.placa(0, L / n, zz, zz + .05, .15, [96, 90, 80]); } } yield; }
   // ilha da Praça Nereu Ramos: meio-fio, grama, ciprestes, palmeiras, arbustos aparados e totem
   { const G = obra(490, -1195); laje(G, ILHA, 3.2, chao(490, -1195) + .2, [186, 182, 170]); const cm = [490.4, -1195.2], dentro = ILHA.map(([x, y]) => [cm[0] + (x - cm[0]) * .86, cm[1] + (y - cm[1]) * .86]); chaoPoli(G, chao, dentro, [100, 134, 66], .3);
-    for (const [x, y, h] of [[488.6, -1192.6, 12], [491.2, -1191, 10.5], [492, -1196.5, 11], [490.8, -1199.5, 9]]) cipreste(G, x, y, chao(x, y) + .2, h);
+    for (const [x, y, h] of [[488.6, -1192.6, 12], [491.2, -1191, 10.5], [492, -1196.5, 11], [490.8, -1199.5, 9]]) cipreste(x, y, h);
     palmeira(G, 493, -1189.5, chao(493, -1189.5), 2, 7.5); palmeira(G, 492.6, -1203, chao(492.6, -1203), 5, 5.5);
     for (const [x, y] of [[486, -1193], [489.5, -1196], [491, -1188.5], [492.4, -1200.5]]) { const z = chao(x, y); G.tronco(x, y, .08, .08, z, z + .8, 5, [96, 72, 52]); G.esfera(x, y, z + 1, .55, [62, 102, 48], .7); }
     G.caixa(492.9, 493.4, -1207, -1205.6, chao(493, -1206) - .2, chao(493, -1206) + 3.2, [40, 62, 120]); }
@@ -566,7 +572,8 @@ function* cenario(obra, chao, rn) {
   for (const [x, y, k] of [[472, -1070, 1], [477, -1073, 3], [470, -1066, 6], [699, -1186, 2]]) { const G = obra(x, y); if (!dentroDeAlgum(x, y) && !naPista(x, y, 1)) palmeira(G, x, y, chao(x, y), k, 4.5); }
 }
 
-export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solta }) {
+export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solta, arvore, acaba }) {
+  PLANTAR = arvore;
   let s = 8117; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), lista = yield* prepara(), conta = { tri: 0 };
   // nove blocos (uma malha e um mapa de sombra cada)
   const blocos = Array.from({ length: 9 }, () => new Obra(0, 0, 0, 0)), qual = (x, y) => blocos[Math.max(0, Math.min(2, (x - 400) / 113.4 | 0)) + 3 * Math.max(0, Math.min(2, (y + 1320) / 146.7 | 0))];
@@ -581,7 +588,7 @@ export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solt
   }
   yield;
   yield* cenario(qual, chao, rn); yield;
-  const PONTE = new Obra(0, 0, 0, 0); ponte(PONTE, chao); yield;
+  const PONTE = new Obra(0, 0, 0, 0); yield* ponte(PONTE, chao); yield;
   // o levantamento de 2012 tem um "prédio" que é o próprio tabuleiro da ponte (margem oeste): sai
   bateP([[325.6, -1301.8], [332.2, -1310.8], [368.2, -1284.4], [361.6, -1275.6]], -1e9);
   // muros altos e tanque também barram o drone (mesmos trechos desenhados)
@@ -590,14 +597,15 @@ export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solt
   LETREIROS = letreiros;
   for (const G of blocos) { if (!G.p.length) continue; poe(G); conta.tri += G.p.length / 9; troca(96); yield; }
   poe(PONTE); conta.tri += PONTE.p.length / 9; troca(100); yield;
-  solta(); window.z01_3d = conta;
+  acaba(); yield; solta(); window.z01_3d = conta;
 };
 let LETREIROS = [];
 
 // -------- letreiros (um canvas só), colisão da ponte e pessoas (uma malha só) --------
-function placas(cena, remendo) {
+function* placas(cena, remendo) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
   NOMES.forEach(([t, f, l], i) => { const x = (i >> 4) * 256, y = (i & 15) * 32; g.fillStyle = f; g.fillRect(x, y, 256, 32); g.fillStyle = l; g.font = '700 25px "Barlow Semi Condensed","Arial Narrow",sans-serif'; g.fillText(t, x + 128, y + 17, 244); });
+  yield;
   const V = [], U = [], X = [];
   for (const [w, u, z, l, h, i, d] of LETREIROS) { const n = V.length / 3, u0 = (i >> 4) * .5, v1 = 1 - (i & 15) / 16, v0 = v1 - 1 / 16; for (const [a, b, s, t] of [[u, z, 0, v0], [u + l, z, .5, v0], [u + l, z + h, .5, v1], [u, z + h, 0, v1]]) { const q = w.p(a, b, d + .14); V.push(q[0], q[2], -q[1]); U.push(u0 + s, t); } X.push(n, n + 1, n + 2, n, n + 2, n + 3); }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.setIndex(X); ge.computeVertexNormals(); ge.computeBoundingSphere();
@@ -615,7 +623,7 @@ export function* vidaZ01({ cena, chao, remendo, topoPredio, registra }) {
     if (e > PG) for (const s of [-1, 1]) registra(faixa(Math.max(d, PG), s * 6, s * 6.4), PZ(e) + 1.42, zb);
   }
   for (const d of PILARES) registra([pp(d - .55, -4.4), pp(d + .55, -4.4), pp(d + .55, 4.4), pp(d - .55, 4.4)], PZ(d) - 1.1);
-  placas(cena, remendo); yield;
+  yield; yield* placas(cena, remendo); yield;
   // pessoas genéricas nas calçadas
   const TR = []; let s = 5531; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647);
   const livre = (x, y) => x > 402 && x < 738 && y > -1318 && y < -882 && !naPista(x, y, .2) && !naPonte(x, y, .5) && [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].every(([a, b]) => topoPredio(x + a, y + b) < chao(x + a, y + b) + .4);

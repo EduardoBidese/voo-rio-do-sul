@@ -205,8 +205,8 @@ const ALOJ = [[-1067.4, 2796.4, -1075.6, 2803.5, -1083.2, 2794.6], [-1080.6, 280
 export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render, ladoOc, taps, extra }) {
   // luz difusa do céu do lado oposto ao sol, com sombra própria calculada uma vez por obra: dá relevo às fachadas que ficam na sombra
   const CEU2 = new THREE.Vector3(-.62, .52, .59).normalize(), vazio = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); vazio.needsUpdate = true;
-  const material = () => { const u = { uOc: { value: vazio }, uOcM: { value: new THREE.Matrix4() }, uOcR: { value: 0 }, uOcB: { value: 1 } }, m = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'marco', u, {
-    vCab: 'attribute vec4 aCor; attribute vec2 aJan; varying vec3 vCorM; varying vec2 vJan; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a; vJan = aJan;', fCab: 'varying vec3 vCorM; varying vec2 vJan; flat varying float vMat; float gVid; uniform sampler2D uOc; uniform mat4 uOcM; uniform float uOcR, uOcB;',
+  const material = () => { const u = { uOc: { value: vazio }, uOcM: { value: new THREE.Matrix4() }, uOcR: { value: new THREE.Vector2() }, uOcG: { value: new THREE.Vector2() }, uOcB: { value: 1 } }, m = remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'marco', u, {
+    vCab: 'attribute vec4 aCor; attribute vec2 aJan; varying vec3 vCorM; varying vec2 vJan; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a; vJan = aJan;', fCab: 'varying vec3 vCorM; varying vec2 vJan; flat varying float vMat; float gVid; uniform sampler2D uOc; uniform mat4 uOcM; uniform vec2 uOcR, uOcG; uniform float uOcB;',
     fCor: `
       vec3 c = pow(vCorM, vec3(2.2)); float dC = distance(vWP, cameraPosition), pt = 1. - smoothstep(25., 160., dC);
       vec2 lJ = max(fwidth(vJan), 1e-4); gVid = vMat > .5 && vMat < 1.5 || vMat > 2.5 && vMat < 3.5 ? 1. : 0.;
@@ -225,22 +225,29 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
       else { float s = abs(fract(vWP.x * .9 + vWP.z * .4) - .5) * 2.; c *= .93 + .07 * mix(1., smoothstep(0., .3, s), pt); }
       diffuseColor.rgb = c;`,
     fLuz: `{ vec3 nO = normalize((vec4(normal, 0.) * viewMatrix).xyz); const vec3 C2 = vec3(${CEU2.toArray().map(v => v.toFixed(4))}); float vis = 1., nl = max(dot(nO, C2), 0.);
-        if (uOcR > 0.) { vec4 q = uOcM * vec4(vWP + (nO * .07 + C2 * .05) * uOcB, 1.); int nt = dC < 220. ? ${taps} : 3; vis = 0.; for (int i = 0; i < nt; i++) { float a = float(i) * 2.4, r = sqrt(float(i) + .5) * uOcR; vis += step(q.z, texture2D(uOc, q.xy + r * vec2(cos(a), sin(a))).r); } vis /= float(nt); }
+        if (uOcR.x > 0.) { vec4 q = uOcM * vec4(vWP + (nO * .07 + C2 * .05) * uOcB, 1.); vec2 pl = (mat3(uOcM) * nO).xy * uOcG / max(nl, .15); int nt = dC < 220. ? ${taps} : 3; vis = 0.; for (int i = 0; i < nt; i++) { float a = float(i) * 2.4, r = sqrt(float(i) + .5); vec2 o = r * uOcR * vec2(cos(a), sin(a)); vis += step(q.z + dot(pl, o), texture2D(uOc, q.xy + o).r); }   // pl: a leitura ao lado compara com o plano da própria face, senão ela se mancha de sombra
+        vis /= float(nt); }
         outgoingLight *= mix(.80, 1., vis); outgoingLight += diffuseColor.rgb * (.03 + .50 * nl * vis); }
       if (gVid > .004) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .12 + .75 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), fr * gVid); }`,
   }); m.userData.oc = u; return m; };
   const basico = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  // o raio da sombra suave nunca é menor que 1,2 ponto do mapa, senão a borda fica serrilhada; o afastamento da superfície cresce junto (senão pontilha)
-  const assa = (mat, ms, r) => {
-    const c = new THREE.Vector3(), b = new THREE.Box3(); for (const m of ms) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox); } b.getCenter(c); const m = b.getSize(new THREE.Vector3()), D = Math.max(200, (Math.abs(CEU2.x) * m.x + CEU2.y * m.y + CEU2.z * m.z) / 2 + 2), k = new THREE.OrthographicCamera(-r, r, r, -r, 1, 2 * D), cn = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(ladoOc, ladoOc, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(ladoOc, ladoOc, THREE.UnsignedShortType) });   // a cor não é lida (1 byte por ponto); 16 bits dão 6 mm em 400 m. O fundo (2 D) cobre o grupo inteiro: o que passava de 400 m ficava todo na sombra (a igreja da Z29 saía cinza)
-    k.position.copy(c).addScaledVector(CEU2, D); k.lookAt(c); k.updateMatrixWorld(); for (const m of ms) { const e = new THREE.Mesh(m.geometry, basico); cn.add(e); } const at = render.shadowMap.enabled; render.shadowMap.enabled = false; render.setRenderTarget(rt); render.clear(); render.render(cn, k); render.setRenderTarget(null); render.shadowMap.enabled = at;
-    const u = mat.userData.oc; u.uOc.value = rt.depthTexture; u.uOcR.value = Math.max(.16 / (2 * r), 1.2 / ladoOc); u.uOcB.value = Math.max(1, 2 * r / ladoOc / .12); u.uOcM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+  // O quadro do mapa é o tamanho real do grupo visto da direção da luz, medido ponto a ponto: nada fica de fora (era o que faltava com raio fixo).
+  // Visto dali o grupo é mais largo que alto (perto de 2 por 1): o mapa acompanha a proporção com a mesma quantidade de pontos, e cada ponto cobre menos chão.
+  // O raio da sombra suave nunca é menor que 1,2 ponto do mapa, senão a borda fica serrilhada; o afastamento da superfície cresce junto (senão pontilha)
+  const OC_X = new THREE.Vector3(0, 1, 0).cross(CEU2).normalize(), OC_Y = CEU2.clone().cross(OC_X);
+  const assa = (mat, ms) => {
+    const e = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], E = [OC_X, OC_Y, CEU2].flatMap(v => v.toArray());
+    for (const m of ms) { const P = m.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], a = x * E[0] + y * E[1] + z * E[2], b = x * E[3] + y * E[4] + z * E[5], c = x * E[6] + y * E[7] + z * E[8]; if (a < e[0]) e[0] = a; if (a > e[1]) e[1] = a; if (b < e[2]) e[2] = b; if (b > e[3]) e[3] = b; if (c < e[4]) e[4] = c; if (c > e[5]) e[5] = c; } }
+    const w = (e[1] - e[0]) / 2 + 1, h = (e[3] - e[2]) / 2 + 1, prop = Math.min(4, Math.max(.25, w / h)), L = Math.round(ladoOc * Math.sqrt(prop)), A = Math.round(ladoOc / Math.sqrt(prop)), ponto = 2 * Math.max(w / L, h / A), D = Math.max(200, (e[5] - e[4]) / 2 + 2);
+    const k = new THREE.OrthographicCamera(-w, w, h, -h, 1, 2 * D), cn = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(L, A, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(L, A, THREE.UnsignedShortType) });   // a cor não é lida (1 byte por ponto); 16 bits dão 6 mm em 400 m. O fundo (2 D) cobre o grupo inteiro: o que passava de 400 m ficava todo na sombra (a igreja da Z29 saía cinza)
+    k.position.set(0, 0, 0).addScaledVector(OC_X, (e[0] + e[1]) / 2).addScaledVector(OC_Y, (e[2] + e[3]) / 2).addScaledVector(CEU2, (e[4] + e[5]) / 2 + D); k.lookAt(k.position.clone().sub(CEU2)); k.updateMatrixWorld(); for (const m of ms) { const e = new THREE.Mesh(m.geometry, basico); cn.add(e); } const at = render.shadowMap.enabled; render.shadowMap.enabled = false; render.setRenderTarget(rt); render.clear(); render.render(cn, k); render.setRenderTarget(null); render.shadowMap.enabled = at;
+    const u = mat.userData.oc, raio = Math.max(.16, 1.2 * ponto); u.uOc.value = rt.depthTexture; u.uOcR.value.set(raio / (2 * w), raio / (2 * h)); u.uOcG.value.set(4 * w * w, 4 * h * h).divideScalar(2 * D - 1); u.uOcB.value = Math.max(1, ponto / .12); u.uOcM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
     return rt;
   };
   // ferramentas de construção: as da partida e, depois, um jogo por zona (zonas.js), que guarda os mapas de sombra para soltar
   const kit = (cena, registra, placas = []) => {
     let mat = material(), grupo = []; const sombras = [];
-    const troca = r => { sombras.push(assa(mat, grupo, r)); mat = material(); grupo = []; };
+    const troca = () => { sombras.push(assa(mat, grupo)); mat = material(); grupo = []; };
     const poe = O => { const m = O.malha(mat); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
     const bate = (O, x0, x1, y0, y1, z) => registra([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z);
     return { obra, poe, bate, bateP: (r, zTopo) => registra(r, zTopo), troca, placas, cena, sombras, ...ferramentasFachada(cena, chao), solta: () => { mat = material(); grupo = []; } };

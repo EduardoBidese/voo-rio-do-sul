@@ -121,7 +121,7 @@ function* predio(G, p, chao, rn, passo) {
   if (!telha && !metal) laje(G, r, topo, topo + .05, TEL[p.tel] || TEL.L);
   const escura = id === 12611 || id === 12622 || id === 12582, vid = escura ? [38, 58, 78] : VID, quadro = escura ? [96, 100, 108] : BR;
   for (const b of bordas) {
-    const { w, L, ze, frente } = b; if (L < 1.6) continue;
+    const { w, L, ze, frente } = b; if (L < 1.6) continue; yield* passo();
     if (plat) { w.caixa(0, L, topo, topo + plat, -.2, .02, cor); w.caixa(-.04, L + .04, topo + plat, topo + plat + .09, -.26, .08, BR); }
     const livre = (u, z) => !dentroDeOutro(...ponto(w, u, .7), z, p), visto = frente > .55 && b.rua;
     if (tipo === 'a') { if (b === f && livre(L / 2, ze + 1.5)) { if (L > 3) w.placa(L / 2 - 1.1, L / 2 + 1.1, ze, ze + 2.2, .05, [150, 150, 146], METAL); else w.placa(L / 2 - .45, L / 2 + .45, ze, ze + 2.1, .05, MAD); } continue; }
@@ -343,7 +343,7 @@ let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaTudo
 function arvore(G, chao, [t, x, y, h], rn) {
   const O = new Obra(x, y, rn() * 6.3, chao(x, y));
   if (t === 'p') { O.tronco(0, 0, h * .022, h * .012, -.4, h * .9, 6, [104, 84, 66]); for (let i = 0; i < 6; i++) { const z = h * (.22 + i * .13), r = h * .17 * (1 - i * .14); O.tronco(0, 0, r, .1, z, z + h * .1, 7, [44, 84 + i * 4, 52], GRAMA, i); } }
-  else if (t === 'c') { O.tronco(0, 0, .2, .15, -.4, 1.4, 6, [104, 84, 66]); O.tronco(0, 0, h * .05, h * .085, 1.2, h * .42, 7, [46, 80, 48], GRAMA); O.tronco(0, 0, h * .085, .05, h * .42, h, 7, [52, 88, 52], GRAMA); }
+  else if (t === 'c') PLANTAR(x, y, { altura: h, raio: h * .09, cor: [62, 104, 60], tom: .85, cipreste: true });
   else if (t === 'm') { O.tronco(0, 0, .22, .14, -.4, h, 6, [158, 146, 126]); for (let i = 0; i < 9; i++) { const a = i * 2.4, c = Math.cos(a), s = Math.sin(a), l = 2.4, v = .35; O.pol([[0, 0, h + .2], [c * l * .5 - s * v, s * l * .5 + c * v, h + .9], [c * l, s * l, h - .3 - (i % 3) * .4], [c * l * .5 + s * v, s * l * .5 - c * v, h + .9]], [66, 118, 52]); } }
   else PLANTAR(x, y, { tom: .85, altura: h, raio: h * .36, cor: [68, 110, 50], leve: 'mata' });
   G.junta(O);
@@ -430,33 +430,36 @@ function* montaTudo(chao, { poe, bateP, troca, arvore: plantar }) {
 export const montaZ02 = ({ chao }) => function* (k) { yield* montaTudo(chao, k); k.acaba(); window.z02 = montado; };
 
 // -------- letreiros e pessoas --------
-function letreiros(cena) {
+function* letreiros(cena) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const g = cv.getContext('2d', { willReadFrequently: true }), onde = new Map(), P = [], U = [];
+  let k = 0;
   for (const [x, y, z, a, w, h, t, fundo, cor] of placas) {
+    if (k++ % 4 === 0) yield;
     const chave = t + fundo + cor; if (!onde.has(chave)) { const i = onde.size, u = (i % 2) * 512, v = (i >> 1) * 40; g.fillStyle = fundo; g.fillRect(u, v, 512, 40); g.fillStyle = cor; g.font = '700 30px "Barlow Semi Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, u + 256, v + 22, 480); onde.set(chave, i); }
     const i = onde.get(chave), u0 = (i % 2) * .5, v1 = 1 - (i >> 1) * 40 / 1024, v0 = v1 - 40 / 1024;
     // o texto ocupa o meio da célula: corta as laterais para não achatar as letras
     g.font = '700 30px "Barlow Semi Condensed","Arial Narrow",sans-serif'; const larg = Math.max(.25, Math.min(1, Math.max(g.measureText(t).width + 40, 40 * w / h) / 512)), a0 = u0 + .25 * (1 - larg), a1 = u0 + .25 * (1 + larg);
     const rx = -Math.sin(a) * w / 2, ry = Math.cos(a) * w / 2; for (const [s, e] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { P.push(x + rx * s, z + e * h / 2, -(y + ry * s)); U.push(s < 0 ? a0 : a1, e < 0 ? v0 : v1); }
   }
-  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  yield; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.computeVertexNormals(); geo.computeBoundingSphere();
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tx })); m.userData.miudo = 1; cena.add(m);
 }
-function gente(cena, chao, toque) {
+function* gente(cena, chao, toque) {
   const N = toque ? 14 : 24, junta = partes => { const P = [], C = [], c = new THREE.Color(); for (const [g, cor] of partes) { const a = g.index ? g.toNonIndexed() : g; c.set(cor); const p = a.attributes.position; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); C.push(c.r, c.g, c.b); } } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); r.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3)); r.computeVertexNormals(); return r; };
   const cx = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
   const corpo = junta([[new THREE.CylinderGeometry(.2, .15, .66, 7).scale(.75, 1, 1).translate(0, 1.16, 0), 0xffffff], [new THREE.SphereGeometry(.13, 8, 6).translate(0, 1.66, 0), 0xc99a78], [cx(.1, .52, .09, 0, 1.18, .25), 0xffffff], [cx(.1, .52, .09, 0, 1.18, -.25), 0xffffff], [cx(.2, .16, .3, 0, .82, 0), 0x2c3444]]), perna = junta([[cx(.12, .8, .12, 0, -.4, 0), 0x2c3444], [cx(.22, .08, .12, .05, -.8, 0), 0x202020]]);
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), T = new THREE.InstancedMesh(corpo, mat, N), Pn = new THREE.InstancedMesh(perna, mat.clone(), N * 2), roupas = [0xb8453c, 0x3d6c9e, 0xe4e0d6, 0x4f8a5a, 0xd9a13c, 0x6a5590, 0x2f3338, 0xc8708a];
   for (const m of [T, Pn]) m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);   // reenviadas a cada quadro
+  yield;
   // calçadas: 7 de Setembro (dois lados), Bela Aliança, Gemballa
   const TRECHOS = [[541.85,-556.78,661.92,-499.03],[666.22,-508.05,719.38,-616.15],[537.52,-714.1,542.48,-817.0],[626.21,-399.75,669.29,-491.75],[572.25,-847.18,653.15,-806.72],[735.36,-327.33,660.54,-366.57],[540.53,-575.0,545.37,-659.3],[662.15,-802.18,735.35,-766.22],[524.53,-490.4,528.77,-565.3],[670.75,-494.78,735.25,-462.82],[667.02,-812.35,696.58,-874.15],[706.35,-628.82,655.75,-652.98],[719.38,-229.45,694.62,-179.75],[567.24,-430.73,542.26,-472.27]];
   let s = 5; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), P = [];
   for (let i = 0; i < N; i++) { const [a, b, c, d] = TRECHOS[i % TRECHOS.length], l = Math.hypot(c - a, d - b); P.push({ a, b, ux: (c - a) / l, uy: (d - b) / l, l, s: rn() * l, v: (i % 6 === 5 ? 0 : .8 + rn() * .6) * (rn() < .5 ? 1 : -1), f: rn() * 6 }); T.setColorAt(i, new THREE.Color(roupas[rn() * roupas.length | 0])); }
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), qp = new THREE.Quaternion(), pos = new THREE.Vector3(), um = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), o = new THREE.Vector3();
   const poe = () => { for (let i = 0; i < N; i++) { const p = P[i], x = p.a + p.ux * p.s, y = p.b + p.uy * p.s, z = chao(x, y) + .05, r = Math.atan2(p.uy, p.ux) + (p.v < 0 ? Math.PI : 0); q.setFromAxisAngle(Y, r); M.compose(pos.set(x, z, -y), q, um); T.setMatrixAt(i, M); for (const k of [0, 1]) { qp.setFromAxisAngle(Z, p.v ? Math.sin(p.f + k * Math.PI) * .45 : 0); o.set(0, .82, k ? .09 : -.09).applyQuaternion(q); M.compose(pos.set(x + o.x, z + o.y, -y + o.z), qp.premultiply(q), um); Pn.setMatrixAt(i * 2 + k, M); } } T.instanceMatrix.needsUpdate = Pn.instanceMatrix.needsUpdate = true; };
-  poe(); for (const m of [T, Pn]) { m.computeBoundingSphere(); m.userData.miudo = 1; cena.add(m); }
+  yield; poe(); for (const m of [T, Pn]) { m.computeBoundingSphere(); m.userData.miudo = 1; cena.add(m); }
   return { passo(dt, x, y) { if (x === undefined || Math.hypot(x - 580, y + 560) > 420) return; for (const p of P) if (p.v) { p.s += p.v * dt; p.f += Math.abs(p.v) * dt * 4.4; if (p.s < 0 || p.s > p.l) { p.v = -p.v; p.s = Math.max(0, Math.min(p.l, p.s)); } } poe(); } };
 }
-export function* vidaZ02({ cena, chao, toque }) { letreiros(cena); yield;
-  return gente(cena, chao, toque); }
+export function* vidaZ02({ cena, chao, toque }) { yield* letreiros(cena); yield;
+  return yield* gente(cena, chao, toque); }

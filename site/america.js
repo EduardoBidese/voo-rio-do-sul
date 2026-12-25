@@ -224,7 +224,7 @@ function* montaTudo(chao, { obra, poe, bateP, solta, arvore: plantar, acaba }, S
     else if (st === 7) telhaVermelha(O, p, R, zb, zt, telha);
     else if (st === 8) { laje(O, p, zb - 1, zt - .25, um([CONC, cp, [150, 120, 96]])); laje(O, p, zt - .25, zt - .05, telha, METAL); }
     else { casa(O, p, R, zb, zt, cp, telha, { fill, j }); muro(O, R, j, Math.min(zb, chao(...O.mundo(R[0] - j, (R[2] + R[3]) / 2)) - O.z0 + .1), um([cp, QD, [190, 150, 120]]), rn() < .3); if (j >= 2) for (let i = 0; i < 2; i++) { const a = R[0] - j + .9, b = R[2] + .9 + i * 1.6; O.tronco(a, b, .25, .55, zb - .2, zb + .4, 5, [72, 112, 50], GRAMA); O.tronco(a, b, .55, .1, zb + .4, zb + .95, 5, [88, 126, 54], GRAMA); } }
-    yield; qual(x, y).junta(O);
+    yield; qual(x, y).junta(O); yield;
     bateP(p.map(q => O.mundo(...q)), O.z0 + zt + (st === 0 ? .6 : 0));      // contorno exato: sem parede invisível
   }
   // tira cada genérico substituído (inclusive os que são quadra ou gramado na ortofoto): quadradinho no centro dele, muito abaixo do chão, sem colisão
@@ -249,21 +249,22 @@ function* montaTudo(chao, { obra, poe, bateP, solta, arvore: plantar, acaba }, S
 }
 
 // ---------- placas e pessoas ----------
-function placas3d(cena, chao, remendo, S) {
+function* placas3d(cena, chao, remendo, S) {
   // altura da tela pelo número de placas da zona (duas por linha de 64 px)
   const nomes = new Set([...S.placas.flatMap(p => [p[3] + 0, p[5] + 0]), ...S.sinais.map(s => s[6] + 1)]); if (!nomes.size) return;
   const H = Math.min(1024, 2 ** Math.ceil(Math.log2(Math.ceil(nomes.size / 2) * 64))), cv = document.createElement('canvas'); cv.width = 1024; cv.height = H; const g = cv.getContext('2d'), onde = new Map(), P = [], U = [];
   const celula = (t, pub) => { const k = t + pub; if (!onde.has(k)) { const i = onde.size, x = (i % 2) * 512, y = (i >> 1) * 64; g.fillStyle = pub ? '#f4f4f0' : '#1d4f96'; g.fillRect(x, y, 512, 64); g.strokeStyle = pub ? '#34465a' : '#fff'; g.lineWidth = 4; g.strokeRect(x + 4, y + 4, 504, 56); g.fillStyle = pub ? '#23324a' : '#fff'; g.font = '700 38px "Barlow Semi Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.toUpperCase(), x + 256, y + 34, 486); onde.set(k, [x / 1024, 1 - (y + 64) / H]); } return onde.get(k); };
   // um quadro virado para (cos a, sin a)
   const quadro = (x, y, z, a, w, h, t, pub) => { const [u, v] = celula(t, pub), rx = -Math.sin(a) * w / 2, ry = Math.cos(a) * w / 2, q = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, -1, 0, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]; for (const [s, e, i, j] of q) { P.push(x + rx * s, z + e * h / 2, -(y + ry * s)); U.push(u + i * .5, v + j * 64 / H); } };
-  for (const [x, y, a1, n1, a2, n2] of S.placas) { const z = chao(x, y); for (const [a, n, dz] of [[a1, n1, 2.55], [a2, n2, 2.85]]) for (const f of [1, -1]) quadro(x + Math.cos(a + f * Math.PI / 2) * .03, y + Math.sin(a + f * Math.PI / 2) * .03, z + dz, a + f * Math.PI / 2, 1.7, .27, n, 0); }
-  for (const [x, y, z, a, w, h, t] of S.sinais) quadro(x, y, z, a, w, h, t, 1);
+  let k = 0; for (const [x, y, a1, n1, a2, n2] of S.placas) { if (k++ % 4 === 0) yield; const z = chao(x, y); for (const [a, n, dz] of [[a1, n1, 2.55], [a2, n2, 2.85]]) for (const f of [1, -1]) quadro(x + Math.cos(a + f * Math.PI / 2) * .03, y + Math.sin(a + f * Math.PI / 2) * .03, z + dz, a + f * Math.PI / 2, 1.7, .27, n, 0); }
+  for (const [x, y, z, a, w, h, t] of S.sinais) { if (k++ % 4 === 0) yield; quadro(x, y, z, a, w, h, t, 1); }
+  yield;
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.computeVertexNormals();
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const m = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: tx }), 'placaAm', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .3 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' })); m.matrixAutoUpdate = false; cena.add(m); return m;
 }
 
-function gente(cena, chao, toque, S) {
+function* gente(cena, chao, toque, S) {
   semente = DIV.sem.fim;
   const Q = toque ? 26 : 34, junta = partes => { const P = [], C = [], c = new THREE.Color(); for (const [g, cor] of partes) { const a = g.index ? g.toNonIndexed() : g; c.set(cor); const p = a.attributes.position; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); C.push(c.r, c.g, c.b); } } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); r.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3)); r.computeVertexNormals(); return r; };
   const cx = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), mat = () => new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -275,13 +276,13 @@ function gente(cena, chao, toque, S) {
   // perto da Unidade Urbana primeiro; o sorteio corre a lista inteira e cada zona fica com quem anda nos trechos dela
   const trechos = [...D.calc].sort((a, b) => Math.hypot(a[0] - 1095, a[1] + 525) - Math.hypot(b[0] - 1095, b[1] + 525)).slice(0, Q), P = [];
   for (let i = 0; i < Q; i++) { const [a, b, c, d] = trechos[(i * 7) % trechos.length], l = Math.hypot(c - a, d - b) || 1, p = { a, b, ux: (c - a) / l, uy: (d - b) / l, l, s: rn() * l, v: (i % 7 === 3 ? 0 : .8 + rn() * .6) * (rn() < .5 ? 1 : -1), f: rn() * 6, cor: um(roupas) }; if (S.meu((a + c) / 2, (b + d) / 2)) P.push(p); }
-  const N = P.length; if (!N) return null;
+  const N = P.length; if (!N) return null; yield;
   const T = new THREE.InstancedMesh(tronco, mat(), N), C = new THREE.InstancedMesh(cabeca, mat(), N), Pn = new THREE.InstancedMesh(perna, mat(), N * 2);
   for (const m of [T, C, Pn]) m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);   // reenviadas a cada quadro
   for (let i = 0; i < N; i++) T.setColorAt(i, new THREE.Color(P[i].cor));
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), qp = new THREE.Quaternion(), pos = new THREE.Vector3(), um1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), o = new THREE.Vector3();
   const poe = () => { for (let i = 0; i < N; i++) { const p = P[i], x = p.a + p.ux * p.s, y = p.b + p.uy * p.s, z = chao(x, y) + .04, r = Math.atan2(p.uy, p.ux) + (p.v < 0 ? Math.PI : 0); q.setFromAxisAngle(Y, r); M.compose(pos.set(x, z, -y), q, um1); T.setMatrixAt(i, M); C.setMatrixAt(i, M); for (const s of [0, 1]) { qp.setFromAxisAngle(Z, p.v ? Math.sin(p.f + s * Math.PI) * .45 : 0); o.set(0, .82, (s ? .09 : -.09)).applyQuaternion(q); M.compose(pos.set(x + o.x, z + o.y, -y + o.z), qp.premultiply(q), um1); Pn.setMatrixAt(i * 2 + s, M); } } T.instanceMatrix.needsUpdate = C.instanceMatrix.needsUpdate = Pn.instanceMatrix.needsUpdate = true; };
-  poe(); for (const m of [T, C, Pn]) { m.computeBoundingSphere(); m.frustumCulled = true; cena.add(m); }
+  yield; poe(); for (const m of [T, C, Pn]) { m.computeBoundingSphere(); m.frustumCulled = true; cena.add(m); }
   return { passo(dt, x, y, ve) { const perto = ve && Math.hypot(x - 1095, y + 500) < 650; T.visible = C.visible = Pn.visible = perto; if (!perto) return; let andou = false; for (const p of P) { if (!p.v || Math.hypot(p.a + p.ux * p.s - x, p.b + p.uy * p.s - y) > 150) continue; p.s += p.v * dt; p.f += dt * 6; if (p.s > p.l) { p.s = p.l; p.v = -p.v; } else if (p.s < 0) { p.s = 0; p.v = -p.v; } andou = true; } if (andou) poe(); } };
 }
 
@@ -295,7 +296,7 @@ export function criaAmerica(parte, anota) {
     livre: (x, y) => livre(S, x, y), semCarro: (x, y) => semCarro(S, x, y), pinta: (g, nome) => pinta(S, g, nome),
     monta: ({ chao }) => function* (k) { const t = performance.now(), m = yield* montaTudo(chao, k, S, anota); m.ms = Math.round(performance.now() - t); (window.america3d ||= {})[parte] = m; },
     *vida({ cena, chao, remendo, toque }) {
-      const placas = placas3d(cena, chao, remendo, S); yield; const pessoas = gente(cena, chao, toque, S);
+      const placas = yield* placas3d(cena, chao, remendo, S); yield; const pessoas = yield* gente(cena, chao, toque, S);
       return { passo(dt, x, y) { const ve = Math.hypot(Math.max(CAIXA[0] - x, 0, x - CAIXA[2]), Math.max(CAIXA[1] - y, 0, y - CAIXA[3])) < SOME; if (placas) placas.visible = ve; pessoas?.passo(dt, x, y, ve); } };
     },
   };

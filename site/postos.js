@@ -55,18 +55,19 @@ const PELE = [[232, 190, 156], [196, 142, 104], [134, 92, 66]];
 const REG = {};
 for (let i = 0; i < 8; i++) { REG['faixa' + i] = [0, i * 64, 512, 64]; REG['posto' + i] = [512, i * 64, 256, 64]; REG['topo' + i] = [768, i * 64, 256, 64]; }
 Object.assign(REG, { conv: [0, 512, 512, 96], lava: [512, 512, 512, 96], oleo: [0, 608, 512, 96], cal: [512, 608, 256, 96], preco: [0, 704, 256, 320], luz: [262, 710, 52, 52] });
-function atlas() {
+function* atlas() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), rgb = v => `rgb(${v.join(',')})`;
-  g.textAlign = 'center'; g.textBaseline = 'middle'; const F = 'Montserrat,Arial,sans-serif';
+  yield; g.textAlign = 'center'; g.textBaseline = 'middle'; const F = 'Montserrat,Arial,sans-serif';
   const txt = (t, x, y, px, cor, larg) => { g.fillStyle = cor; g.font = `800 ${px}px ${F}`; g.fillText(t, x, y, larg); };
-  COR.forEach(([a, b, d], i) => {
+  for (const [i, [a, b, d]] of COR.entries()) {
+    if (i % 2) yield;
     const y = i * 64; g.fillStyle = rgb(b); g.fillRect(0, y, 512, 64); g.fillStyle = rgb(a); g.fillRect(0, y + 26, 512, 26); g.fillStyle = rgb(d); g.fillRect(0, y + 53, 512, 7);
     g.fillStyle = rgb(a); g.fillRect(512, y, 512, 64); g.fillStyle = rgb(d); g.fillRect(512, y + 56, 512, 8); txt('POSTO', 640, y + 31, 48, rgb(b), 236); txt('POSTO', 896, y + 31, 50, '#fff', 240);
-  });
+  }
   const placa = (k, fundo, cor, t, px) => { const [x, y, w, h] = REG[k]; g.fillStyle = fundo; g.fillRect(x, y, w, h); g.strokeStyle = cor; g.lineWidth = 5; g.strokeRect(x + 7, y + 7, w - 14, h - 14); txt(t, x + w / 2, y + h / 2 + 3, px, cor, w - 36); };
-  placa('conv', '#2b3138', '#f2f2ee', 'CONVENIÊNCIA', 58); placa('lava', '#1f5f86', '#ffffff', 'LAVAÇÃO', 62); placa('oleo', '#3a3d42', '#f0c23c', 'TROCA DE ÓLEO', 54); placa('cal', '#e8e8e2', '#24282e', 'CALIBRADOR', 36);
-  g.fillStyle = '#eceee8'; g.fillRect(0, 704, 256, 320);
-  ['GASOLINA', 'ADITIVADA', 'ETANOL', 'DIESEL'].forEach((t, i) => { const y = 704 + i * 80; g.fillStyle = '#23272d'; g.fillRect(8, y + 8, 240, 64); txt(t, 128, y + 24, 24, '#fff', 224); g.fillStyle = '#e8a23a'; for (let j = 0; j < 4; j++) g.fillRect(62 + j * 36 + (j > 1 ? 6 : 0), y + 42, 26, 22); });   // sem valor nenhum
+  yield; placa('conv', '#2b3138', '#f2f2ee', 'CONVENIÊNCIA', 58); placa('lava', '#1f5f86', '#ffffff', 'LAVAÇÃO', 62); placa('oleo', '#3a3d42', '#f0c23c', 'TROCA DE ÓLEO', 54); placa('cal', '#e8e8e2', '#24282e', 'CALIBRADOR', 36);
+  yield; g.fillStyle = '#eceee8'; g.fillRect(0, 704, 256, 320);
+  yield; ['GASOLINA', 'ADITIVADA', 'ETANOL', 'DIESEL'].forEach((t, i) => { const y = 704 + i * 80; g.fillStyle = '#23272d'; g.fillRect(8, y + 8, 240, 64); txt(t, 128, y + 24, 24, '#fff', 224); g.fillStyle = '#e8a23a'; for (let j = 0; j < 4; j++) g.fillRect(62 + j * 36 + (j > 1 ? 6 : 0), y + 42, 26, 22); });   // sem valor nenhum
   g.fillStyle = '#fffdf0'; g.fillRect(256, 704, 64, 64);
   return c;
 }
@@ -108,25 +109,25 @@ function pessoa(D, x, y, z, a, roupa, k) {       // figura genérica
 function paineis(O, x0, x1, y0, y1, z) {      // fileiras de placas solares deitadas
   for (let x = x0; x + 1.6 < x1; x += 2.1) for (let y = y0; y + 1 < y1; y += 1.15) O.pol([[x, y, z], [x + 1.75, y, z + .06], [x + 1.75, y + 1.02, z + .06], [x, y + 1.02, z]], [30, 40, 66], SOLAR);
 }
-function cobertura(G, D, s, k, registros) {
+function* cobertura(G, D, s, k, registros) {
   const [cx, cy, w, d, h, linhas, cols] = s.cob, a = s.a * RAD, [pri, cla, seg] = COR[s.cor], O = sub(cx, cy, a, w, d), alt = .7 + (k % 3) * .14, topo = h + alt;
-  O.caixa(-w / 2, w / 2, -d / 2, d / 2, h, topo, ALVO, TINTA, [168, 170, 172], METAL);
-  for (const y of [-d / 2, d / 2 - .14]) O.caixa(-w / 2, w / 2, y, y + .14, topo, topo + .12, cla); for (const x of [-w / 2, w / 2 - .14]) O.caixa(x, x + .14, -d / 2, d / 2, topo, topo + .12, cla);
-  if (s.telha) O.aguas4(-w / 2 + .2, w / 2 - .2, -d / 2 + .2, d / 2 - .2, topo + .02, 1.5, [164, 90, 66], .15);
+  yield; O.caixa(-w / 2, w / 2, -d / 2, d / 2, h, topo, ALVO, TINTA, [168, 170, 172], METAL);
+  yield; for (const y of [-d / 2, d / 2 - .14]) O.caixa(-w / 2, w / 2, y, y + .14, topo, topo + .12, cla); for (const x of [-w / 2, w / 2 - .14]) O.caixa(x, x + .14, -d / 2, d / 2, topo, topo + .12, cla);
+  yield; if (s.telha) O.aguas4(-w / 2 + .2, w / 2 - .2, -d / 2 + .2, d / 2 - .2, topo + .02, 1.5, [164, 90, 66], .15);
   else if (s.solar) paineis(O, -w / 2 + .5, w / 2 - .5, -d / 2 + .5, d / 2 - .5, topo + .12);
   else if (k % 4 === 1) O.aguas2(-w / 2 + .7, w / 2 - .7, -d / 2 + .7, d / 2 - .7, topo + .02, .9, [176, 180, 184], METAL, .2, cla);
   else for (let x = -w / 2 + 2; x < w / 2 - 1; x += 2.2) O.caixa(x, x + .08, -d / 2 + .5, d / 2 - .5, topo, topo + .07, [140, 144, 148], METAL);
-  for (let y = -d / 2 + 1.3; y < d / 2 - 1; y += 1.6) O.caixa(-w / 2 + .15, w / 2 - .15, y, y + .05, h - .03, h, [186, 188, 186]);
+  yield; for (let y = -d / 2 + 1.3; y < d / 2 - 1; y += 1.6) O.caixa(-w / 2 + .15, w / 2 - .15, y, y + .05, h - .03, h, [186, 188, 186]);
   // testeira acesa
   const zf = topo - alt / 2;
-  for (const [lx, ly, dir, l] of [[0, d / 2 + .02, Math.PI / 2, w], [0, -d / 2 - .02, -Math.PI / 2, w], [w / 2 + .02, 0, 0, d], [-w / 2 - .02, 0, Math.PI, d]]) placaEm(O, lx, ly, zf, dir, l, alt - .06, 'faixa' + s.cor);
-  const lp = Math.min(3.6, w * .34); placaEm(O, k % 2 ? -w * .22 : 0, d / 2 + .05, zf, Math.PI / 2, lp, alt - .04, 'posto' + s.cor);
-  for (const [lx, dir] of [[w / 2 + .05, 0], [-w / 2 - .05, Math.PI]]) placaEm(O, lx, 0, zf, dir, Math.min(2.8, d * .4), alt - .04, 'posto' + s.cor);
+  yield; for (const [lx, ly, dir, l] of [[0, d / 2 + .02, Math.PI / 2, w], [0, -d / 2 - .02, -Math.PI / 2, w], [w / 2 + .02, 0, 0, d], [-w / 2 - .02, 0, Math.PI, d]]) placaEm(O, lx, ly, zf, dir, l, alt - .06, 'faixa' + s.cor);
+  yield; const lp = Math.min(3.6, w * .34); placaEm(O, k % 2 ? -w * .22 : 0, d / 2 + .05, zf, Math.PI / 2, lp, alt - .04, 'posto' + s.cor);
+  yield; for (const [lx, dir] of [[w / 2 + .05, 0], [-w / 2 - .05, Math.PI]]) placaEm(O, lx, 0, zf, dir, Math.min(2.8, d * .4), alt - .04, 'posto' + s.cor);
   // lâmpadas
   const nx = Math.max(2, Math.round(w / 4.2)), ny = d > 12 ? 3 : 2; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) luz(...O.mundo(-w / 2 + (i + .5) * w / nx, -d / 2 + (j + .5) * d / ny), O.z0 + h - .05, a, .62);
   // ilhas, pilares e bombas
   const filas = linhas === 2 ? [-d * .24, d * .24] : [0], colunas = cols === 2 ? [-w * .24, w * .24] : [0], L = Math.min(5.4, w / cols - 1.8), redondo = k % 3 === 2, ilhas = [];
-  for (const v of filas) for (const u of colunas) {
+  yield; for (const v of filas) for (const u of colunas) {
     const z = chaoEm(O, u, v); ilhas.push([u, v, z]);
     O.caixa(u - L / 2, u + L / 2, v - .55, v + .55, z - .4, z + .18, CONC); for (const e of [-1, 1]) O.caixa(u + e * L / 2 - .12, u + e * L / 2 + .12, v - .57, v + .57, z - .4, z + .2, AMAR);
     if (redondo) { O.tronco(u, v, .22, .22, z, h, 10, ALVO); O.tronco(u, v, .28, .28, z, z + .9, 10, pri); } else { O.caixa(u - .18, u + .18, v - .18, v + .18, z, h, ALVO); O.caixa(u - .22, u + .22, v - .22, v + .22, z, z + .9, pri); O.caixa(u - .22, u + .22, v - .22, v + .22, h - .5, h, seg); }
@@ -142,13 +143,13 @@ function cobertura(G, D, s, k, registros) {
     for (const e of [-1, 1]) O.caixa(u - L / 2 - .7, u + L / 2 + .7, v + e * 1.05 - .05, v + e * 1.05 + .05, z, z + .015, AMAR);
     registros.push([quadro(...O.mundo(u, v), a, L, 1.1), O.z0 + z + 2]);
   }
-  registros.push([quadro(cx, cy, a, w, d), O.z0 + topo + .15, O.z0 + h - .05]);
-  G.junta(O);
+  yield; registros.push([quadro(cx, cy, a, w, d), O.z0 + topo + .15, O.z0 + h - .05]);
+  yield; G.junta(O);
   // carros abastecendo (e caminhões nas rodoviárias)
   const vagas = []; for (const [u, v, z] of ilhas) for (const e of [1, -1]) vagas.push([u, v, e]);
   const ordem = vagas.map((_, i) => vagas[(i * 3 + k) % vagas.length]).filter((q, i, l) => l.indexOf(q) === i); for (const q of vagas) if (!ordem.includes(q)) ordem.push(q);
   let ncam = s.cam || 0, ncar = s.carros;
-  for (const [u, v, e] of ordem) {
+  yield; for (const [u, v, e] of ordem) {
     const y = v + e * 1.95;
     if (ncam && (linhas === 1 || e === Math.sign(v))) { caminhao(G, O, u - (cols === 2 ? 0 : .4), v + e * 2.35, e > 0 ? Math.PI : 0, COR[(k + ncam) % 8][0], [[214, 214, 208], [120, 124, 130], [170, 96, 60]][ncam % 3]); ncam--; continue; }
     if (!ncar) continue; ncar--;
@@ -158,36 +159,36 @@ function cobertura(G, D, s, k, registros) {
   return O;
 }
 
-function loja(G, D, s, k, solidos) {
+function* loja(G, D, s, k, solidos) {
   const [x, y, w, d, tipo, ang] = s.loja, a = (ang ?? s.a) * RAD, [pri, cla, seg] = COR[s.cor], O = sub(x, y, a, w, d), h = [3.6, 3.4, 6.4, 9.6][tipo], FR = s.fr;
   const frente = [-w / 2, -w / 4, 0, w / 4, w / 2].flatMap(u => [d / 2 + FR / 2, d / 2 + FR + .4].map(v => CHAO(...O.mundo(u, v)))), alto = Math.max(O.z0, Math.max(...frente) + .14), baixo = Math.min(O.fundo + O.z0, Math.min(...frente) - .5); O.z0 = alto; O.fundo = baixo - alto;
   const PAR = [[232, 228, 216], [240, 240, 236], [214, 206, 190], [226, 226, 222]][k % 4];
-  O.caixa(-w / 2, w / 2, -d / 2, d / 2, O.fundo, h, PAR, TINTA, [150, 152, 154]);
-  if (s.lojaSolar) paineis(O, -w / 2 + .4, w / 2 - .4, -d / 2 + .4, d / 2 - .4, h + .12);
-  if (tipo === 1) O.aguas2(-w / 2, w / 2, -d / 2, d / 2, h + .02, 1.3, k % 2 ? [160, 94, 68] : [170, 176, 182], k % 2 ? 2 : METAL, .45, PAR);
+  yield; O.caixa(-w / 2, w / 2, -d / 2, d / 2, O.fundo, h, PAR, TINTA, [150, 152, 154]);
+  yield; if (s.lojaSolar) paineis(O, -w / 2 + .4, w / 2 - .4, -d / 2 + .4, d / 2 - .4, h + .12);
+  yield; if (tipo === 1) O.aguas2(-w / 2, w / 2, -d / 2, d / 2, h + .02, 1.3, k % 2 ? [160, 94, 68] : [170, 176, 182], k % 2 ? 2 : METAL, .45, PAR);
   else { for (const e of [-d / 2, d / 2 - .2]) O.caixa(-w / 2, w / 2, e, e + .2, h, h + .35, PAR); for (const e of [-w / 2, w / 2 - .2]) O.caixa(e, e + .2, -d / 2, d / 2, h, h + .35, PAR); O.caixa(-w / 2 - .06, w / 2 + .06, -d / 2 - .06, d / 2 + .06, h + .35, h + .47, pri);
     if (!s.lojaSolar) { O.caixa(-w / 4, -w / 4 + 1.6, -d / 4, -d / 4 + 1, h, h + .7, ACO, METAL); O.tronco(w / 4, -d / 6, .7, .7, h, h + 1.3, 10, [96, 132, 168]); O.tronco(w / 4, -d / 6, .75, .1, h + 1.3, h + 1.6, 10, [86, 118, 152]); } }
   // calçada da frente (embasamento) e degrau, para porta, freezer, botijões e mesas ficarem no mesmo nível
   if (FR > 0) O.caixa(-w / 2, w / 2, d / 2, d / 2 + FR, O.fundo, .02, CONC); if (FR > 1 && Math.min(...frente) - O.z0 < -.3) O.caixa(-w / 2 + .3, w / 2 - .3, d / 2 + FR, d / 2 + FR + .35, O.fundo, (Math.min(...frente) - O.z0) / 2, CONC);
   // frente envidraçada
-  const F = O.par(w / 2, d / 2, -1, 0), v1 = w * .64, m = d < 7 ? .5 : .9;
-  F.fita(.5, v1, .2, 2.65, 1.3, { cor: ESC, quadro: [206, 208, 210], div: .22 }); F.placa(v1 + .35, v1 + 1.65, 0, 2.45, .05, [52, 66, 78], VIDRO); F.caixa(v1 + .95, v1 + 1.05, 0, 2.45, .04, .1, ACO); F.caixa(v1 + 1.02, v1 + 1.08, .9, 1.4, .1, .16, ACO);
-  if (w - v1 > 3.2) F.fita(v1 + 2.1, w - .5, 1, 2.45, 1.2, { cor: ESC, quadro: [206, 208, 210] });
-  F.caixa(.25, w - .25, 2.85, 3.02, 0, m, pri); F.caixa(.25, w - .25, 2.8, 2.85, m - .08, m + .02, seg);
-  const lp = Math.min(4.6, w * .55); const ha = lp * 96 / 512 * (tipo === 1 ? .68 : .8); placaEm(O, w / 2 - (.6 + v1) / 2, d / 2 + m + .03, 3 + ha / 2, Math.PI / 2, lp, ha, 'conv');
-  if (tipo >= 2) for (let z = 3.9; z < h - 1.6; z += 3) for (const [P, l] of [[O.par(w / 2, d / 2, -1, 0), w], [O.par(-w / 2, -d / 2, 1, 0), w]]) for (let u = .8; u + 2 < l; u += 3.1) P.fita(u, u + 2, z + .3, z + 1.7, 1, { cor: [52, 62, 72], quadro: [228, 228, 224] });
-  for (const [P, l] of [[O.par(-w / 2, d / 2, 0, -1), d], [O.par(w / 2, -d / 2, 0, 1), d]]) { if (l > 4) P.fita(l / 2 - .9, l / 2 + .9, 1.3, 2.3, .9, { cor: ESC, quadro: [222, 224, 224] }); P.caixa(0, l, 0, .5, 0, .03, pri); }
-  const B = O.par(-w / 2, -d / 2, 1, 0); B.placa(1, 2, 0, 2.2, .02, [96, 100, 106]); B.ar(w * .55, 2.3); B.ar(w * .75, 2.3);
-  G.junta(O); solidos.push([x, y, a, w, d, O.z0 + h + .5, O]);
+  yield; const F = O.par(w / 2, d / 2, -1, 0), v1 = w * .64, m = d < 7 ? .5 : .9;
+  yield; F.fita(.5, v1, .2, 2.65, 1.3, { cor: ESC, quadro: [206, 208, 210], div: .22 }); F.placa(v1 + .35, v1 + 1.65, 0, 2.45, .05, [52, 66, 78], VIDRO); F.caixa(v1 + .95, v1 + 1.05, 0, 2.45, .04, .1, ACO); F.caixa(v1 + 1.02, v1 + 1.08, .9, 1.4, .1, .16, ACO);
+  yield; if (w - v1 > 3.2) F.fita(v1 + 2.1, w - .5, 1, 2.45, 1.2, { cor: ESC, quadro: [206, 208, 210] });
+  yield; F.caixa(.25, w - .25, 2.85, 3.02, 0, m, pri); F.caixa(.25, w - .25, 2.8, 2.85, m - .08, m + .02, seg);
+  yield; const lp = Math.min(4.6, w * .55); const ha = lp * 96 / 512 * (tipo === 1 ? .68 : .8); placaEm(O, w / 2 - (.6 + v1) / 2, d / 2 + m + .03, 3 + ha / 2, Math.PI / 2, lp, ha, 'conv');
+  yield; if (tipo >= 2) for (let z = 3.9; z < h - 1.6; z += 3) for (const [P, l] of [[O.par(w / 2, d / 2, -1, 0), w], [O.par(-w / 2, -d / 2, 1, 0), w]]) for (let u = .8; u + 2 < l; u += 3.1) P.fita(u, u + 2, z + .3, z + 1.7, 1, { cor: [52, 62, 72], quadro: [228, 228, 224] });
+  yield; for (const [P, l] of [[O.par(-w / 2, d / 2, 0, -1), d], [O.par(w / 2, -d / 2, 0, 1), d]]) { if (l > 4) P.fita(l / 2 - .9, l / 2 + .9, 1.3, 2.3, .9, { cor: ESC, quadro: [222, 224, 224] }); P.caixa(0, l, 0, .5, 0, .03, pri); }
+  yield; const B = O.par(-w / 2, -d / 2, 1, 0); B.placa(1, 2, 0, 2.2, .02, [96, 100, 106]); B.ar(w * .55, 2.3); B.ar(w * .75, 2.3);
+  yield; G.junta(O); solidos.push([x, y, a, w, d, O.z0 + h + .5, O]);
   // em frente à loja: botijões, freezer de gelo, mesas e lixeiras
   if (FR < 1) return;
-  const z = .02, Q = D.o, E = new Obra(O.ox, O.oy, a, O.z0), y0 = d / 2;
-  E.caixa(-w / 2 + .3, -w / 2 + 1.7, y0 + .05, y0 + .7, z, z + 1, [232, 236, 238]); E.caixa(-w / 2 + .3, -w / 2 + 1.7, y0 + .7, y0 + .72, z + .45, z + .75, pri);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) E.tronco(w / 2 - .45 - i * .34, y0 + .25 + j * .34, .15, .15, z + .05, z + .55, 7, [[80, 110, 140], [170, 172, 176]][(i + j) % 2]);
-  for (let i = 0; i <= 3; i++) E.caixa(w / 2 - 1.66 + i * .47, w / 2 - 1.63 + i * .47, y0 + .74, y0 + .77, z, z + .9, ACO); E.caixa(w / 2 - 1.66, w / 2 - .25, y0 + .74, y0 + .77, z + .86, z + .9, ACO);
-  if (k % 2 === 0 && w > 10) for (const u of [-w * .18, -w * .02]) { E.tronco(u, y0 + 1.2, .04, .04, z, z + .72, 6, ACO); E.tronco(u, y0 + 1.2, .42, .42, z + .72, z + .76, 10, pri); for (const e of [-.65, .65]) { E.caixa(u + e - .18, u + e + .18, y0 + 1.02, y0 + 1.38, z + .42, z + .48, [218, 218, 214]); E.caixa(u + e + e * .24 - .03, u + e + e * .24 + .03, y0 + 1.02, y0 + 1.38, z + .42, z + .95, [218, 218, 214]); E.caixa(u + e - .03, u + e + .03, y0 + 1.17, y0 + 1.23, z, z + .42, ACO); } }
-  E.tronco(w / 2 - v1 - 2.2, y0 + .35, .24, .28, z, z + .85, 8, [62, 110, 76]); Q.junta(E);
-  if (k % 3 !== 2 && !s.fechado) pessoa(Q, ...O.mundo(w / 2 - v1 - .9, y0 + 1.1), O.z0 + z, a - Math.PI / 2, COR[(k + 3) % 8][0], k + 1);
+  yield; const z = .02, Q = D.o, E = new Obra(O.ox, O.oy, a, O.z0), y0 = d / 2;
+  yield; E.caixa(-w / 2 + .3, -w / 2 + 1.7, y0 + .05, y0 + .7, z, z + 1, [232, 236, 238]); E.caixa(-w / 2 + .3, -w / 2 + 1.7, y0 + .7, y0 + .72, z + .45, z + .75, pri);
+  yield; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) E.tronco(w / 2 - .45 - i * .34, y0 + .25 + j * .34, .15, .15, z + .05, z + .55, 7, [[80, 110, 140], [170, 172, 176]][(i + j) % 2]);
+  yield; for (let i = 0; i <= 3; i++) E.caixa(w / 2 - 1.66 + i * .47, w / 2 - 1.63 + i * .47, y0 + .74, y0 + .77, z, z + .9, ACO); E.caixa(w / 2 - 1.66, w / 2 - .25, y0 + .74, y0 + .77, z + .86, z + .9, ACO);
+  yield; if (k % 2 === 0 && w > 10) for (const u of [-w * .18, -w * .02]) { E.tronco(u, y0 + 1.2, .04, .04, z, z + .72, 6, ACO); E.tronco(u, y0 + 1.2, .42, .42, z + .72, z + .76, 10, pri); for (const e of [-.65, .65]) { E.caixa(u + e - .18, u + e + .18, y0 + 1.02, y0 + 1.38, z + .42, z + .48, [218, 218, 214]); E.caixa(u + e + e * .24 - .03, u + e + e * .24 + .03, y0 + 1.02, y0 + 1.38, z + .42, z + .95, [218, 218, 214]); E.caixa(u + e - .03, u + e + .03, y0 + 1.17, y0 + 1.23, z, z + .42, ACO); } }
+  yield; E.tronco(w / 2 - v1 - 2.2, y0 + .35, .24, .28, z, z + .85, 8, [62, 110, 76]); Q.junta(E);
+  yield; if (k % 3 !== 2 && !s.fechado) pessoa(Q, ...O.mundo(w / 2 - v1 - .9, y0 + 1.1), O.z0 + z, a - Math.PI / 2, COR[(k + 3) % 8][0], k + 1);
 }
 
 function lavacao(G, D, s, k, solidos) {
@@ -288,9 +289,9 @@ export const montaPostos = ({ chao, so }) => function* (k) {   // prédios e mob
     if (so !== undefined && i !== so) continue;
     const G = new Obra(0, 0, 0, 0), solidos = [], registros = [], D = { o: new Obra(0, 0, 0, 0), maos: [], hose(O, x, y, z, f) { this.maos.push([O, x, y, z, f]); } };
     (s.parados || []).forEach(([x, y, a], n) => carro(G, x, y, a * RAD, CHAO(x, y) + .12, 0, { tipo: (i + n) % 3, cor: CARROS[(i + 3 * n + 1) % 8] }));
-    yield* piso(G, s, i); yield; cobertura(G, D, s, i, registros); yield; loja(G, D, s, i, solidos); yield;
-    if (s.lav) lavacao(G, D, s, i, solidos); if (s.oleo) troca(G, D, s, i, solidos); for (const q of s.galpoes || []) galpao(G, s, q, i, solidos); if (s.anexo) anexo(G, s, solidos);
-    totem(G, s, i, solidos); if (s.cal) calibrador(G, D, s, i);
+    yield* piso(G, s, i); yield; yield* cobertura(G, D, s, i, registros); yield; yield* loja(G, D, s, i, solidos); yield;
+    if (s.lav) { lavacao(G, D, s, i, solidos); yield; } if (s.oleo) { troca(G, D, s, i, solidos); yield; } for (const q of s.galpoes || []) { galpao(G, s, q, i, solidos); yield; } if (s.anexo) { anexo(G, s, solidos); yield; }
+    totem(G, s, i, solidos); yield; if (s.cal) calibrador(G, D, s, i); yield;
     for (const [O, x, y, z, f] of D.maos) { const E = new Obra(O.ox, O.oy, Math.atan2(O.s, O.c), O.z0), P = [[x + .26, y, z + 1.45], [x + .34, y + f * .22, z + 1.15], [x + .2, y + f * .34, z + .55], [x - .08, y + f * .28, z + .5], [x - .12, y + f * .12, z + 1]]; for (let j = 0; j + 1 < P.length; j++) tubo(E, P[j], P[j + 1], .028, .028, PRETO, 4); E.caixa(x - .2, x - .06, y + f * .02 - .06, y + f * .02 + .06, z + .98, z + 1.2, COR[s.cor][2]); D.o.junta(E); }
     yield; k.poe(G);
     for (const [x, y] of s.rm) k.bate(marco, x - .2, x + .2, y - .2, y + .2, -1e4);      // tira o prédio genérico do mesmo lugar
@@ -307,7 +308,7 @@ export function* vidaPostos({ cena, chao, remendo, registra, topoPredio, toque }
   // placas, testeiras e lâmpadas: um atlas e uma malha
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2)); ge.setIndex(IX); ge.computeVertexNormals();
   // o atlas é o mesmo em todos os postos: fica guardado (userData.fixa: zonas.js não solta)
-  if (!TEX) { TEX = new THREE.CanvasTexture(atlas()); TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 4; TEX.userData.fixa = 1; } const t = TEX;
+  if (!TEX) { TEX = new THREE.CanvasTexture(yield* atlas()); TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 4; TEX.userData.fixa = 1; } const t = TEX;
   yield;
   const pl = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), 'posto_placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .42 * (1. - smoothstep(.35, .9, max(outgoingLight.r, outgoingLight.g)));' })); pl.matrixAutoUpdate = false; cena.add(pl);
   // miudezas (mangueiras, frentistas, mesas, botijões): uma malha por posto, só de perto

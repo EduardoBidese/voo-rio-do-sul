@@ -241,39 +241,39 @@ export const montaQuadras = ({ chao }) => function* ({ poe, bate, troca, solta, 
   const fecha = (G, raio) => { poe(G); conta.tri += G.p.length / 9; troca(raio); };
   for (const [grupo, raio] of [['oeste', 70], ['praca', 55], ['gomes', 62], ['leste', 52], ['alameda', 65], ['salesiano', 70], ['dombosco', 42], ['sul', 45]]) {
     const G = new Obra(0, 0, 0, 0); for (const p of lista) if (p.grupo === grupo) { yield* predio(G, p, chao, rn); registraPol(p); yield; }
-    if (grupo === 'salesiano') patios(G, chao, rn, bate); if (grupo === 'alameda') terminal(G, chao, bate);
+    if (grupo === 'salesiano') yield* patios(G, chao, rn, bate); if (grupo === 'alameda') yield* terminal(G, chao, bate);
     yield; fecha(G, raio); yield;
   }
   const M = new Obra(0, 0, 0, 0); yield* mobiliario(M, chao, rn, bate); yield; poe(M); conta.tri += M.p.length / 9; acaba(); solta(); window.quadras3d = conta;
 };
 const em = (x, y, a, chao) => new Obra(x, y, a, chao(x, y));
 
-function terminal(G, chao, bate) {
+function* terminal(G, chao, bate) {
   const [x, y, a] = TERM, O = em(x, y, a, chao), Z = u => chao(...O.mundo(u, 0)) - O.z0;
-  for (let u = -36; u <= 36; u += 6) { for (const v of [-2.3, 2.3]) O.caixa(u - .09, u + .09, v - .09, v + .09, Z(u) - 1, 3.45, [190, 192, 194], METAL); O.caixa(u - .06, u + .06, -3.2, 3.2, 3.35, 3.5, [150, 62, 46], METAL); if (u < 30 && u % 12 === 0) { const z = Z(u + 3); O.caixa(u + 1.6, u + 4.4, -.3, .3, z + .42, z + .5, [146, 98, 60]); O.caixa(u + 1.6, u + 4.4, -.04, .04, z + .7, z + 1, [146, 98, 60]); for (const e of [1.8, 4.2]) O.caixa(u + e - .05, u + e + .05, -.25, .25, z - .2, z + .42, [70, 72, 74]); } }
-  O.caixa(-39.3, 39.3, -3.3, 3.3, Z(0) - 1.5, .14, [184, 180, 170], PISO); O.aguas2(-39.2, 39.2, -3.3, 3.3, 3.5, .95, [188, 184, 176], METAL, .35, [206, 204, 198]);
-  for (const s of [-1, 1]) { const q = [[-39.5, 0, 4.49], [39.5, 0, 4.49], [39.5, s * 2.2, 3.5 + .95 * (1 - 2.2 / 3.3) + .03], [-39.5, s * 2.2, 3.5 + .95 * (1 - 2.2 / 3.3) + .03]]; O.pol(s < 0 ? q.reverse() : q, [156, 106, 92], METAL); }
-  O.caixa(31, 38.5, -2.2, 2.2, -.5, 3, [214, 210, 200]); for (const v of [-2.21, 2.21]) O.caixa(32, 37.4, v - .02, v + .02, 1, 2.2, VID, VIDRO);
-  G.junta(O); bate(O, -39.5, 39.5, -3.6, 3.6, 4.6);
-  for (const [u, v, c, inv] of [[-24, -4.9, [44, 112, 170], 0], [-6, -4.9, [232, 232, 228], 0], [18, -4.9, [44, 130, 86], 0], [-14, 7.4, [44, 112, 170], 1]]) { const [px, py] = O.mundo(u, v), B = em(px, py, a + (inv ? Math.PI : 0), chao); B.z0 += .05; onibus(B, c); G.junta(B); bate(B, -5.7, 5.7, -1.3, 1.3, 3.2); }
-  { const [px, py] = O.mundo(8, 7.2), B = em(px, py, a + Math.PI, chao); carro(G, px, py, a + Math.PI, B.z0 + .05, 0, { tipo: 0, cor: [236, 238, 240] }); B.caixa(-.35, .25, -.18, .18, 1.46, 1.66, [240, 196, 40]); G.junta(B); }
+  yield; for (let u = -36; u <= 36; u += 6) { for (const v of [-2.3, 2.3]) O.caixa(u - .09, u + .09, v - .09, v + .09, Z(u) - 1, 3.45, [190, 192, 194], METAL); O.caixa(u - .06, u + .06, -3.2, 3.2, 3.35, 3.5, [150, 62, 46], METAL); if (u < 30 && u % 12 === 0) { const z = Z(u + 3); O.caixa(u + 1.6, u + 4.4, -.3, .3, z + .42, z + .5, [146, 98, 60]); O.caixa(u + 1.6, u + 4.4, -.04, .04, z + .7, z + 1, [146, 98, 60]); for (const e of [1.8, 4.2]) O.caixa(u + e - .05, u + e + .05, -.25, .25, z - .2, z + .42, [70, 72, 74]); } }
+  yield; O.caixa(-39.3, 39.3, -3.3, 3.3, Z(0) - 1.5, .14, [184, 180, 170], PISO); O.aguas2(-39.2, 39.2, -3.3, 3.3, 3.5, .95, [188, 184, 176], METAL, .35, [206, 204, 198]);
+  yield; for (const s of [-1, 1]) { const q = [[-39.5, 0, 4.49], [39.5, 0, 4.49], [39.5, s * 2.2, 3.5 + .95 * (1 - 2.2 / 3.3) + .03], [-39.5, s * 2.2, 3.5 + .95 * (1 - 2.2 / 3.3) + .03]]; O.pol(s < 0 ? q.reverse() : q, [156, 106, 92], METAL); }
+  yield; O.caixa(31, 38.5, -2.2, 2.2, -.5, 3, [214, 210, 200]); for (const v of [-2.21, 2.21]) O.caixa(32, 37.4, v - .02, v + .02, 1, 2.2, VID, VIDRO);
+  yield; G.junta(O); bate(O, -39.5, 39.5, -3.6, 3.6, 4.6);
+  yield; for (const [u, v, c, inv] of [[-24, -4.9, [44, 112, 170], 0], [-6, -4.9, [232, 232, 228], 0], [18, -4.9, [44, 130, 86], 0], [-14, 7.4, [44, 112, 170], 1]]) { const [px, py] = O.mundo(u, v), B = em(px, py, a + (inv ? Math.PI : 0), chao); B.z0 += .05; onibus(B, c); G.junta(B); bate(B, -5.7, 5.7, -1.3, 1.3, 3.2); }
+  yield; { const [px, py] = O.mundo(8, 7.2), B = em(px, py, a + Math.PI, chao); carro(G, px, py, a + Math.PI, B.z0 + .05, 0, { tipo: 0, cor: [236, 238, 240] }); B.caixa(-.35, .25, -.18, .18, 1.46, 1.66, [240, 196, 40]); G.junta(B); }
 }
 
-function patios(G, chao, rn, bate) {
+function* patios(G, chao, rn, bate) {
   const A = .453, pt = (u, v) => naSal(u, v), z = q => chao(...q);
   // carros: frente do colégio, pátio atrás da Catedral e estacionamento ao lado dela
   const cores = [[236, 238, 240], [34, 36, 40], [150, 154, 158], [168, 32, 34], [34, 66, 120], [208, 206, 196]], para = (x, y, a) => carro(G, x, y, a, chao(x, y) + .04, 0, { tipo: rn() * 3 | 0, cor: cores[rn() * cores.length | 0] });
-  for (let v = -22; v <= 17; v += 2.9) if (rn() < .6 && Math.abs(v + 2) > 7 && Math.abs(v + 13) > 4) para(...pt(-62.5, v), A);
-  for (let u = 8; u <= 45; u += 2.7) for (const v of [-19.9, -26.7]) if (rn() < .55) para(726.7 + u * .9019 - v * .4319, -879.8 + u * .4319 + v * .9019, A + Math.PI / 2 * (v < -22 ? -1 : 1));
-  for (let u = -18; u < 8; u += 2.8) if (rn() < .55) para(...pt(u, -26.5), A + Math.PI / 2);
+  yield; for (let v = -22; v <= 17; v += 2.9) if (rn() < .6 && Math.abs(v + 2) > 7 && Math.abs(v + 13) > 4) para(...pt(-62.5, v), A);
+  yield; for (let u = 8; u <= 45; u += 2.7) for (const v of [-19.9, -26.7]) if (rn() < .55) para(726.7 + u * .9019 - v * .4319, -879.8 + u * .4319 + v * .9019, A + Math.PI / 2 * (v < -22 ? -1 : 1));
+  yield; for (let u = -18; u < 8; u += 2.8) if (rn() < .55) para(...pt(u, -26.5), A + Math.PI / 2);
   // quadra: traves de futsal e tabelas; bancos e árvores em canteiro na borda do pátio
-  for (const s of [-1, 1]) { const q = pt(8 + s * 14, -10), O = new Obra(...q, A + (s > 0 ? Math.PI : 0), z(q)); for (const v of [-1.5, 1.5]) { O.caixa(-.05, .05, v - .05, v + .05, -.2, 2, BR); O.caixa(-1, -.95, v - .03, v + .03, -.2, 1.5, BR); O.caixa(-1, 0, v - .02, v + .02, 1.96, 2, BR); } O.caixa(-.05, .05, -1.55, 1.55, 1.95, 2.05, BR); for (let v = -1.5; v <= 1.5; v += .3) O.caixa(-.98, -.965, v - .007, v + .007, 0, 1.6, [210, 212, 210]); O.caixa(-1.9, -1.75, -.08, .08, -.3, 3.4, [70, 80, 110]); O.par(-1.75, 0, 0, 1).barra(0, 3.4, -1.3, 3.5, .1, -.05, .05, [70, 80, 110]); O.caixa(-.45, -.39, -.9, .9, 3.05, 4.1, BR); O.tronco(-.14, 0, .23, .23, 3.05, 3.09, 10, [214, 88, 36]); G.junta(O); }
-  for (let i = 0; i < 7; i++) { const q = pt(-4 + i * 6.3 + (i > 3 ? 3 : 0), -23 - (i > 2 ? 6 : i)), O = new Obra(...q, A, z(q)); O.caixa(-1.1, 1.1, -1.1, 1.1, -.3, .45, [200, 198, 190]); arvore(O, 0, 0, .4, i, rn); G.junta(O); }
-  { const q = pt(38, 6.4), O = new Obra(...q, A, z(q)); O.caixa(-1.4, 1.4, -.6, .6, -.4, 14.2, [52, 86, 122], VIDRO); for (let h = 2.4; h < 14; h += 2.4) O.caixa(-1.45, 1.45, -.65, .65, h, h + .08, [196, 204, 208], METAL); G.junta(O); bate(O, -1.4, 1.4, -.6, .6, 14.2); }
+  yield; for (const s of [-1, 1]) { const q = pt(8 + s * 14, -10), O = new Obra(...q, A + (s > 0 ? Math.PI : 0), z(q)); for (const v of [-1.5, 1.5]) { O.caixa(-.05, .05, v - .05, v + .05, -.2, 2, BR); O.caixa(-1, -.95, v - .03, v + .03, -.2, 1.5, BR); O.caixa(-1, 0, v - .02, v + .02, 1.96, 2, BR); } O.caixa(-.05, .05, -1.55, 1.55, 1.95, 2.05, BR); for (let v = -1.5; v <= 1.5; v += .3) O.caixa(-.98, -.965, v - .007, v + .007, 0, 1.6, [210, 212, 210]); O.caixa(-1.9, -1.75, -.08, .08, -.3, 3.4, [70, 80, 110]); O.par(-1.75, 0, 0, 1).barra(0, 3.4, -1.3, 3.5, .1, -.05, .05, [70, 80, 110]); O.caixa(-.45, -.39, -.9, .9, 3.05, 4.1, BR); O.tronco(-.14, 0, .23, .23, 3.05, 3.09, 10, [214, 88, 36]); G.junta(O); }
+  yield; for (let i = 0; i < 7; i++) { const q = pt(-4 + i * 6.3 + (i > 3 ? 3 : 0), -23 - (i > 2 ? 6 : i)), O = new Obra(...q, A, z(q)); O.caixa(-1.1, 1.1, -1.1, 1.1, -.3, .45, [200, 198, 190]); arvore(O, 0, 0, .4, i, rn); G.junta(O); }
+  yield; { const q = pt(38, 6.4), O = new Obra(...q, A, z(q)); O.caixa(-1.4, 1.4, -.6, .6, -.4, 14.2, [52, 86, 122], VIDRO); for (let h = 2.4; h < 14; h += 2.4) O.caixa(-1.45, 1.45, -.65, .65, h, h + .08, [196, 204, 208], METAL); G.junta(O); bate(O, -1.4, 1.4, -.6, .6, 14.2); }
   // gradil da frente, escultura de um santo educador (genérica) e placa
-  { const a = pt(-72, -24), b = pt(-72, 18), L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d <= L; d += .42) { if (Math.abs(d - L * .52) < 3) continue; const x = a[0] + (b[0] - a[0]) * d / L, y = a[1] + (b[1] - a[1]) * d / L, h = chao(x, y); G.caixa(x - .025, x + .025, y - .025, y + .025, h - .2, h + 1.7, [44, 52, 70]); } for (const [d0, d1] of [[0, .52 - 3 / L], [.52 + 3 / L, 1]]) for (const h of [.3, 1.55]) { const p = [a[0] + (b[0] - a[0]) * d0, a[1] + (b[1] - a[1]) * d0], q = [a[0] + (b[0] - a[0]) * d1, a[1] + (b[1] - a[1]) * d1]; tubo(G, [...p, z(p) + h], [...q, z(q) + h], .035, .035, [44, 52, 70], 4); } }
-  { const q = pt(-65.5, -13), O = new Obra(...q, A + Math.PI, z(q)); estatuaSimples(O, [216, 214, 204]); G.junta(O); bate(O, -1, 1, -1, 1, 4.2); }
-  { const q = pt(-70, 15), h = z(q); palmeiraSimples(G, ...q, h, 1); const q2 = pt(-70, -21); palmeiraSimples(G, ...q2, z(q2), 4); }
+  yield; { const a = pt(-72, -24), b = pt(-72, 18), L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d <= L; d += .42) { if (Math.abs(d - L * .52) < 3) continue; const x = a[0] + (b[0] - a[0]) * d / L, y = a[1] + (b[1] - a[1]) * d / L, h = chao(x, y); G.caixa(x - .025, x + .025, y - .025, y + .025, h - .2, h + 1.7, [44, 52, 70]); } for (const [d0, d1] of [[0, .52 - 3 / L], [.52 + 3 / L, 1]]) for (const h of [.3, 1.55]) { const p = [a[0] + (b[0] - a[0]) * d0, a[1] + (b[1] - a[1]) * d0], q = [a[0] + (b[0] - a[0]) * d1, a[1] + (b[1] - a[1]) * d1]; tubo(G, [...p, z(p) + h], [...q, z(q) + h], .035, .035, [44, 52, 70], 4); } }
+  yield; { const q = pt(-65.5, -13), O = new Obra(...q, A + Math.PI, z(q)); estatuaSimples(O, [216, 214, 204]); G.junta(O); bate(O, -1, 1, -1, 1, 4.2); }
+  yield; { const q = pt(-70, 15), h = z(q); palmeiraSimples(G, ...q, h, 1); const q2 = pt(-70, -21); palmeiraSimples(G, ...q2, z(q2), 4); }
 }
 function palmeiraSimples(G, x, y, z, k) { G.tronco(x, y, .26, .17, z - .4, z + 7, 7, [150, 140, 122]); G.tronco(x, y, .18, .11, z + 7, z + 8, 7, [96, 132, 58]); for (let i = 0; i < 11; i++) { const a = i * 2.4 + k, c = Math.cos(a), s = Math.sin(a), e = .9 - (i % 3) * .6; let p = [x, y, z + 8], t = e; for (let j = 0; j < 3; j++) { const q = [p[0] + c * Math.cos(t), p[1] + s * Math.cos(t), p[2] + Math.sin(t)], w = [.3, .34, .04][j], w0 = [.06, .3, .34][j]; G.pol([[p[0] - s * w0, p[1] + c * w0, p[2]], [p[0] + s * w0, p[1] - c * w0, p[2]], [q[0] + s * w, q[1] - c * w, q[2]], [q[0] - s * w, q[1] + c * w, q[2]]], [78 + i % 3 * 10, 112, 52]); p = q; t -= .55; } } }
 
@@ -316,28 +316,28 @@ function foraParede(x, y) {
 // -------- placas (um canvas só) e pessoas (uma malha só) --------
 const POSTES = [];
 const NOMES = ['Alameda Aristiliano Ramos', 'Rua São João', 'Rua Carlos Gomes', 'Rua Santos Dumont', 'Rua Dom Bosco', 'Avenida Oscar Barcelos', 'Colégio Salesiano Dom Bosco', 'Auditório Dom Bosco', 'EEB Paulo Zimmermann', 'Mitra Diocesana', 'Terminal Urbano', 'LOJA', 'LANCHONETE', 'ÓTICA', 'CALÇADOS', 'MODAS', 'ESCRITÓRIOS'];
-function placasRua(cena, chao, remendo) {
+function* placasRua(cena, chao, remendo) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 64 * NOMES.length; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
-  NOMES.forEach((t, i) => { const rua = i < 6; g.fillStyle = rua ? '#1f4f9a' : i < 11 ? '#efece2' : ['#55565c', '#ddd9cf', '#7d766c'][i % 3]; g.fillRect(0, i * 64, 512, 64); g.strokeStyle = rua ? '#fff' : '#3a3f4a'; g.lineWidth = 3; g.strokeRect(5, i * 64 + 5, 502, 54); g.fillStyle = rua || i >= 11 && i % 3 !== 1 ? '#fff' : '#22283a'; g.font = '700 36px "Barlow Semi Condensed","Arial Narrow",sans-serif'; g.fillText(t, 256, i * 64 + 34, 488); });
+  for (const [i, t] of NOMES.entries()) { if (i % 3 === 0) yield; const rua = i < 6; g.fillStyle = rua ? '#1f4f9a' : i < 11 ? '#efece2' : ['#55565c', '#ddd9cf', '#7d766c'][i % 3]; g.fillRect(0, i * 64, 512, 64); g.strokeStyle = rua ? '#fff' : '#3a3f4a'; g.lineWidth = 3; g.strokeRect(5, i * 64 + 5, 502, 54); g.fillStyle = rua || i >= 11 && i % 3 !== 1 ? '#fff' : '#22283a'; g.font = '700 36px "Barlow Semi Condensed","Arial Narrow",sans-serif'; g.fillText(t, 256, i * 64 + 34, 488); }
   const P2 = [], U = [], X = [], quad = (x, y, z, a, l, h, i) => { const ux = Math.cos(a) * l / 2, uy = Math.sin(a) * l / 2, n = P2.length / 3, v1 = 1 - i / NOMES.length, v0 = 1 - (i + 1) / NOMES.length; for (const [s, t, u, v] of [[-1, 0, 0, v0], [1, 0, 1, v0], [1, 1, 1, v1], [-1, 1, 0, v1]]) { P2.push(x + s * ux, z + t * h, -(y + s * uy)); U.push(u, v); } X.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   const O = new Obra(0, 0, 0, 0), poste = (px, py, i) => {
     const [x, y] = foraParede(...foraAvenida(...beira(px, py), .7)), z = chao(x, y); let d = 1e9, a = 0; for (const [, p] of PISTAS) for (let k = 1; k < p.length; k++) { const e = dSeg(x, y, p[k - 1], p[k]); if (e < d) { d = e; a = Math.atan2(p[k][1] - p[k - 1][1], p[k][0] - p[k - 1][0]); } }
     O.tronco(x, y, .05, .05, z - .3, z + 3.15, 6, [110, 114, 120], METAL); const nx = Math.sin(a) * .06, ny = -Math.cos(a) * .06; quad(x + nx, y + ny, z + 2.75, a, 2, .34, i); quad(x - nx, y - ny, z + 2.75, a + Math.PI, 2, .34, i); POSTES.push([x, y, a]);
   };
   // Alameda, São João (praça e adro), Santos Dumont, Carlos Gomes (2), Oscar Barcelos, Dom Bosco, São João (norte)
-  for (const [x, y, i] of [[713.7, -942.9, 0], [729.7, -922.9, 0], [729, -961, 1], [758.5, -983, 3], [735.9, -1006.7, 2], [668.5, -1066.5, 2], [771, -1000, 5], [664.7, -801.7, 4], [655, -817, 1]]) poste(x, y, i);
+  for (const [x, y, i] of [[713.7, -942.9, 0], [729.7, -922.9, 0], [729, -961, 1], [758.5, -983, 3], [735.9, -1006.7, 2], [668.5, -1066.5, 2], [771, -1000, 5], [664.7, -801.7, 4], [655, -817, 1]]) { yield; poste(x, y, i); }
   // letreiros nas fachadas: x, y, altura acima do chão, direção, comprimento, nome
   for (const [x, y, h, a, l, i] of [[...naSal(-56.72, -1.7), 4.9, .453 - Math.PI / 2, 8.4, 6], [826.05, -866.86, 3.5, .453, 7, 7], [687.72, -905.94, 4.5, 2.034, 7, 8], [809.55, -1048, 3.6, .2 + Math.PI, 6.5, 9], [855.5, -929.7, 2.85, .474 - Math.PI / 2, 5, 10]]) { const nx = Math.sin(a) * .08, ny = -Math.cos(a) * .08; quad(x + nx, y + ny, chao(x, y) + h, a, l, l / 8, i); }
   // um letreiro por frente de rua dos contornos novos
-  let t2 = 0; for (const p of predios()) { if (!/^[AB]\d/.test(p.id) || p.base === undefined) continue; p.r.forEach((a, i) => { const b = p.r[(i + 1) % p.r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 7) return; const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, x = (a[0] + b[0]) / 2 + uy * .13, y = (a[1] + b[1]) / 2 - ux * .13; if (!naPista(x + uy * 2.4, y - ux * 2.4, 1.6)) return; quad(x, y, Math.min(p.topo - .7, Math.max(p.base + 3, chao(x, y) + 2.9) + .16), Math.atan2(uy, ux), 4.2, .52, 11 + t2++ % 6); }); }
-  cena.add(O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'quadras-fosco', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' })));
+  yield; let t2 = 0, n2 = 0; for (const p of predios()) { if (!/^[AB]\d/.test(p.id) || p.base === undefined) continue; if (++n2 % 6 === 0) yield; p.r.forEach((a, i) => { const b = p.r[(i + 1) % p.r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 7) return; const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, x = (a[0] + b[0]) / 2 + uy * .13, y = (a[1] + b[1]) / 2 - ux * .13; if (!naPista(x + uy * 2.4, y - ux * 2.4, 1.6)) return; quad(x, y, Math.min(p.topo - .7, Math.max(p.base + 3, chao(x, y) + 2.9) + .16), Math.atan2(uy, ux), 4.2, .52, 11 + t2++ % 6); }); }
+  yield; cena.add(O.malha(remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'quadras-fosco', {}, { vCab: 'attribute vec4 aCor; varying vec3 vCorM; flat varying float vMat;', vPos: 'vCorM = aCor.rgb / 255.; vMat = aCor.a;', fCab: 'varying vec3 vCorM; flat varying float vMat;', fCor: 'diffuseColor.rgb = pow(vCorM, vec3(2.2));' }))); yield;
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.setIndex(X); ge.computeVertexNormals();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .30 * (1. - smoothstep(.35, .8, max(outgoingLight.r, outgoingLight.g)));' })); m.receiveShadow = true; m.userData.miudo = 1; cena.add(m);
 }
 
 export function* vidaQuadras({ cena, chao, remendo, topoPredio }) {
-  POSTES.length = 0; placasRua(cena, chao, remendo); yield;
+  POSTES.length = 0; yield* placasRua(cena, chao, remendo); yield;
   // pessoas genéricas andando nas calçadas e no adro: [de, até]
   const TR = [];
   for (const [ri, lado, de, ate, n] of [[0, -1, 20, 110, 5], [0, 1, 75, 115, 2], [3, -1, 165, 300, 7], [3, 1, 240, 300, 4], [4, -1, 10, 90, 5], [4, 1, 45, 95, 3], [5, -1, 15, 70, 3], [8, 1, 115, 180, 2]]) {
@@ -346,7 +346,7 @@ export function* vidaQuadras({ cena, chao, remendo, topoPredio }) {
   TR.length = Math.min(TR.length, 30);
   TR.push([[701, -874], [713, -892]], [[709, -880], [719, -873]], [[712, -900], [722, -913]], [naSal(-58, -8), naSal(-68, 4)], [naSal(-20, -2), naSal(30, -18)], [naSal(0, 2), naSal(40, -3)], [[861, -924.5], [915, -898]], [[870, -917.5], [900, -902.5]]);
   { const livre = (x, y) => !naPista(x, y, .2) && [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].every(([s, t]) => topoPredio(x + s, y + t) < chao(x + s, y + t) + .4), boas = [];
-    for (const par of TR) { const [a, b] = foraCaminho(...par, .7); yield; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / .5), P4 = i => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]; let ini = -1, m = [0, -1]; for (let i = 0; i <= n + 1; i++) { if (i <= n && livre(...P4(i))) { if (ini < 0) ini = i; } else if (ini >= 0) { if (i - 1 - ini > m[1] - m[0]) m = [ini, i - 1]; ini = -1; } } if ((m[1] - m[0]) * L / n >= 5) boas.push([P4(m[0]), P4(m[1])]); }
+    for (const par of TR) { const [a, b] = foraCaminho(...par, .7); yield; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / .5), P4 = i => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]; let ini = -1, m = [0, -1]; for (let i = 0; i <= n + 1; i++) { if (i % 24 === 23) yield; if (i <= n && livre(...P4(i))) { if (ini < 0) ini = i; } else if (ini >= 0) { if (i - 1 - ini > m[1] - m[0]) m = [ini, i - 1]; ini = -1; } } if ((m[1] - m[0]) * L / n >= 5) boas.push([P4(m[0]), P4(m[1])]); }
     for (let i = 0, n = boas.length; n && boas.length < 38; i++) boas.push(boas[i % n]); TR.length = 0; TR.push(...boas); window.quadrasRotas = boas; window.quadrasPostes = POSTES; }
   const ROUPA = [[182, 52, 48], [46, 92, 158], [56, 120, 84], [222, 176, 60], [230, 230, 226], [50, 52, 60], [150, 76, 140], [214, 122, 60]], PELE = [[232, 190, 156], [196, 142, 104], [134, 92, 66], [244, 208, 178]], CAB = [[40, 30, 24], [92, 62, 40], [180, 140, 80], [150, 150, 146], [24, 22, 22]];
   let s = 977; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), O = new Obra(0, 0, 0, 0), G = [];

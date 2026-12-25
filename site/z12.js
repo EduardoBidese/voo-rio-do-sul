@@ -483,10 +483,6 @@ function arvore(G, chao, x, y, t, s, rn) {
   }
   G.junta(O);
 }
-function cipreste(G, chao, x, y, s) {
-  if (naPista(x, y, 1) || ocupado(x, y)) return;
-  const O = new Obra(x, y, 0, chao(x, y)), v = [44, 76, 46]; O.tronco(0, 0, .12, .1, -.3, .8, 5, [96, 76, 58]); O.tronco(0, 0, .5 * s, .85 * s, .6, 2.4 * s, 7, v); O.tronco(0, 0, .85 * s, .5 * s, 2.4 * s, 4.6 * s, 7, v.map(c => c * 1.12)); O.tronco(0, 0, .5 * s, .03, 4.6 * s, 6.4 * s, 7, v); G.junta(O);
-}
 // [de, até, largura, altura inicial, altura final] (alturas sobre o chão do ponto de partida e de chegada)
 
 function* cenario(G, chao, rn, fecha) {

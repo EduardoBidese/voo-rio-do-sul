@@ -11,6 +11,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["g|-25.6,-963.2|82","g|-86.6,-1241.0|10","t|-12.8,-1221.6|23","t|-26.6,-933.8|65","t|-72.2,-1216.5|19","t|-77.4,-1201.3|20","t|-93.6,-1207.8|33","t|134.0,-931.6|28","t|136.2,-916.6|12","t|149.7,-925.8|20","t|166.3,-928.3|28"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, índice na zona (ou nome da forma), visto em tela]
@@ -28,7 +29,7 @@ const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < 
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 const areaDe = r => Math.abs(r.reduce((s, a, i) => s + a[0] * r[(i + 1) % r.length][1] - a[1] * r[(i + 1) % r.length][0], 0)) / 2;
-const naPista = (x, y, m = 0) => RUAS.some(s => Math.abs(s[0] - x) < 200 && Math.abs(s[1] - y) < 200 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 const distVia = (x, y) => Math.min(...RUAS.map(s => dSeg(x, y, s[0], s[1], s[2], s[3]) - s[4] / 2));
 // -------- prédios --------
@@ -545,8 +546,8 @@ function* pontes(G, chao) {
 // -------- praça, muros, pátios, árvores, carros --------
 function palmeira(G, x, y, h, chao) { const z = chao(x, y); tubo(G, [x, y, z - .3], [x + .15, y, z + h], .16, .1, [134, 118, 96], 5);
   for (let i = 0; i < 9; i++) { const a = i * 2.399, c = Math.cos(a), s = Math.sin(a), k = i % 3 * .25, P = (r, dz, l) => [x + .15 + c * r - s * l, y + s * r + c * l, z + h + dz]; G.pol([P(0, 0, -.08), P(1.3, .6 - k, -.42), P(1.3, .6 - k, .42), P(0, 0, .08)], [72, 118, 52]); G.pol([P(1.3, .6 - k, -.42), P(2.7, -.35 - k, 0), P(1.3, .6 - k, .42)], [84, 130, 56]); } }
-function cipreste(G, x, y, h, chao) { const z = chao(x, y); G.tronco(x, y, .12, .12, z - .3, z + .8, 5, [110, 90, 70]); G.tronco(x, y, .55, .7, z + .8, z + h * .5, 7, [52, 90, 54]); G.tronco(x, y, .7, .05, z + h * .5, z + h, 7, [60, 98, 58]); }
 let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ06
+function cipreste(G, x, y, h) { PLANTAR(x, y, { altura: h, raio: h * .1, cor: [62, 104, 60], tom: .85, cipreste: true }); }
 function copada(G, x, y, r, chao) { PLANTAR(x, y, { tom: .85, altura: 2.2 + 1.55 * r, raio: r, cor: [78, 118, 56], leve: 'mata', sobe: -r * .3 }); }
 // [tipo, x, y, tamanho]: palmeiras, ciprestes e árvores vistas nas telas (posição aproximada)
 const PLANTAS = [['p', -92, -1296, 11], ['p', -82, -1254, 6], ['p', -80, -1248, 7], ['p', -61, -1168, 6], ['p', -63, -1160, 7], ['p', -66, -1172, 5.5], ['p', -70, -1139, 5], ['p', -74, -1133, 5.5], ['p', -1, -1178, 7], ['p', -88, -1000, 7], ['p', -103, -966, 6], ['p', -5, -905, 6], ['p', -36, -876, 9], ['p', -64, -1111, 8],
@@ -649,7 +650,7 @@ export const montaZ06 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
   const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield;
   marco = performance.now();
   for (const [h, , , pts] of MUROS) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (!muroVale(a, b)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * .15, ny = (b[0] - a[0]) / L * .15; bateP([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]], Math.max(chao(...a), chao(...b)) + h); if (performance.now() - marco > 5) { yield; marco = performance.now(); } }
-  yield* fecha(E); acaba(); solta(); conta.telhado = TELHADO; window.z06 = conta;
+  yield* fecha(E); yield; acaba(); yield; solta(); conta.telhado = TELHADO; window.z06 = conta;
 };
 
 // -------- letreiros (um canvas só), colisão das pontes e pessoas (uma malha só) --------

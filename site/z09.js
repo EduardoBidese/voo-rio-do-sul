@@ -8,6 +8,7 @@ import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, cerca]
@@ -25,7 +26,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = (x, y, m = 0) => RUAS.some(s => dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 // -------- prédios --------
 let LISTA = null, TERRENOS = null;
@@ -513,14 +514,12 @@ function arvore(G, chao, x, y, t, s, rn) {
   }
   G.junta(O);
 }
-function cipreste(G, chao, x, y, s) {
-  if (naPista(x, y, 1) || ocupado(x, y)) return;
-  const O = new Obra(x, y, 0, chao(x, y)), v = [44, 76, 46]; O.tronco(0, 0, .12, .1, -.3, .8, 5, [96, 76, 58]); O.tronco(0, 0, .5 * s, .85 * s, .6, 2.4 * s, 8, v); O.tronco(0, 0, .85 * s, .5 * s, 2.4 * s, 4.6 * s, 8, v.map(c => c * 1.12)); O.tronco(0, 0, .5 * s, .03, 4.6 * s, 6.4 * s, 8, v); G.junta(O);
-}
+// cipreste: a copa comum da cidade, estreita e afinando para cima
+function cipreste(x, y, s) { if (!naPista(x, y, 1) && !ocupado(x, y)) PLANTAR(x, y, { altura: 6.4 * s, raio: .95 * s, cor: [62, 104, 60], tom: .85, cipreste: true }); }
 function* cenario(G, chao, rn) {
   let t = performance.now(); const pausa = () => performance.now() - t > 4;
   for (const [tipo, r] of terrenos()) { if (naFoto(NA_FOTO, tipo, r)) continue; piso(G, chao, r, CHAOS[tipo][0], CHAOS[tipo][1]); if (pausa()) { yield; t = performance.now(); } }
-  for (const [x, y, tp, s] of VERDE_Z) { tp === 'i' ? cipreste(G, chao, x, y, s) : arvore(G, chao, x, y, tp, s, rn); if (pausa()) { yield; t = performance.now(); } }
+  for (const [x, y, tp, s] of VERDE_Z) { tp === 'i' ? cipreste(x, y, s) : arvore(G, chao, x, y, tp, s, rn); if (pausa()) { yield; t = performance.now(); } }
   for (const [est, a, b] of FRENTES) { cerca(G, chao, a, b, est, true); if (pausa()) { yield; t = performance.now(); } }
   for (const [est, pts] of MUROS) for (let i = 1; i < pts.length; i++) { cerca(G, chao, pts[i - 1], pts[i], est); if (pausa()) { yield; t = performance.now(); } }
 }
@@ -547,7 +546,7 @@ export const montaZ09 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
     yield; yield* fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 + 10); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico cujo centro cai fora do contorno desenhado
-  const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield; yield* fecha(E); acaba(); solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z09 = conta;
+  const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield; yield* fecha(E); yield; acaba(); yield; solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z09 = conta;
 };
 
 // -------- letreiro da igreja, colisão dos muros e pessoas (uma malha só) --------

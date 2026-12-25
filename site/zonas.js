@@ -4,7 +4,7 @@ import * as THREE from './vendor/three.min.js';
 import { MODULOS, telas, cheioZona } from './bairros.js';
 import { materialParede } from './fachadas.js';
 
-export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, pesoGenerico, mudou, marcas, confere, resolucao, toque }) {
+export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoCom, montadas, generico, pesoGenerico, mudou, marcas, confere, resolucao, toque }) {
   const CARGA = toque ? 400 : 600, SOLTA = 1100, MIUDO = toque ? 200 : 250;   // metros
   let ocupado = null, tMiudo = 0, quadro = 16, antes = performance.now(), urgente = false, foco = null;
   // orçamento de detalhe, só no toque: triângulos de zona montados ao mesmo tempo (os do arquivo; a sombra desenha parte deles de novo).
@@ -54,9 +54,9 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       z.sombras = k.sombras;
       await folga(); inicio = performance.now(); await fatiado(z, () => mod['monta' + nome]({ chao, so: z.so })(k));
       await cede();
-      // vida consulta a colisão (pessoas desviam dos prédios): por um instante vale o mundo como ficará com a zona dentro
-      const comColisao = f => { const vivos = regs.map(g => registra(...g)), leve = montadas.has(i); montadas.add(i); generico(); try { return f(); } finally { if (!leve) montadas.delete(i); generico(); retira(vivos); } };
-      z.vida = await fatiado(z, () => mod['vida' + nome]({ cena: grupo, chao, remendo, registra: guarda, topoPredio, toque, so: z.so }), comColisao);
+      // vida consulta a colisão (pessoas desviam dos prédios): vê o mundo como ficará com a zona dentro, com o que ela registrou até o passo anterior
+      const mundo = topoCom(i); mundo.poe(regs); await cede();
+      z.vida = await fatiado(z, () => mod['vida' + nome]({ cena: grupo, chao, remendo, registra: guarda, topoPredio: mundo.topo, toque, so: z.so }), f => { mundo.poe(regs); return f(); });
       // placa de vídeo: malhas e texturas sobem aos poucos e os programas compilam sem travar
       const malhas = []; grupo.traverse(m => { if (m.isMesh) malhas.push(m); });
       for (const m of malhas) {
