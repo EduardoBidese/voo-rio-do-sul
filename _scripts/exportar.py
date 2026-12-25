@@ -730,6 +730,7 @@ if "vias" in fazer:      # ruas com largura em volta dos pontos marcados: o site
                 l.append(["service", w, 1, 0, [float(v) for a in q.split() for v in a.split(",")]])
         sai[nome] = dict(c=[cx, cy, m], v=l); print(nome, len(l))
     (D / "vias.json").write_text(json.dumps(sai, separators=(",", ":")), encoding="utf8")
+    import encontros; encontros.grava(encontros.das_vias())      # quem fica por cima onde o piso muda
 
 if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400 m baixados sob demanda (site/malha.js)
     import re
@@ -1062,4 +1063,5 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
         pontes_.append(dict(n=b["n"] or "", w=3 if pensil else PT["largura"].get(b["n"], b["w"]), s=1 if pensil else 0, d=dono, c=sobre, p=[round(v, 1) for q in p for v in q]))
     (saida / "indice.json").write_text(json.dumps(dict(lado=LM, blocos=lista, ja=ja, pontes=pontes_), ensure_ascii=False, separators=(",", ":")), encoding="utf8"); print("pontes com tabuleiro genérico:", len(pontes_), [b["n"] for b in pontes_ if b["c"]], "passam sobre rua")
     print(f"malha: {len(lista)} blocos, {tot/1e6:.2f} MB, maior {maior/1e3:.0f} kB; esquinas {len(esquinas)}, postes de sinal {len(postes)} (pare/preferência/semáforo {[sum(p[4]==i for p in postes) for i in (1,2,3)]}), faixas {n_osm} do OSM + {len(faixas)-n_osm}, lombadas {len(lombadas)}, ônibus {len(onibus)}")
+    import encontros; print("encontros de pisos diferentes:", encontros.grava(encontros.da_malha()), "blocos com remendo")
     if confere(ruas_osm(LARGM)): sys.exit("ERRO: o traçado não passou na conferência")
