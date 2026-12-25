@@ -121,7 +121,7 @@ function corpo(G, p, chao) {
   const nf = Math.max(1, p.nf), viz = vizinhos(p).map(q => ({ r: q.r, topo: cotas(q, chao).topo }));
   if (PAREDE) {
     const F = PAREDE(emTrechos(r, viz, chao), fundo - .8, topo - fundo + .8, { andares: nf, estilo: p.tipo === 's' ? 3 : p.tipo === 't' && nf >= 6 ? 0 : nf >= 3 && (p.tipo === 't' || p.tipo === 'p') ? 1 : p.n % 2 ? 0 : 2, terreo: p.mc.includes('L'),
-      cor: p.tipo === 's' ? GALPAO[p.n * 5 % GALPAO.length] : undefined, vizinhos: viz, piso: base, terreno: true, semente: p.n * 7 + 3 });
+      cor: p.tipo === 's' ? GALPAO[p.n * 5 % GALPAO.length] : undefined, vizinhos: viz, piso: base, terreno: true, semente: p.n * 7 + 3, real: p });
     p.cor = F.rgb;
   } else p.cor = [210, 206, 196];
   return { faces, base, topo, frente: faces[p.frente] || faces[0] };

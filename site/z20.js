@@ -102,9 +102,9 @@ const tampa = (G, r, z, cor, m = TINTA) => { for (const t of tris(r)) G.pol(t.ma
 // VAOS guarda quantos andares cabem em cada vão de ~3,6 m de cada face (o que site/grade.js decidiu), para pôr garagem no porão
 const VAOS = new Map(), CONTA = { lisas: [], porao: 0, garagens: 0 };
 function grade(G, chao, a, b, topo, fh, { fundo = 0, ...op }) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3.6)), v = new Array(n).fill(0), alt = Math.max(2.5, fh);
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3.6)), v = new Array(n).fill(0);
   VAOS.set(a.join() + b.join(), v);
-  const anota = (pts, z0, h, o) => { const [i, j] = pts.map(q => Math.round(Math.hypot(q[0] - a[0], q[1] - a[1]) / L * n)); v.fill(Math.round((topo - o.lisaAte) / alt), i, j); return PAREDE(pts, z0 - fundo, h + fundo, o); };
+  const anota = (pts, z0, h, o) => { const [i, j] = pts.map(q => Math.round(Math.hypot(q[0] - a[0], q[1] - a[1]) / L * n)); v.fill(Math.round((topo - o.lisaAte) * o.andares / (topo - o.piso)), i, j); return PAREDE(pts, z0 - fundo, h + fundo, o); };
   return paredeEmGrade(anota, G, chao, a, b, topo, fh, { ...op, junta: true });
 }
 // faces do contorno com o chão de cada uma e a soleira do prédio (vale para ele e para o vizinho que precisa saber até onde ele tampa)
@@ -130,14 +130,18 @@ function corpo(G, p, chao, alt = p.alt) {
   const estilo = p.tipo === 's' ? 3 : p.nf >= 4 ? 1 : [0, 0, 2, 2, 0][p.n % 5], H = topo - base;
   const fh = p.tipo === 's' ? Math.max(3.4, topo - zmin) : p.nf <= 1 && !p.mc.includes('L') ? 2.6 : H / Math.max(1, p.nf) > 3.6 ? Math.min(3, H / Math.round(H / 3.1)) : Math.max(2.6, H / Math.max(1, p.nf));
   let F;
-  for (const f of faces) F = grade(G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz, fundo: p.mc.includes('Z') ? 3 : 0 }) || F;
+  for (const f of faces) {
+    const { w, L } = f;
+    let d = 99; if (L > 2.2) for (const k of p.mc.includes('L') ? [2, 5, 9, 14, 19, 25, 31] : [2, 5, 9, 14]) { const q = w.p(L / 2, 0, k); if (naPista(q[0], q[1], .5)) { d = k; break; } if (k > 4 && ocupado(q[0], q[1], p)) break; }
+    f.rua = d < 99;
+    F = grade(G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz, fundo: p.mc.includes('Z') ? 3 : 0, real: p, cego: f.rua }) || F;
+  }
   p.cor = F.rgb;
   for (const f of faces) {
     const { w, L } = f;
     f.piso = Math.max(zmin - .3, Math.min(base, f.alto));
-    let d = 99; if (L > 2.2) for (const k of p.mc.includes('L') ? [2, 5, 9, 14, 19, 25, 31] : [2, 5, 9, 14]) { const q = w.p(L / 2, 0, k); if (naPista(q[0], q[1], .5)) { d = k; break; } if (k > 4 && ocupado(q[0], q[1], p)) break; }
-    f.rua = d < 99; f.frente = f.i === p.frente; f.livre = (u, z) => { const q = w.p(u, 0, .7); return !vizinhos(p).some(v => (v.assento ?? topo) > z && perto(v, q[0], q[1], 0) && den(v.r, q[0], q[1])); };
-    if (f.rua && L > 2.6) garagens(f, chao, topo, fh, viz);
+    f.frente = f.i === p.frente; f.livre = (u, z) => { const q = w.p(u, 0, .7); return !vizinhos(p).some(v => (v.assento ?? topo) > z && perto(v, q[0], q[1], 0) && den(v.r, q[0], q[1])); };
+    if (f.rua && L > 2.6) garagens(f, chao, topo, F.fh, viz);
     const v = VAOS.get(f.a.join() + f.b.join()); let seg = 0;
     if (f.rua && v && p.tipo !== 's') for (let i = 0; i < v.length; i++) { const q = w.p((i + .5) * L / v.length, 0, .6); seg = v[i] || viz.some(o => o.topo > topo - 1.5 && den(o.r, q[0], q[1])) ? 0 : seg + L / v.length; if (seg > 5) { CONTA.lisas.push([Math.round(q[0]), Math.round(q[1]), Math.round(seg)]); break; } }
   }

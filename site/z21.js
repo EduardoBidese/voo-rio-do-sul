@@ -112,7 +112,7 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
     // (sobrado de 1544,-2010: andar menor para a fileira de baixo não encostar no terreno)
     const fh = Math.hypot(p.m[0] - 1542, p.m[1] + 2003) < 8 && p.nf === 2 ? 2.9 : p.nf < 2 && p.tipo !== 's' ? 2.6 : (topo - piso) / andares;
     const estilo = p.tipo === 's' ? 3 : p.nf >= 3 || andares >= 4 ? 1 : [0, 0, 2, 2, 0][(p.n + 1) % 5];
-    const op = { estilo, junta: true, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
+    const op = { estilo, real: [224, 227, 228, 229, 346].includes(p.n) ? null : p, junta: true, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
       vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })) };
     let F;
     for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { ...op, semente: p.n * 31 + f.i * 101 + 1, porao: [325, 45, 1].includes(p.n) ? naRua(p, f) : null }) || F;

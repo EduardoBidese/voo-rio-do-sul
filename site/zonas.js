@@ -2,7 +2,7 @@
 // e são soltos longe. Enquanto isso valem os prédios genéricos. A montagem é fatiada entre quadros e a troca é de uma vez só.
 import * as THREE from './vendor/three.min.js';
 import { MODULOS, telas, cheioZona } from './bairros.js';
-import { materialParede } from './fachadas.js';
+import { materialParede, soloNaFace, normalESolo } from './fachadas.js';
 
 export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoCom, montadas, generico, pesoGenerico, mudou, marcas, confere, resolucao, toque }) {
   const CARGA = toque ? 400 : 600, SOLTA = 1100, MIUDO = toque ? 200 : 250;   // metros
@@ -107,14 +107,14 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
   async function carregaLeve(i) {
     const z = lista[i]; baixando++; z.pedida = true; let m = null, passaVez = () => {};
     try {
-      const b = new Uint8Array(await baixa(`dados/leves/${z.id}.bin`, r => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })); { const antes = vez; vez = new Promise(r => { passaVez = () => { preparando = false; r(); }; }); await antes; } preparando = true; await folga();
+      const b = new Uint8Array(await baixa(`dados/leves/${z.id}.bin?f=2`, r => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })); { const antes = vez; vez = new Promise(r => { passaVez = () => { preparando = false; r(); }; }); await antes; } preparando = true; await folga();
       let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); }, corre = async () => { if (performance.now() - t0 > fatiaLeve()) await passo(); };      // fatias de 4 ms, uma por quadro (aparelho lento: até 12% do quadro)
       const sobe = () => quadro < 60 ? passo() : corre();      // envio à placa: em aparelho rápido, sempre num quadro só dele
       const [cx, cz, y0, np, nv, ne, nf, nt] = new Int32Array(b.buffer, 0, 8); let o = 32;
       const u8 = n => b.subarray(o, o += n), i16 = n => { const a = new Int16Array(n), h = o, l = o + n; for (let k = 0, v = 0; k < n; k++) a[k] = v += b[h + k] << 8 | b[l + k]; o += n * 2; return a; };
       const num = u8(np), cor = [u8(np), u8(np), u8(np)], tipo = u8(np), X = i16(nv), Y = i16(nv), Z = i16(nv); await corre();
       let nj = 0, ni = 0; for (let k = 0; k < np; k++) { if (tipo[k] > 6) nj += num[k]; ni += (num[k] - 2) * 3; }
-      const U = i16(nj), V = i16(nj), est = u8(ne * 8), F = Array.from({ length: 9 }, () => i16(nf)), tom = u8(nf), fE = u8(nf), fA = u8(nf), colisaoB = b.subarray(o, o + nt); await corre();
+      const U = i16(nj), V = i16(nj), est = u8(ne * 8), F = Array.from({ length: 9 }, () => i16(nf)), tom = u8(nf), fE = u8(nf), fA = u8(nf), vao = u8(nf), colisaoB = b.subarray(o, o + nt); await corre();
       const n3 = [0, 0, 0], normal = (a, c, d, P) => { const ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, w = ux * vy - uy * vx, l = Math.hypot(x, y, w) || 1; n3[0] = x / l * 127; n3[1] = y / l * 127; n3[2] = w / l * 127; return l; };
       // mesmos formatos da completa: atributo de outro tipo faz a placa (ANGLE no Windows) recompilar cada programa no primeiro desenho
       const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), C = new Uint8Array(nv * 4), J = new Float32Array(nv * 2), I = new Uint16Array(ni);
@@ -135,12 +135,14 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       if (nf) {      // paredes de k.parede: o sombreador e o atlas da completa
         const g = new THREE.BufferGeometry(), P = new Float32Array(nf * 12), N = new Int8Array(nf * 16), UV = new Float32Array(nf * 8), A = new Uint8Array(nf * 16), I = new Uint32Array(nf * 6), [ax, az, bx, bz, zb, zt, nb, vb, vt] = F;
         for (let k = 0; k < nf; k++) {
-          const p = k * 12, u = k * 8, c = k * 16, v = k * 4, u0 = k * 7 % 32, u1 = u0 + nb[k] / 64; P[p] = P[p + 9] = ax[k] * .05; P[p + 2] = P[p + 11] = az[k] * .05; P[p + 3] = P[p + 6] = bx[k] * .05; P[p + 5] = P[p + 8] = bz[k] * .05; P[p + 1] = P[p + 4] = zb[k] * .05; P[p + 7] = P[p + 10] = zt[k] * .05;
+          const p = k * 12, u = k * 8, c = k * 16, v = k * 4, u0 = vao[k], u1 = u0 + nb[k] / 64; P[p] = P[p + 9] = ax[k] * .05; P[p + 2] = P[p + 11] = az[k] * .05; P[p + 3] = P[p + 6] = bx[k] * .05; P[p + 5] = P[p + 8] = bz[k] * .05; P[p + 1] = P[p + 4] = zb[k] * .05; P[p + 7] = P[p + 10] = zt[k] * .05;
           normal(p, p + 3, p + 6, P); UV[u] = UV[u + 6] = u0; UV[u + 2] = UV[u + 4] = u1; UV[u + 1] = UV[u + 3] = vb[k] / 256; UV[u + 5] = UV[u + 7] = vt[k] / 256;
-          for (let e = 0; e < 16; e += 4) { N[c + e] = n3[0]; N[c + e + 1] = n3[1]; N[c + e + 2] = n3[2]; A[c + e + 1] = fE[k]; A[c + e + 2] = tom[k]; A[c + e + 3] = fA[k]; }
+          // o chão de cada ponta, como na completa: janela no barranco, porta e embasamento saem iguais de longe e de perto
+          const hf = (zt[k] - zb[k]) * 12.8 / (vt[k] - vb[k]), [sa, sb] = (fA[k] || fE[k] > 15) && nb[k] > 32 ? soloNaFace(chao, [cx + P[p], -cz - P[p + 2]], [cx + P[p + 3], -cz - P[p + 5]], n3[0] / 127, -n3[2] / 127, y0 + zb[k] * .05 - vb[k] / 256 * hf, hf) : [0, 0];
+          for (let e = 0; e < 16; e += 4) { N[c + e] = n3[0]; N[c + e + 1] = n3[1]; N[c + e + 2] = n3[2]; N[c + e + 3] = e && e < 12 ? sb : sa; A[c + e + 1] = fE[k]; A[c + e + 2] = tom[k]; A[c + e + 3] = fA[k]; }
           I[k * 6] = I[k * 6 + 3] = v; I[k * 6 + 1] = v + 1; I[k * 6 + 2] = I[k * 6 + 4] = v + 2; I[k * 6 + 5] = v + 3; if (!(k & 255)) await corre();
         }
-        g.setAttribute('position', atr(P, 3)); g.setAttribute('normal', atr(N, 4, true)); g.setAttribute('aUV', atr(UV, 2)); g.setAttribute('aInf', atr(A, 4)); g.setIndex(atr(I, 1)); bytes += nf * 136; malha(g, matParede ||= materialParede()); await corre();
+        g.setAttribute('position', atr(P, 3)); normalESolo(g, N); g.setAttribute('aUV', atr(UV, 2)); g.setAttribute('aInf', atr(A, 4)); g.setIndex(atr(I, 1)); bytes += nf * 136; malha(g, matParede ||= materialParede()); await corre();
       }
       m.updateMatrixWorld(true); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; for (const w of m.children) w.matrixAutoUpdate = w.matrixWorldAutoUpdate = false;
       const colisao = JSON.parse(new TextDecoder().decode(colisaoB)).map(([zt, zb, ...v]) => [Array.from({ length: v.length / 2 }, (_, k) => [v[2 * k] / 10, v[2 * k + 1] / 10]), zt / 10, zb === null ? undefined : zb / 10]); await sobe();

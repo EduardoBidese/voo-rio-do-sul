@@ -11,7 +11,7 @@
 // colisão deles só nasce no vidaX. Cobertura baixa que a leve desenha e cuja colisão também só nasce no vidaX leva essa colisão junto (`daVida`).
 // Arquivo (gzip): Int32 [cx, cz, y0, polígonos, vértices, estilos, faces, bytes do texto]; por polígono, u8 em planos: nº de vértices, r, g, b, tipo;
 // por vértice, int16 em diferença para o anterior (byte alto e baixo separados): x, y, z em 5 cm; e, só nos polígonos com padrão, u e v em 1/256 de vão;
-// estilos, 8 bytes cada (r, g, b, largura, altura, vãos, andares); faces de k.parede, int16 idem: ax, az, bx, bz, base, topo, vãos/64, v da base e do topo/256, e u8: tom, estilo, andares; texto: colisão.
+// estilos, 8 bytes cada (r, g, b, largura, altura, vãos, andares); faces de k.parede, int16 idem: ax, az, bx, bz, base, topo, vãos/64, v da base e do topo/256, e u8: tom, estilo, andares, número do primeiro vão (o sorteio de janela e portão é por ele: igual ao da completa); texto: colisão.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -47,6 +47,16 @@ function poligonos(O) {
   return l;
 }
 
+// portão com moldura (a placa de trás aparece 10 cm em volta): vira uma placa só, da cor do portão. Sem isto ficava a moldura e sumia o portão, mais baixo
+function portoes(l) {
+  return l.filter((p, i) => {
+    const m = l[i - 1]; if (!m || p.w.length !== 4 || m.w.length !== 4 || p.nn.some((v, k) => Math.abs(v - m.nn[k]) > .5) || Math.abs(p.nn[1]) > 3) return true;
+    const h = p.w.map(q => q[1]), H = m.w.map(q => q[1]), a = Math.max(...h) - Math.min(...h); if (a < 1.8 || a > 3.2 || Math.min(...h) < Math.min(...H) - .01 || Math.max(...h) > Math.max(...H) + .01) return true;
+    const perto = p.w.every(q => m.w.some(o => Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) < .2)); if (!perto || p.cor.join() === m.cor.join()) return true;
+    m.cor = p.cor; return false;
+  });
+}
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 function medidas(w) {      // normal (Newell), área, maior lado
   let n = [0, 0, 0], lado = 0;
@@ -56,6 +66,7 @@ function medidas(w) {      // normal (Newell), área, maior lado
 // o que fica: alto o bastante para ser prédio e largo o bastante para aparecer de longe
 function fica(p, corte) {
   const top = Math.max(...p.w.map(q => q[1] - chao(q[0], -q[2]))), { n, area, lado } = medidas(p.w);
+  if (p.f?.est > 15 && top > .1) return true;                                        // embasamento e as janelas em cima dele vão em panos separados: sem um dos dois fica buraco
   if (top < corte.alto || n[1] < -.7) return false;                                 // rente ao chão, ou virado para baixo
   if (p.m === VIDRO && Math.abs(n[1]) < .3) return true;                            // vidraça grande que sobrou de `janelas`
   if (n[1] > .35) return area >= Math.min(corte.telhado, 2);                        // telhado e laje: tudo o que tiver área (as fatias de um recorte também)
@@ -131,7 +142,7 @@ function juntaFaces(F) {
     c.sort((a, b) => a.zb - b.zb);
     for (const f of c) {
       const u = l.at(-1);
-      if (u && c.includes(u) === false && u.col !== c || !u || !u.lisa || u.col !== c || f.lisa || !perto(u.zt, f.zb, .02) || u.tom !== f.tom) { const n = { ...f, col: c }; if (!n.lisa) n.ini = n.zb; l.push(n); continue; }
+      if (u && c.includes(u) === false && u.col !== c || !u || !u.lisa || u.col !== c || f.lisa || u.est > 15 || !perto(u.zt, f.zb, .02) || u.tom !== f.tom) { const n = { ...f, col: c }; if (!n.lisa) n.ini = n.zb; l.push(n); continue; }
       const zb = u.zb; Object.assign(u, f, { zb, ini: f.zb });
     }
   }
@@ -141,7 +152,7 @@ function juntaFaces(F) {
   const segue = f => (de.get(ch(f.bx, f.bz)) || []).find(g => {
     if (feito.has(g) || g.lisa !== f.lisa || g.tom !== f.tom || g.est !== f.est || !perto(g.zt, f.zt, .12)) return false;
     const a = Math.hypot(f.bx - f.ax, f.bz - f.az), b = Math.hypot(g.bx - g.ax, g.bz - g.az); if (((f.bx - f.ax) * (g.bx - g.ax) + (f.bz - f.az) * (g.bz - g.az)) / (a * b) < .9995) return false;
-    if (f.lisa) return true; const d = (g.pf - f.pf) / f.hf; return perto(g.hf, f.hf, f.hf * .03) && perto(d, Math.round(d), .06);
+    if (f.lisa && f.est < 16) return true; if (f.est > 15 && g.vao !== f.vao + f.nb) return false; const d = (g.pf - f.pf) / f.hf; return perto(g.hf, f.hf, f.hf * .03) && perto(d, f.est > 15 ? 0 : Math.round(d), .06);      // embasamento: só junta com o piso na mesma altura e os vãos em sequência, para o sorteio ser o da completa
   });
   const corre = f0 => { const f = { ...f0 }; feito.add(f0); for (let g; g = segue(f);) { feito.add(g); f.bx = g.bx; f.bz = g.bz; f.zb = Math.min(f.zb, g.zb); f.nb += g.nb; if (!f.lisa && g.pf < f.pf - .1) { f.an = Math.max(f.an, g.an); f.pf = g.pf; } } saida.push(f); };
   for (const f of l) if (!feito.has(f) && !chega.has(ch(f.ax, f.az))) corre(f);
@@ -187,7 +198,7 @@ for (const z of validas) {
     if (vao < 60 || firme > tot * .05) return true;      // prédio com marquise vazada continua: quase tudo nele tem colisão da monta
     console.log(id, 'ponte fora da leve:', Math.round(vao), 'de', Math.round(tot), 'm2 com vão embaixo, em', meio(poligonos(O).flatMap(p => p.w)).map(Math.round).join()); return false;
   });
-  let todos = obras.flatMap(poligonos); if (doca.length) { const n = todos.length; todos = todos.filter(p => !doca.some(q => naPonte(p.w, q))); if (todos.length < n) console.log(id, 'no corredor de ponte da malha:', n - todos.length, 'polígonos fora'); }
+  let todos = obras.flatMap(O => portoes(poligonos(O))); if (doca.length) { const n = todos.length; todos = todos.filter(p => !doca.some(q => naPonte(p.w, q))); if (todos.length < n) console.log(id, 'no corredor de ponte da malha:', n - todos.length, 'polígonos fora'); }
   // paredes de k.parede (fachadas.js): quatro vértices por face (a e b embaixo, b e a em cima)
   let outros = 0, faces = [];
   cena.traverse(m => {
@@ -196,7 +207,7 @@ for (const z of validas) {
     const a = g.attributes.position.array, U = g.attributes.aUV.array;
     for (let i = 0; i + 3 < inf.count; i += 4) {
       const [ax, zb, az] = a.slice(i * 3, i * 3 + 3), [bx, , bz] = a.slice(i * 3 + 3, i * 3 + 6), zt = a[i * 3 + 7], v0 = U[i * 2 + 1], v1 = U[i * 2 + 5], hf = (zt - zb) / (v1 - v0), an = inf.array[i * 4 + 3];
-      faces.push({ ax, az, bx, bz, zb, zt, hf, pf: zb - v0 * hf, nb: U[i * 2 + 2] - U[i * 2], est: inf.array[i * 4 + 1], tom: inf.array[i * 4 + 2], an, lisa: !an });
+      faces.push({ ax, az, bx, bz, zb, zt, hf, pf: zb - v0 * hf, nb: U[i * 2 + 2] - U[i * 2], vao: U[i * 2], est: inf.array[i * 4 + 1], tom: inf.array[i * 4 + 2], an, lisa: !an });
     }
   });
   const nf = faces.length, tris = l => l.reduce((n, p) => n + p.w.length - 2, 0); faces = juntaFaces(faces);
@@ -223,7 +234,7 @@ for (const z of validas) {
     plano(verts.map(q => x5(q[0]))), plano(verts.map(q => y5(q[1]))), plano(verts.map(q => z5(q[2]))), plano(jan.map(q => grampo(q[0]))), plano(jan.map(q => grampo(q[1]))), Buffer.from(T.flat())];
   const v = (f, z) => (z - f.pf) / f.hf, colunas = [f => x5(f.ax), f => z5(f.az), f => x5(f.bx), f => z5(f.bz), f => y5(f.zb), f => y5(f.zt), f => Math.max(1, i16(f.nb * 64)), f => i16(v(f, f.zb) * 256), f => i16(v(f, f.zt) * 256)];
   for (const c of colunas) partes.push(plano(par.map(c)));
-  partes.push(Buffer.from(par.map(f => f.tom)), Buffer.from(par.map(f => f.est)), Buffer.from(par.map(f => f.an)), texto);
+  partes.push(Buffer.from(par.map(f => f.tom)), Buffer.from(par.map(f => f.est)), Buffer.from(par.map(f => f.an)), Buffer.from(par.map(f => f.vao & 255)), texto);
   const cru = Buffer.concat(partes), gz = gzipSync(cru, { level: 9 }), nt = tris(l);
   writeFileSync(new URL(id + '.bin', pasta), gz);
   const cheio = obras.reduce((n, O) => n + O.p.length / 9, 0) + nf * 2;

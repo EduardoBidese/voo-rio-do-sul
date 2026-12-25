@@ -114,7 +114,7 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
     // casa térrea: andar de 2,6 m, para a fileira junto ao beiral caber também no lado alto do terreno
     const fh = galpao_ ? Math.min(4.4, topo - piso) : p.nf < 2 && p.tipo !== 's' && p.tipo !== 'r' ? 2.6 : (topo - piso) / andares;
     const estilo = p.nome === 0 ? 0 : p.tipo === 's' || p.tipo === 'r' ? 3 : p.nf >= 3 || andares >= 4 ? 1 : [0, 0, 2, 2, 0][(p.n + 1) % 5];
-    const op = { estilo, junta: true, rente: andares > 1, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
+    const op = { estilo, real: [289, 290].includes(p.n) ? null : p, junta: true, rente: andares > 1, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
       vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })) };
     let F;
     // galpão: paredes lisas; nas faces de rua, vitrine com toldo (loja) ou um portão, e a faixa alta de janelas

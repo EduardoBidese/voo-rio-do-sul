@@ -110,7 +110,7 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
     let andares = Math.max(1, p.nf), piso = base, pe = zmin - 1.2; p.sub = base - zmin > 1.7 || p.n === 315 && base - zmin > 1.2;
     if (p.sub) { piso = base - (topo - base) / andares; andares++; pe = Math.min(pe, piso - .2); }
     const es = p.tipo === 's' ? 3 : p.nf >= 3 ? 1 : p.g % 5 < 2 ? 2 : 0;
-    const F = PAREDE(r, pe, topo - pe, { andares, estilo: es, terreo: p.mc.includes('L'), tom: (p.g * 2654435761 >>> 0) >>> 24, vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: chao(...q.m) + q.alt })), piso, semente: p.g + 1 });
+    const F = PAREDE(r, pe, topo - pe, { andares, estilo: es, terreo: p.mc.includes('L'), tom: (p.g * 2654435761 >>> 0) >>> 24, vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: chao(...q.m) + q.alt })), piso, semente: p.g + 1, real: p.n === 315 ? null : p });
     p.cor = parede = F.rgb; CONTA.comuns++;
   }
   for (const f of faces) {

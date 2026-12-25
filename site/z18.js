@@ -130,7 +130,7 @@ function paredes(p, chao, base, topo) {
       const pi = Math.min(topo - 2.4, Math.max(q.g1 - .9, Math.min(base, q.g0 + 1.2))), z0 = Math.min(q.g0 - .8, pi - .1), cega = q.c;
       const A = [a[0] + ux * q.u0, a[1] + uy * q.u0], B = [a[0] + ux * q.u1, a[1] + uy * q.u1], C = [(A[0] + B[0]) / 2 - nx * .5, (A[1] + B[1]) / 2 - ny * .5];
       const F = PAREDE([A, B, C], z0, topo - z0, { andares: Math.max(1, Math.round((topo - pi) / 2.9)), estilo, terreo: loja && Math.abs(pi - base) < 1.6, tom, cor: H ? p.cor : undefined,
-        piso: pi, semente: p.n + 1, faces: e => e === 0 && !cega });
+        piso: pi, semente: p.n + 1, faces: e => e === 0 && !cega, real: p });
       cor = F.rgb;
       PROVA.push([p.n, q.u1 - q.u0, cega ? 1 : 0, q.c ? 1 : 0, +(topo - q.g1).toFixed(2), +(F.piso - q.g0).toFixed(2), +(q.g1 - F.piso).toFixed(2), +A[0].toFixed(1), +A[1].toFixed(1), F.tom, am.filter(m => m.u >= q.u0 && m.u <= q.u1 && m.v).length / Math.max(1, am.filter(m => m.u >= q.u0 && m.u <= q.u1).length)]);
     }

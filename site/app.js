@@ -400,9 +400,10 @@ vec3 teto(float tipo, float tom, vec2 p, vec4 i, vec3 w, float dC){
   return c * (1. + .16 * medio * (1. - smoothstep(.12, .26, cume)));
 }`;
 // embasamento da casa em encosta, do piso do 1º andar (uv.y = 0) para baixo; s = o chão no meio do vão, em andares (negativo). Muro de reboco escurecido, concreto
-// ou bloco, com cinta no piso e, no muro alto, pilares e uma cinta por andar; numa parte dos vãos altos, garagem no chão ou janelinha de porão. Não é vidro: não acende
+// ou bloco, com cinta no piso e, no muro alto, pilares e uma cinta por andar; numa parte dos vãos altos, garagem no chão ou janelinha de porão
+// (bit 32: sem elas, em lado encostado no vizinho ou onde a zona já põe as suas). Não é vidro: não acende
 const BASE_GLSL = `
-      vec3 embasamento(vec2 uv, float s, float tom, vec3 tinta, vec2 gx, vec2 gy) {
+      vec3 embasamento(vec2 uv, float s, float tom, vec3 tinta, vec2 gx, vec2 gy, bool vaos) {
         float y = -uv.y * 3., hb = -s * 3., x = fract(uv.x), px = max(length(vec2(gx.x, gy.x)), 1e-4), py = max(length(vec2(gx.y, gy.y)) * 3., 1e-4), q = fract(tom * .618), nivel = floor(-uv.y), yn = y - nivel * 3.;
         float cinta = 1. - smoothstep(.2 - py, .2 + py, yn), sombra = (1. - smoothstep(.26, .26 + max(py, .16), yn)) * (1. - cinta), h = h21(vec2(floor(uv.x) + tom * 3., 5.));
         vec3 cinza = vec3(.33, .32, .30), muro = tinta * .62;
@@ -411,7 +412,7 @@ const BASE_GLSL = `
         vec3 c = muro; float lado = min(x, 1. - x), alto = step(2.6, hb);
         c = mix(c, cinza * 1.12, alto * (1. - smoothstep(.05 - px, .05 + px, lado)));
         c = mix(c * (1. - .35 * sombra), mix(cinza * 1.25, tinta * .85, step(q, .45)), cinta * (nivel < .5 ? 1. : step(nivel * 3. + 1., hb)));
-        if (alto > .5) {
+        if (alto > .5 && vaos) {
           float f = uv.y - s + .03, tipo = fract(tom * .271);
           if (h < .3 && tipo < .6) { if (f < .84) { vec3 k = vec3(x, max(f, .05), 4. * 4. + (tipo < .35 ? 1. : 2.)); vec3 t = pow(textureGrad(uF, k, gx, gy).rgb, vec3(2.2)), mm = textureGrad(uFM, k, gx, gy).rgb; c = mix(t * .9, muro, mm.g); } }
           else if (h21(vec2(floor(uv.x) + tom * 3., 9. + nivel)) > .5 + .25 * nivel && nivel * 3. + 1.9 < hb) { vec2 d = abs(vec2(x - .5, yn - .95)) - vec2(.15, .27); float a = max(d.x * 3.6, d.y); c = mix(c, cinza * 1.5, 1. - smoothstep(.0, .02 + py, a - .06)); c = mix(c, vec3(.03, .035, .04), 1. - smoothstep(.0, .02 + py, a)); }
@@ -448,7 +449,7 @@ function matPredio(u) {
           vec3 uv = vec3(fract(vUVf.x), f, linha * 4. + col); vec3 t = pow(textureGrad(uF, uv, gx, gy).rgb, vec3(2.2)); vec3 mm = textureGrad(uFM, uv, gx, gy).rgb;
           c = mix(t, t * tinta * 1.28, mm.g); gVidro = mm.r;
           }
-        } else if (emb > .5 && vUVf.y < 0.) c = embasamento(vUVf, vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x), tom, tinta, gx, gy);
+        } else if (emb > .5 && vUVf.y < 0.) c = embasamento(vUVf, vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x), tom, tinta, gx, gy, vInf.y < 47.5);
         c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y - emb * min(vSolo, 0.)));
       } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
       else if (tipo < 2.5) c = vec3(.40,.40,.385) * suj * (.8 + .4 * fract(tom * .173));
