@@ -52,7 +52,7 @@ export function extraNoite(chave, luz, pos) {
   if (chave === 'marco') luz = luz.replace('(.03 + .50 * nl * vis)', '(.03 + .50 * nl * vis) * (1. - .85 * uNoite)');
   let vCab = '', fCab = 'uniform float uJanelas; uniform sampler2D uPocas; uniform vec3 uPocasR;\n', fLuz = '';
   // no canal g da textura só entram os postes baixos: o do elevado e o da ponte não fazem poça no chão nem na água lá embaixo
-  const poca = canal => `float p = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).${canal}; outgoingLight += (diffuseColor.rgb * 2.4 + .012) * vec3(1., .62, .26) * p * ${LUZ}`;
+  const poca = canal => `float p = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).${canal}; outgoingLight += (diffuseColor.rgb * 2.4 / (1. + 2.4 * max(0., dot(diffuseColor.rgb, vec3(.33)) - .12)) + .012) * vec3(1., .62, .26) * p * ${LUZ}`;   // piso claro rende menos: senão estoura
   if (COM_POCA.has(chave)) fLuz += `
     { ${poca(COM_CHAO.has(chave) ? 'g' : 'r')}${chave === 'chao' ? ' * (1. - gAgua)' : ''}${chave === 'rua3d' ? DEITADA : ''}; }`;
   if (chave === 'marco') fLuz += `       // fachadas (só face em pé)
@@ -161,7 +161,7 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
     ox = cam.position.x - LADO / 2; oz = cam.position.z - LADO / 2; const k = PX / LADO, r = 11 * k;
     g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, PX, PX); g.globalCompositeOperation = 'lighten';      // postes juntos não somam e onde são muitos cada um rende menos: a praça estourava
     const casa = ([x, y]) => Math.floor(x / 12) * 4096 + Math.floor(y / 12), juntos = new Map(); for (const l of lampadas) juntos.set(casa(l), (juntos.get(casa(l)) || 0) + 1);
-    for (const l of lampadas) { const [x, y, z] = l, px = (x - ox) * k, py = (-y - oz) * k; g.globalAlpha = Math.max(.45, 1 / (.7 + .3 * juntos.get(casa(l)))); if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(z - chao(x, y) > 11 ? alta : bola, px - r, py - r, 2 * r, 2 * r); }
+    for (const l of lampadas) { const [x, y, z] = l, px = (x - ox) * k, py = (-y - oz) * k; g.globalAlpha = Math.max(.45, 1 / (.55 + .45 * juntos.get(casa(l)))); if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(z - chao(x, y) > 11 ? alta : bola, px - r, py - r, 2 * r, 2 * r); }
     g.globalAlpha = 1; tx.needsUpdate = true; uNoite.uPocasR.value.set(ox, oz, 1 / LADO);
   }
   function postesNovos() {
