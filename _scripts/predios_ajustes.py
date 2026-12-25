@@ -209,7 +209,7 @@ def chao(P):
     Z = (np.cumsum((a[0] << 8) | a[1], axis=1) & 65535) / 50 - 50; x, y = (P[:, 0] + 5200) / 8, (P[:, 1] + 5200) / 8; i, j = np.clip(x.astype(int), 0, m - 2), np.clip(y.astype(int), 0, m - 2); u, v = x - i, y - j
     return (Z[j, i] * (1 - u) + Z[j, i + 1] * u) * (1 - v) + (Z[j + 1, i] * (1 - u) + Z[j + 1, i + 1] * u) * v
 
-TETOS = {"barro": 1, "fibrocimento": 2, "metalico": 3, "laje": 4}      # a mesma ordem do app.js (montaPredios)
+TETOS = {"barro": 1, "fibrocimento": 2, "metalico": 3, "laje": 4, "foto22": 5}      # a mesma ordem do app.js (montaPredios)
 
 def tetos(N):
     f = Path(__file__).resolve().parent / "telhados_pintados.json"; t = np.zeros(N, np.uint8)

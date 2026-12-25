@@ -6,7 +6,10 @@ Só os que nenhuma zona refaz. Grava _scripts/telhados_pintados.json; quem leva 
 Medida: ortofoto da prefeitura de 2012 (site/fotos) com a de 2022 por cima onde há; nada do satélite de 2025. A nota é uma regressão logística
 (COEF) sobre fração de verde e de sombra dentro do contorno, contraste com a volta e borda da foto na linha do contorno (com folga de 2 m),
 ajustada em 684 prédios olhados um a um. Validação cruzada, nos 200 sorteados da cidade: com o corte CORTE pinta 19 dos 26 sem telhado na
-foto e nenhum dos 162 que tinham (12 duvidosos fora da conta). Em outros 104 sorteados entre os que ela manda pintar, 4 mostravam o telhado."""
+foto e nenhum dos 162 que tinham (12 duvidosos fora da conta). Em outros 104 sorteados entre os que ela manda pintar, 4 mostravam o telhado.
+FOTO22: dos que já eram pintados (obra posterior a 2012), os que a ortofoto de 2022 mostra no lugar voltam para a foto. A nota acima não basta:
+em 150 sorteados entre os que ela aprova, 82 mostram o telhado, 35 deixam dúvida e 33 não mostram. Uma segunda nota (borda da foto em cada lado do
+contorno, contraste com a volta, solo, textura) escolheu os que foram olhados um a um; dos 262 novos, 242 ficaram. Na dúvida, segue pintado."""
 import gzip, json, random, sys
 from pathlib import Path
 import numpy as np
@@ -23,6 +26,8 @@ COEF = [1.0334, 1.7188, 3.9572, -0.8469, -4.0192, -1.5215, 3.1127, -0.3774, -0.6
 CORTE0 = 2.8887
 MANTEM = {1573, 1870, 11185, 21531, 121, 1515, 1948, 3839, 10761, 11493, 15444, 16092, 19902, 23078}
 PINTA = {209, 974, 1018, 1376, 1908, 1909, 2055, 2223, 2887, 3239, 3425, 5214, 5678, 5763, 6055, 6103, 6184, 6285, 6311, 6515, 6678, 6828, 10601, 10772, 10988, 11127, 11459, 12756, 12764, 12772, 12780, 14496, 14520, 14613, 15004, 15030, 15287, 15332, 15376, 15435, 15655, 15660, 15835, 16414, 16752, 16947, 19438, 19470, 19677, 19845, 20524, 20797, 20883, 20893, 21002, 21228, 21426, 21698, 21723, 21787, 21788, 21842, 22212, 22452, 22859, 22952, 22969, 23035, 23051, 23073, 23133, 23280, 23788, 23846, 24099, 24116, 24132, 24172, 24190, 24214, 24226, 24236}
+
+FOTO22 = {20, 24, 27, 29, 32, 39, 40, 43, 51, 52, 57, 60, 61, 65, 66, 67, 69, 72, 76, 79, 81, 88, 90, 101, 110, 112, 123, 145, 153, 171, 176, 177, 178, 202, 203, 227, 228, 272, 273, 289, 291, 295, 300, 305, 306, 311, 407, 422, 472, 476, 477, 480, 485, 509, 525, 628, 634, 653, 654, 655, 656, 1215, 1439, 1631, 1633, 1644, 1645, 1650, 1680, 1686, 1691, 1857, 1861, 1877, 1878, 2437, 2438, 2439, 2440, 2441, 2468, 2512, 2519, 2522, 2628, 2641, 2678, 2682, 3274, 3357, 3362, 3368, 3370, 3385, 3386, 3393, 3398, 3399, 3413, 3429, 3443, 3450, 3472, 3514, 3517, 3519, 3542, 3545, 3569, 3593, 3626, 3635, 3636, 3649, 3650, 3653, 3665, 3917, 3919, 3923, 4220, 4225, 4292, 4310, 4314, 4765, 4766, 4797, 6680, 6739, 6745, 6770, 6786, 6825, 6967, 6973, 7354, 7375, 7380, 12386, 12706, 12711, 17309, 17313, 17337, 17543, 17675, 18037, 18038, 18868, 18880, 18881, 18902, 18903, 18958, 19585, 19587, 19591, 19646, 19657, 19659, 19660, 19665, 19675, 19678, 19681, 19682, 19685, 19689, 19691, 19692, 19696, 19699, 19711, 19714, 19720, 19726, 19728, 19729, 19739, 19745, 19747, 19749, 19758, 19769, 19771, 19772, 19802, 19804, 19812, 19813, 19815, 19819, 19822, 19823, 19828, 22036, 22039, 22070, 22071, 22081, 22131, 22157, 22179, 22194, 22198, 22201, 22204, 22207, 22208, 22210, 22231, 22255, 22258, 22261, 22263, 22264, 22269, 22270, 22278, 22282, 22289, 22290, 22311, 22312, 22313, 22315, 22316, 22327, 22332, 22333, 22336, 22337, 22338, 22344, 22345, 22347, 22350, 22356, 22357, 22365, 22388, 22389, 22390, 22391, 22392, 22400, 22574, 22582, 22604, 22605, 22606, 22607, 22608, 22610, 22611, 22612, 22613, 22618, 22623, 22624, 22625, 22630, 22632, 22641, 22648, 22649, 22650, 23161, 23184, 23191, 23192, 23197, 23292, 23312, 23344, 23369, 23373, 23378, 23379, 23380, 23383, 23391, 23411, 23412, 23450, 23465, 23468, 23469, 23476, 23493, 23509, 23510, 23519, 23522, 23523, 23525, 23540, 23565, 23566, 23567, 23569, 23577, 23580, 23582, 23583, 23617, 23624, 23625, 23627, 23629, 23631, 23633, 23637, 23638, 23639, 23640, 23641, 23642, 23643, 23644, 23645, 23646, 24001}
 
 
 def predios():
@@ -103,7 +108,7 @@ def decide():
     for f in GUARDA.glob("*.npy"): q = np.load(f); ok = ~np.isnan(q[:, 0]); F[ok] = q[ok]
     X = nota(D, F); p = 1 / (1 + np.exp(-(X @ np.array(COEF) + CORTE0))); tem = ~np.isnan(F[:, 0]) & (D["area"] >= 3); em22 = F[:, -1] > .5
     ruim = tem & D["viu12"] & (p > CORTE); ruim[list(PINTA)] = True; ruim[list(MANTEM)] = False
-    novo = D["livre"] & ~D["viu12"]; visto = novo & tem & em22 & (p < .15); pinta = ruim & D["livre"] | novo      # visto: já era pintado, mas a de 2022 mostra o material
+    novo = D["livre"] & ~D["viu12"]; visto = novo & tem & em22 & (p < .15); foto = np.zeros(D["N"], bool); foto[list(FOTO22)] = True; foto &= novo; pinta = (ruim & D["livre"] | novo) & ~foto      # visto: já era pintado, mas a de 2022 mostra o material
     # mistura da vizinhança: cor média dos telhados que a foto mostra bem, os 40 mais próximos
     bom = np.where(tem & D["livre"] & (D["viu12"] | em22) & (p < .15) & (D["area"] > 25))[0]; rgb = F[:, 3:6]; mx, mn = rgb.max(1), rgb.min(1); s = (mx - mn) / np.maximum(mx, 1)
     h = np.degrees(np.arctan2(np.sqrt(3) * (rgb[:, 1] - rgb[:, 2]), 2 * rgb[:, 0] - rgb[:, 1] - rgb[:, 2])); L = rgb @ np.array([.3, .59, .11])
@@ -118,6 +123,7 @@ def decide():
         elif a < 25: t = "barro" if u < b * .5 else "fibrocimento" if u < .85 else "metalico"                 # rancho, garagem
         else: t = "barro" if u < b else "fibrocimento" if u < b + c else "metalico" if aguas or r.random() < .5 else "laje"
         sai[t].append(int(k))
+    sai["foto22"] = np.where(foto)[0].tolist()
     f = AQUI / "telhados_pintados.json"; print({k: len(v) for k, v in sai.items()}, "| trocou foto por tinta:", int((ruim & D["livre"]).sum()), "| já eram tinta:", int(novo.sum()), "| destes, material visto em 2022:", int(visto.sum()))
     f.write_text("{\n" + ",\n".join([json.dumps("_") + ": " + json.dumps("índices no predios.bin, como diferenças; feito por telhados_pintados.py", ensure_ascii=False)] + [f'"{k}": ' + json.dumps(np.diff(v, prepend=0).tolist(), separators=(",", ":")) for k, v in sai.items()]) + "\n}\n", encoding="utf-8", newline="\n")
     return D, F, p, ruim, visto
