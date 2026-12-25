@@ -425,9 +425,9 @@ function predio(G, p, chao, rn, letreiros) {
     } else if (tipo === 'aleta') {
       w.placa(.4, L - .4, ze + .3, topo - .5, .05, VAZ, VIDRO); const n = Math.max(2, Math.round(L / 1.9)); for (let i = 0; i <= n; i++) { const u = .4 + (L - .8) * i / n; if (livre(u, base + 4)) w.caixa(u - .11, u + .11, ze - .5, topo - .3, 0, .38, det); } for (let f = 1; f <= nf; f++) w.placa(.3, L - .3, base + f * fh - .25, base + f * fh, .08, det); w.placa(0, .4, ze, topo, .07, cor); w.placa(L - .4, L, ze, topo, .07, cor);
     } else if (tipo === 'cego') {
-      // fachada cega amarela com faixa escura e setas (lado da praça); do outro lado, grade de concreto
+      // fachada cega lisa com faixa escura (lado da praça); do outro lado, grade de concreto
       const oeste = e.b[1] - e.a[1] <= e.b[0] - e.a[0];
-      if (oeste) { if (L > 8) { w.placa(L * .36, L * .9, ze, topo + .5, .06, det); for (let i = 0; i < 3; i++) { const zc = base + H * (.72 - i * .2); w.o.pol([w.p(L * .06, zc, .08), w.p(L * .2, zc - 1.4, .08), w.p(L * .2, zc - .3, .08), w.p(L * .06, zc + 1.1, .08)], [246, 220, 130]); w.o.pol([w.p(L * .06, zc - 2.2, .08), w.p(L * .06, zc - 3.3, .08), w.p(L * .2, zc - 1.4, .08), w.p(L * .2, zc - .3, .08)], [246, 220, 130]); } } }
+      if (oeste) { if (L > 8) { w.placa(L * .36, L * .9, ze, topo + .5, .06, det); } }
       else if (L > 3) { w.placa(.2, L - .2, ze + .2, topo - .3, .05, VAZ, VIDRO); const n = Math.max(2, Math.round(L / 2.4)); for (let i = 0; i <= n; i++) w.caixa(.2 + (L - .4) * i / n - .14, .2 + (L - .4) * i / n + .14, ze - .5, topo, 0, .45, C.gelo); for (let f = 1; f <= nf; f++) w.caixa(0, L, base + f * fh - .4, base + f * fh, 0, .2, C.gelo); }
     } else if (tipo === 'galpao') {
       if (ehFrente && L > 5 && !comercial && op.t !== 'gar') w.placa(L / 2 - 2, L / 2 + 2, ze, Math.min(topo - .4, ze + 3.2), .06, [150, 152, 154], METAL);
