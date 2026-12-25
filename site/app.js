@@ -4,7 +4,7 @@ import { uNoite, extraNoite, CEU_NOITE, CEU_ABOBADA, criaNoite } from './noite.j
 import { montaMarcos, criaDrone } from './marcos.js';
 import { criaCapivara, criaPombo, criaJacu, criaMusico, criaMarcas, criaSom } from './bonecos.js';
 import { montaCentro, montaRuas, passoTapetes } from './centro.js';
-import { defineFachadas } from './fachadas.js';
+import { defineFachadas, soloNaFace, normalESolo } from './fachadas.js';
 import { montaParque, livreParque, arvoresParque } from './parque.js';
 import { livreBairros, cheioBairros, poeZonas } from './bairros.js';
 import { criaZonas } from './zonas.js';
@@ -296,14 +296,14 @@ function montaPredios(b) {
   const qd = u8(N), nn = u8(N), fl = u8(N), an = u8(N), bs = u16(N), al = u16(N), px = u16(T), py = u16(T);
   let sem = 7; const rnd = () => ((sem = (sem * 1664525 + 1013904223) >>> 0) / 4294967296), entre = (a, c) => a + (c - a) * rnd();
   let G; const nova = () => { const base = []; return { p: [], n: [], u: [], i: [], x: base, base, k: new Map() }; };
-  const vert = (x, y, z, nx, ny, nz, u, v, inf) => { G.p.push(x, z, -y); G.n.push(nx * 127, nz * 127, -ny * 127, 0); G.u.push(u, v); G.i.push(inf[0], inf[1], inf[2], inf[3]); return G.p.length / 3 - 1; };
+  const vert = (x, y, z, nx, ny, nz, u, v, inf, solo = 0) => { G.p.push(x, z, -y); G.n.push(nx * 127, nz * 127, -ny * 127, solo); G.u.push(u, v); G.i.push(inf[0], inf[1], inf[2], inf[3]); return G.p.length / 3 - 1; };
   const quad = (a, c, d, e) => G.x.push(a, c, d, a, d, e);
   const face = (ps, inf) => { // polígono plano convexo com normal própria
     const [A, B, C] = ps, ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = C[0] - A[0], wy = C[1] - A[1], wz = C[2] - A[2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1;
     const k = ps.map(p => vert(p[0], p[1], p[2], nx / l, ny / l, nz / l, 0, 0, inf)); for (let i = 2; i < k.length; i++) G.x.push(k[0], k[i - 1], k[i]);
   };
   const caixa = (c, w, h, cx, cy, u, v, z0, z1, inf) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [cx + s * w * u[0] + t * h * v[0], cy + s * w * u[1] + t * h * v[1]]); for (let i = 0; i < 4; i++) { const a = q[i], d = q[(i + 1) % 4]; face([[...a, z0], [...d, z0], [...d, z1], [...a, z1]], inf); } face(q.map(p => [...p, z1]), inf); };
-  const malhas = () => { if (!G) return; const faixas = []; let tudo = G.base; const fixos = tudo.length; if (G.k.size) { tudo = tudo.slice(); for (const [ds, x] of G.k) { faixas.push([ds, tudo.length, x.length]); for (const v of x) tudo.push(v); } } if (!tudo.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(G.n), 4, true)); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(tudo), 1));
+  const malhas = () => { if (!G) return; const faixas = []; let tudo = G.base; const fixos = tudo.length; if (G.k.size) { tudo = tudo.slice(); for (const [ds, x] of G.k) { faixas.push([ds, tudo.length, x.length]); for (const v of x) tudo.push(v); } } if (!tudo.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); normalESolo(g, G.n); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(tudo), 1));
     const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
   // os acrescentados no fim do arquivo (_scripts/predios_faltam.py) entram na malha da quadra deles, com sorteio próprio para não mudar os outros
   const ini = new Uint32Array(N + 1), grupos = new Map(); let qAtual = -1, N0 = N;
@@ -323,8 +323,8 @@ function montaPredios(b) {
     if (!ret) continue; if (ret.p1 - ret.p0 < ret.q1 - ret.q0) { const { u, w, p0, p1, q0, q1 } = ret; ret = { A: ret.A, u: w, w: [-u[0], -u[1]], p0: q0, p1: q1, q0: -p1, q1: -p0 }; }
     const larg = ret.q1 - ret.q0, comp = ret.p1 - ret.p0, aguas = tel === 1 && Ht < 12 && ar / ret.A > .7 && larg < 26, telha = teto > 0 && teto < 4, mureta = !aguas && !telha && tel !== 2 && ar > 30 && Ht > 3.2 ? .55 : 0;
     const inf = [0, est | ter, tom, nfl], topoT = teto ? [0, 3, 7, 5, 2, 1][teto] : ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
-    let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -1 / fh, v1 = (Ht - 1 + mureta) / fh; const U = l < 1.6 ? .02 : nb;
-      quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf)); bay += nb; }
+    let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -1 / fh, v1 = (Ht - 1 + mureta) / fh; const U = l < 1.6 ? .02 : nb, [sa, sc] = l < 1.6 ? [0, 0] : soloNaFace(chao, a, c, nx, ny, z0 + 1, fh);
+      quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf, sa), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf, sc), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf, sc), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf, sa)); bay += nb; }
     // telhado pintado: rumo da queda no byte 3; na tampa plana, também a largura de cada par de águas (byte 1) e a posição no telhado (aUV), para o sombreador desenhar a queda
     const rumo = Math.round(Math.atan2(ret.w[1], ret.w[0]) / 6.283185 * 256) & 255, vaos = Math.max(1, Math.round(larg / 24)), queda = telha && !aguas && larg > 3 && ar / ret.A > .6, it = [topoT, 0, tom, rumo], itp = queda ? [topoT, Math.min(255, Math.round(larg / vaos * 4)), tom, rumo] : it;
     const tri = m === 3 ? [[0, 1, 2]] : THREE.ShapeUtils.triangulateShape(r.map(p => new THREE.Vector2(p[0], p[1])), []); const vt = r.map(p => queda ? vert(p[0], p[1], zt, 0, 0, 1, (p[1] * ret.w[1] + p[0] * ret.w[0] - ret.q0) / larg * vaos, p[0] * ret.u[0] + p[1] * ret.u[1] - ret.p0 + 1 + 1000 * Math.round(comp), itp) : vert(p[0], p[1], zt, 0, 0, 1, 0, 0, it)); for (const t of tri) G.x.push(vt[t[0]], vt[t[1]], vt[t[2]]);
@@ -395,8 +395,8 @@ vec3 teto(float tipo, float tom, vec2 p, vec4 i, vec3 w, float dC){
 }`;
 function matPredio(u) {
   return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
-    vCab: 'attribute vec2 aUV; attribute vec4 aInf; varying vec2 vUVf; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf;',
-    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; flat varying vec4 vInf; float gVidro; float gFoto;
+    vCab: 'attribute vec2 aUV; attribute vec4 aInf; attribute float aSolo; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf; vSolo = aSolo * .03125;',
+    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
       const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
       ${TELHA_GLSL}
       ${TETO_GLSL}`,
@@ -404,11 +404,23 @@ function matPredio(u) {
       gVidro = 0.; gFoto = 0.; gQueda = vec2(0.); float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
       float suj = ru2(vWP.xz * .35 + vWP.y * .4) * .16 + .92; float dC = distance(vWP, cameraPosition);
       if (tipo < .5) {
-        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf); float est = mod(vInf.y, 8.), ter = step(7.5, vInf.y);
+        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf), gs = vec2(dFdx(vSolo), dFdy(vSolo)), gu = vec2(gx.x, gy.x); float est = mod(vInf.y, 8.), ter = step(7.5, vInf.y);
         if (andar >= 0. && vUVf.y < vInf.w) {
-          float linha = andar < .5 && ter > .5 ? 4. : est; float col = est == 1. && linha < 4. ? floor(fract(tom * .37) * 4.) : floor(h21(vec2(vao + tom * 3., linha * 7. + (est == 3. ? 0. : tom))) * 4.);
-          vec3 uv = vec3(fract(vUVf), linha * 4. + col); vec3 t = pow(textureGrad(uF, uv, gx, gy).rgb, vec3(2.2)); vec3 mm = textureGrad(uFM, uv, gx, gy).rgb;
+          // janela e barranco (site/assenta.js faz o mesmo na geometria): s = o chão no meio do vão, em fração do andar. A porta sobe até ele; a janela
+          // fica com o peitoril logo acima, mais baixa; sem altura para ela, a parede fica lisa
+          float s = vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x) - andar + .04;
+          float linha = andar < .5 && ter > .5 && s < .36 ? 4. : est; float col = est == 1. && linha < 4. ? floor(fract(tom * .37) * 4.) : floor(h21(vec2(vao + tom * 3., linha * 7. + (est == 3. ? 0. : tom))) * 4.);
+          float f = fract(vUVf.y);
+          if (s > .06) {
+            if (linha == 0. && col == 2. || linha == 2. && col == 1. && s > .3) col = 0.;
+            float pe = linha == 0. ? .25 : linha == 1. ? .31 : linha == 2. ? .35 : col < 1.5 ? .62 : .24, k = 1.;
+            if (linha == 4. || linha == 2. && col == 1.) { k = max(1., (linha == 2. ? .72 : col == 0. ? .90 : .79) / (1. - s)); f = .03 + (f - s + .03) * k; } else if (s > pe) { k = (1. - pe) / (1. - s); f = 1. - (1. - f) * k; }
+            f = max(f, .06); gx.y *= k; gy.y *= k;
+          }
+          if (s < .74) {
+          vec3 uv = vec3(fract(vUVf.x), f, linha * 4. + col); vec3 t = pow(textureGrad(uF, uv, gx, gy).rgb, vec3(2.2)); vec3 mm = textureGrad(uFM, uv, gx, gy).rgb;
           c = mix(t, t * tinta * 1.28, mm.g); gVidro = mm.r;
+          }
         }
         c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y));
       } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }

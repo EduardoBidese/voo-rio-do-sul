@@ -1,6 +1,7 @@
 // Marcos detalhados: Catedral São João Batista, as três unidades do IFC e o drone. Tudo é geometria gerada aqui, sem arquivo de modelo.
 // Cada obra tem um sistema próprio: x = para dentro do prédio (a frente fica em x = 0, virada para -x), y = esquerda de quem entra, z = altura. Metros.
 import { ferramentasFachada } from './fachadas.js';
+import { assenta } from './assenta.js';
 import * as THREE from './vendor/three.min.js';
 
 export const TINTA = 0, VIDRO = 1, TELHA = 2, SOLAR = 3, METAL = 4, PISO = 5, GRAMA = 6;
@@ -249,7 +250,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
   const kit = (cena, registra, placas = []) => {
     let mat = material(), grupo = []; const sombras = [];
     const troca = () => { sombras.push(assa(mat, grupo)); mat = material(); grupo = []; };
-    const poe = O => { const m = O.malha(mat); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
+    const poe = O => { assenta(O, chao); const m = O.malha(mat); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
     const bate = (O, x0, x1, y0, y1, z) => registra([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z);
     return { obra, poe, bate, bateP: (r, zTopo) => registra(r, zTopo), troca, placas, cena, sombras, ...ferramentasFachada(cena, chao), solta: () => { mat = material(); grupo = []; } };
   };
