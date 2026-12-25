@@ -95,7 +95,7 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
   if (p.tex) {
     // embasamento alto na ladeira ganha um andar de janelas em vez de parede lisa
     const fundo = base - zmin > 2.4, piso = fundo ? base - 2.8 : base;
-    const F = PAREDE(r, zmin - 1.2, topo - zmin + 1.2, { andares: Math.max(1, p.nf) + (fundo ? 1 : 0), estilo: p.tipo === 's' ? 3 : undefined, terreo: p.mc.includes('L'), vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: chao(...q.m) + q.alt })).concat(ALHEIOS), piso, semente: p.n + 1, cor: p.cor });
+    const F = PAREDE(r, zmin - 1.2, topo - zmin + 1.2, { andares: Math.max(1, p.nf) + (fundo ? 1 : 0), estilo: p.tipo === 's' ? 3 : undefined, terreo: p.mc.includes('L'), vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: chao(...q.m) + q.alt })).concat(ALHEIOS), piso, semente: p.n + 1, cor: p.cor, real: p });
     p.cor = parede = F.rgb;
   }
   for (const f of faces) {

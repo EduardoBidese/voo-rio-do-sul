@@ -144,7 +144,7 @@ function degraus(f, u, z) {
 function paredeEstimada(G, p, chao, K) {
   const { base, topo, zmin } = K, nf = Math.max(1, p.nf), galp = p.tipo === 's', torre = p.tipo === 't';
   const F = PAREDE(p.r, zmin - 1, topo - zmin + 1, { andares: nf, estilo: galp ? 3 : torre ? 0 : p.tipo === 'p' && nf >= 3 ? 1 : p.n % 3 ? 0 : 2, terreo: p.mc.includes('L'), cor: torre ? p.cor : undefined,
-    vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: chao(...q.m) + q.alt })), terreno: true, piso: base, semente: p.n + 1 });
+    vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: chao(...q.m) + q.alt })), terreno: true, piso: base, semente: p.n + 1, real: p });
   p.cor = F.rgb; p.fh = F.fh; p.piso = F.piso;
 }
 

@@ -110,7 +110,7 @@ function corpo(G, p, chao) {
   const faces = r.map((a, i) => { const b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-3; return { i, a, b, L, w: G.par(a[0], a[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L), ze: zs[i] }; });
   p.base = base; p.topo = topo; p.zt = topo;
   const viz = vizinhos(p).map(q => ({ r: q.r, topo: (q.assento ??= assenta(q, chao)).topo }));
-  const op = { estilo: p.tipo === 's' ? 3 : p.tipo === 'p' && p.nf >= 3 ? 1 : p.n % 2 ? 0 : 2, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), vizinhos: viz, junta: true };
+  const op = { estilo: p.tipo === 's' ? 3 : p.tipo === 'p' && p.nf >= 3 ? 1 : p.n % 2 ? 0 : 2, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), vizinhos: viz, junta: true, real: [232, 234, 237].includes(p.n) ? null : p };      // as outras alas da escola ficam como foram desenhadas
   const fh = nf === 1 && p.tipo !== 's' && H < 3.6 ? 2.6 : H / nf > 3.8 ? H / Math.round(H / 3.2) : H / nf;     // casa térrea: andar de 2,6 m
   for (const f of faces) {
     const { w, L } = f;

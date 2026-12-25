@@ -107,7 +107,7 @@ function corpo(G, p, chao, liso = false) {
   const zs = faces.map(f => f.ze), zmin = Math.min(...zs), zmax = Math.max(...zs), base = Math.max(chao(...p.m), Math.min(zmax - .2, zmin + 1.2)), topo = base + p.alt;
   p.base = base; p.topo = topo; p.zt = topo;
   if (!liso) {
-    const F = PAREDE(r, zmin - 1.2, topo - zmin + 1.2, { andares: Math.max(1, p.nf), estilo: p.tipo === 's' || p.n === 122 ? 3 : p.nf >= 3 && (p.tipo === 't' || p.mc.includes('G')) ? 1 : undefined, terreo: p.mc.includes('L'), tom: tomVizinho(p), faces: (i, a, b) => comJanela(p, a, b), piso: base, semente: p.n + 1 });
+    const F = PAREDE(r, zmin - 1.2, topo - zmin + 1.2, { andares: Math.max(1, p.nf), estilo: p.tipo === 's' || p.n === 122 ? 3 : p.nf >= 3 && (p.tipo === 't' || p.mc.includes('G')) ? 1 : undefined, terreo: p.mc.includes('L'), tom: tomVizinho(p), faces: (i, a, b) => comJanela(p, a, b), piso: base, semente: p.n + 1, real: p.n === 152 || p.n === 153 ? null : p });
     p.cor = F.rgb; p.tom = F.tom;
   }
   for (const f of faces) {

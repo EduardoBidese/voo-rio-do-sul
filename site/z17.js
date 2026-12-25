@@ -117,7 +117,7 @@ function corpo(G, p, chao, alt = p.alt) {
   const tom = tomDe(p), viz = vizinhos(p).map(q => ({ r: q.r, topo: (q.assento ??= assenta(G, q, chao).topo) }));
   const estilo = p.tipo === 's' ? 3 : p.tipo === 't' || p.nf >= 4 ? 1 : [0, 0, 2, 2, 0][p.n % 5], H = topo - base, fh = Math.max(2.5, H / Math.max(1, p.nf) > 3.8 ? H / Math.round(H / 3.2) : H / Math.max(1, p.nf));
   let F;
-  for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz }) || F;
+  for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz, real: p }) || F;
   for (const f of faces) f.piso = Math.max(zmin - .3, Math.min(base, f.alto));      // cota do chão daquela face: letreiro e toldo
   p.cor = F.rgb;
   for (const f of faces) {

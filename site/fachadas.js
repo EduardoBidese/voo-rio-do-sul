@@ -1,5 +1,5 @@
 // Fachada e árvore dos prédios genéricos para as zonas usarem. Chegam prontas nas ferramentas de montaX (k):
-//   k.parede(anel, z0, altura, { andares, estilo, terreo, tom, cor, faces, vizinhos, piso, semente })  ->  { rgb, tom, estilo, piso, fh }
+//   k.parede(anel, z0, altura, { andares, estilo, terreo, tom, cor, faces, vizinhos, piso, semente, real })  ->  { rgb, tom, estilo, piso, fh }
 //   k.arvore(x, y, { altura, raio, cor, leve, z, sobe })   cipreste: true = copa estreita que afina para cima; leve: true = copa de poucas folhas; 'mata' = idem sem tronco (mata, moitas); z = cota da base; tom escurece a cor vinda de pintura chapada
 //   k.acaba()  no fim de montaX: põe na cena uma malha de paredes e uma de árvores (sem chamar k.troca)
 // O sombreador, o atlas e a copa são os de app.js (defineFachadas); aqui só se montam os atributos. Cada malha ganha um material
@@ -27,6 +27,23 @@ export function soloNaFace(chao, a, b, nx, ny, piso, fh) {
 /** normal e chão no mesmo vetor de 4 bytes: sem memória a mais */
 export function normalESolo(g, N) { const v = new THREE.InterleavedBuffer(new Int8Array(N), 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(v, 3, 0, true)); g.setAttribute('aSolo', new THREE.InterleavedBufferAttribute(v, 1, 3, false)); }
 
+/** casa de zona em encosta: os andares são os declarados, contados do beiral para baixo, e o que sobra até o chão é embasamento (o mesmo dos genéricos: app.js).
+ *  p: o prédio da zona ({ r, base, topo, alt, nf, mc, nome }), já com base (o piso real) e topo. Devolve { nf, fh, piso } ou null (nada muda):
+ *  terreno plano (menos de 1,2 m do piso ao chão mais baixo), 12 m ou mais, prédio com letreiro, e o que a zona marcou à mão: loja ('L'), barranco ('Z'), hospital ('H') e escola ('E').
+ *  fh: o andar que a zona pediu (a casa térrea fica com os 2,6 m dela); alto: galpão, um pavimento só */
+export function embasada(p, chao, fh = 0, alto = false) {
+  const H = p.topo - p.base; if (p.nome >= 0 || !(H < 12) || /[EHLZ]/.test(p.mc || '')) return null;
+  if (p.baixo === undefined) {
+    const r = p.r, m = r.length, s = r.reduce((t, a, i) => { const b = r[(i + 1) % m]; return t + a[0] * b[1] - a[1] * b[0]; }, 0) < 0 ? -.3 : .3; p.baixo = 1e9;
+    r.forEach((a, i) => { const b = r[(i + 1) % m], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, n = Math.max(2, Math.ceil(l / 2)); for (let k = 0; k <= n; k++) p.baixo = Math.min(p.baixo, chao(a[0] + dx * k / n + dy / l * s, a[1] + dy * k / n - dx / l * s)); });
+  }
+  if (p.base - p.baixo < 1.2) return null;
+  const A = Math.min(H, Math.max(2.4, p.alt ?? H)); let nf = Math.max(1, p.nf || 1);
+  if (alto) { nf = Math.max(1, Math.round(A / (fh || A))); if (A / nf > 5) nf = Math.round(A / 4.3); } else if (A / nf > 3.8) nf = Math.round(A / 3.2); else if (A / nf < 2.3) nf = Math.max(1, Math.round(A / 2.8));
+  const h = nf === 1 && !alto && fh && fh < A ? fh : A / nf;
+  return { nf, fh: h, piso: p.topo - nf * h };
+}
+
 export function ferramentasFachada(cena, chao) {
   let P, N, U, I, X, ARV;
   const zera = () => { P = []; N = []; U = []; I = []; X = []; ARV = { perto: [], leve: [], mata: [] }; };
@@ -35,7 +52,8 @@ export function ferramentasFachada(cena, chao) {
   /** paredes de um contorno (sem tampa: o telhado é da zona), de z0 a z0 + altura; piso = cota do 1º andar (abaixo dele, porão liso).
    *  faces(i, a, b) falso, ou vizinho a menos de ~1 m, deixa a parede lisa. vizinhos: anéis, ou { r: anel, topo: cota do alto da parede };
    *  com topo, só a parte encoberta fica lisa e os andares acima do vizinho ganham janela.
-   *  terreno: true faz cada face contar os andares a partir do chão do seu lado (ladeira: sem porão liso alto nem janela enterrada). estilo: 0 e 2 casa, 1 prédio com sacada, 3 galpão */
+   *  terreno: true faz cada face contar os andares a partir do chão do seu lado (ladeira: sem porão liso alto nem janela enterrada). estilo: 0 e 2 casa, 1 prédio com sacada, 3 galpão.
+   *  real: o prédio da zona; em encosta (embasada, acima) valem os andares dele e o resto vira embasamento, no lugar de andar a mais ou janela esticada. emb: 16 ou 48 direto */
   function parede(anel, z0, altura, op = {}) {
     let r = anel, area = 0; const m = r.length;
     for (let i = 0; i < m; i++) { const a = r[i], b = r[(i + 1) % m]; area += a[0] * b[1] - a[1] * b[0]; }
@@ -47,7 +65,8 @@ export function ferramentasFachada(cena, chao) {
     let piso = op.piso;
     if (piso === undefined) { const h = r.map((a, i) => { const b = r[(i + 1) % m]; return chao((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }).sort((a, b) => a - b); piso = h[h.length >> 1]; }
     piso = Math.max(z0, Math.min(piso, zt - 2.4));
-    const util = zt - piso, andares = Math.max(1, Math.round(op.andares ?? util / 3)), fh = util / andares;
+    const real = op.real && embasada(op.real, chao), emb = real ? 16 : op.emb | 0; if (real) piso = op.piso === op.real.base ? piso : op.real.base; else if (emb) piso = op.piso;
+    const util = zt - piso, andares = Math.max(1, Math.round(real && op.piso !== piso ? real.nf : real && util / op.andares > 5 ? util / 4.3 : op.andares ?? util / 3)), fh = util / andares;      // galpão alto em encosta: nada de janela de 5 m
     const estilo = op.estilo ?? (andares >= 4 ? 1 : area > 1100 && andares <= 3 ? 3 : [0, 0, 2, 2, 0][rn() * 5 | 0]);
     const terreo = op.terreo ? 8 : 0, tom = op.cor ? maisPerto(op.cor) : op.tom ?? (rn() * 256 | 0), bw = 2.9 + 1.5 * rn();
     let vao = rn() * 40 | 0;
@@ -56,7 +75,7 @@ export function ferramentasFachada(cena, chao) {
       const j = (i + 1) % m, a = r[virado ? j : i], b = r[virado ? i : j], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue;
       const nx = dy / l, ny = -dx / l;
       let pf = piso, af = andares, hf = fh;                                   // 1º andar, andares e pé-direito desta face
-      if (op.terreno) {
+      if (op.terreno && !emb) {
         const solo = [.25, .5, .75].map(t => chao(a[0] + dx * t + nx * .4, a[1] + dy * t + ny * .4)).sort((p, q) => p - q)[1], serve = p => p - solo < 1.2 && solo - p < .9;
         if (!serve(piso)) {
           const k = [1, 2, 3, 4, 5, -1, -2, -3, -4, -5].find(k => serve(piso - k * fh) && andares + k > 0);
@@ -70,11 +89,12 @@ export function ferramentasFachada(cena, chao) {
       }
       if (op.lisaAte !== undefined) zc = Math.max(zc, Math.min(zt, op.lisaAte));   // lisa até aí, sem mexer na grade dos andares
       const nb = Math.max(1, Math.round(l / bw));
+      if (emb && zc <= pf + .01) zc = l < 1.6 ? Math.max(z0, pf) : z0;            // o embasamento e as janelas vão no mesmo pano
       for (const [de, ate, lisa] of [[z0, zc, 1], [zc, zt, 0]]) {
         if (ate - de < .01) continue;
-        const du = lisa || l < 1.6 ? .02 : nb, n0 = P.length / 3, [sa, sb] = lisa || l < 1.6 ? [0, 0] : soloNaFace(chao, a, b, nx, ny, pf, hf);
+        const fina = l < 1.6 && !(emb && lisa), du = lisa && !emb || fina ? .02 : nb, n0 = P.length / 3, [sa, sb] = lisa && !emb || fina ? [0, 0] : soloNaFace(chao, a, b, nx, ny, pf, hf);
         for (const [q, u, z] of [[a, vao, de], [b, vao + du, de], [b, vao + du, ate], [a, vao, ate]]) {
-          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, q === a ? sa : sb); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo, tom, lisa ? 0 : af);
+          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, q === a ? sa : sb); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo | emb | (emb && lisa ? 32 : 0), tom, lisa ? 0 : af);
         }
         X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
       }

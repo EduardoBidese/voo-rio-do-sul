@@ -152,7 +152,7 @@ function paredes(p, chao, base, topo) {
   return PAREDE(anel, lo - 1.5, topo - lo + 1.5, {
     terreno: true, piso: base, andares: Math.max(1, p.nf, Math.round((topo - base) / 3)), estilo: p.tipo === 's' ? 3 : p.nf >= 3 ? 1 : p.n % 2 ? 0 : 2,
     terreo: p.mc.includes('L'), semente: p.n + 1, tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21),
-    vizinhos: viz.map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })),
+    vizinhos: viz.map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })), real: p,
   }).rgb;
 }
 // casa (c, g, m)
