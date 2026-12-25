@@ -17,4 +17,7 @@ for _ in range(90000):
     if any((x - p[0]) ** 2 + (y - p[1]) ** 2 < d * d for p in P): continue
     k = random.uniform(.85, 1.2); c = np.array([.25, .35, .17]) * k * .6 + bl[i, j] / 255 * np.array([.95, 1.12, .85]) * .45
     P.append([round(x, 1), round(y, 1), round(random.uniform(7, 14), 1), round(random.uniform(3.2, 5.2), 1), *[round(float(v), 2) for v in c]])
+SOMBRA = [(-1096, 2741), (-1109, 2728), (-1107, 2714), (-1094, 2700), (-1077, 2700), (-1067, 2709)]     # sombra do ginásio, lida como mata
+dentro = lambda x, y: sum((a[1] > y) != (b[1] > y) and x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] for a, b in zip(SOMBRA, SOMBRA[1:] + SOMBRA[:1])) % 2 == 1
+P = [p for p in P if not dentro(*p[:2]) and (p[0], p[1]) not in ((-986.5, 2737.6), (-1141.2, 2841.5))]     # e uma na pista, outra dentro de um prédio
 (RAIZ / "site/dados/mata_sede.json").write_text(json.dumps(P, separators=(",", ":")), encoding="utf8"); print(len(P), "copas")
