@@ -7,6 +7,8 @@
 // O zonas.mjs já roda este no fim (e no --check): sozinho só para refazer leves sem mexer no zonas.json.
 // Janelas: a parede de k.parede leva o mesmo sombreador da completa (vãos vizinhos juntos); na parede de Obra o vidro vira um padrão gravado
 // por parede (vão, andar, tamanho e cor medidos nos vidros dela: marcos.js, vMat >= 7). Parede sem vidro na completa fica cega aqui também.
+// Pontes, elevados e passarelas ficam de fora: a genérica da malha continua no lugar até a completa montar (com as duas eram dois tabuleiros), e a
+// colisão deles só nasce no vidaX. Cobertura baixa que a leve desenha e cuja colisão também só nasce no vidaX leva essa colisão junto (`daVida`).
 // Arquivo (gzip): Int32 [cx, cz, y0, polígonos, vértices, estilos, faces, bytes do texto]; por polígono, u8 em planos: nº de vértices, r, g, b, tipo;
 // por vértice, int16 em diferença para o anterior (byte alto e baixo separados): x, y, z em 5 cm; e, só nos polígonos com padrão, u e v em 1/256 de vão;
 // estilos, 8 bytes cada (r, g, b, largura, altura, vãos, andares); faces de k.parede, int16 idem: ax, az, bx, bz, base, topo, vãos/64, v da base e do topo/256, e u8: tom, estilo, andares; texto: colisão.
@@ -149,7 +151,7 @@ function juntaFaces(F) {
 const drena = r => { if (typeof r?.next !== 'function') return r; for (;;) { const v = r.next(); if (v.done) return v.value; } };
 const sha = (...b) => { const h = createHash('sha1'); for (const x of b) h.update(x).update('|'); return h.digest('hex').slice(0, 16); };
 const familia = (n, v = new Map()) => { if (v.has(n)) return v; const b = readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n'); v.set(n, b); for (const m of b.matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)) familia(m[1], v); return v; };
-const comum = sha(readFileSync(new URL(import.meta.url), 'utf8').replace(/\r\n/g, '\n'), bin('relevo.bin'));
+const pontesMalha = JSON.parse(readFileSync(new URL('dados/malha/indice.json', site), 'utf8')).pontes.filter(p => p.d), comum = sha(readFileSync(new URL(import.meta.url), 'utf8').replace(/\r\n/g, '\n'), bin('relevo.bin'), JSON.stringify(pontesMalha));
 
 const zonas = JSON.parse(readFileSync(new URL('dados/zonas.json', site), 'utf8')).z;
 const args = process.argv.slice(2), pedidas = args.filter(a => !a.startsWith('--')), check = args.includes('--check'), tudo = args.includes('--tudo');
@@ -158,19 +160,33 @@ let indice = {}; try { indice = JSON.parse(readFileSync(arqIndice, 'utf8')); } c
 if (!check) mkdirSync(pasta, { recursive: true });
 const validas = zonas.filter(z => z.t >= 12000);
 let velhas = 0;
+const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+const meio = w => { const c = [0, 1, 2].map(i => w.reduce((a, q) => a + q[i], 0) / w.length); return [c[0], -c[2], c[1]]; };      // x, y, altura
+const cobre = (regs, w) => { const [x, y, z] = meio(w); return regs.find(q => q.zt > z - 1.6 && dentro(q.r, x, y)); };      // contorno que segura esta superfície
+// dentro do corredor de uma ponte da malha (eixo e meia largura, com 1,5 m de folga)
+const naPonte = (w, p) => w.every(([x, , z]) => { for (let i = 0; i + 3 < p.p.length; i += 2) { const [ax, ay, bx, by] = p.p.slice(i, i + 4), dx = bx - ax, dy = by - ay, t = ((x - ax) * dx + (-z - ay) * dy) / (dx * dx + dy * dy); if (t > -.02 && t < 1.02 && Math.hypot(x - ax - dx * t, -z - ay - dy * t) < p.w / 2 + 1.5) return true; } return false; });
 for (const z of validas) {
   if (pedidas.length && !pedidas.includes(z.id)) continue;
   const chave = z.m, id = z.id, hash = sha(comum, chave, String(z.so ?? 0), ...[...familia(chave + '.js'), ...familia('marcos.js'), ...familia('tunel.js'), ...familia('fachadas.js')].map(([n, b]) => n + b));
   if (!tudo && indice[id]?.h === hash && existsSync(new URL(id + '.bin', pasta))) continue;
   if (check) { console.log(id, 'DESATUALIZADA'); velhas++; continue; }
-  const t0 = Date.now(), [nome, importa] = MODULOS[chave], mod = await importa(), obras = [], colisao = [];
-  const reg = (r, zt, zb) => { if (zt > -1e8) colisao.push([Math.round(zt * 10), zb === undefined ? null : Math.round(zb * 10), ...r.flatMap(q => [Math.round(q[0] * 10), Math.round(q[1] * 10)])]); };
+  const t0 = Date.now(), [nome, importa] = MODULOS[chave], mod = await importa(), colisao = [], firmes = [], vidas = []; let obras = [];
+  const reg = (r, zt, zb) => { if (zt > -1e8) firmes.push({ r, zt, zb }); if (zt > -1e8) colisao.push([Math.round(zt * 10), zb === undefined ? null : Math.round(zb * 10), ...r.flatMap(q => [Math.round(q[0] * 10), Math.round(q[1] * 10)])]); };
   const cena = new THREE.Group(), k = {
     obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (obras.push(O), O),
     bate: (O, x0, x1, y0, y1, z) => reg([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z), bateP: reg, troca() {}, solta() {}, placas: [], cena, ...ferramentasFachada(cena, chao),
   };
   drena(mod['monta' + nome]({ chao, so: z.so })(k));
-  let todos = obras.flatMap(poligonos);
+  // colisão que só nasce na vida: diz quais obras são ponte (tabuleiro com vão embaixo) e completa a das coberturas
+  const topo = (x, y) => firmes.concat(vidas).reduce((t, f) => f.zt > t && dentro(f.r, x, y) ? f.zt : t, -1e9);
+  drena(mod['vida' + nome]({ chao, so: z.so, cena: new THREE.Group(), remendo: m => m, registra: (r, zt, zb) => { if (zt > -1e8) vidas.push({ r: r.map(q => [q[0], q[1]]), zt, zb }); return {}; }, topoPredio: topo, toque: false }));
+  const doca = pontesMalha.filter(p => p.d === chave);
+  obras = obras.filter(O => {
+    let vao = 0, tot = 0, firme = 0; for (const p of poligonos(O)) { const { n, area } = medidas(p.w); if (n[1] < .35 || area < 1) continue; const [x, y, h] = meio(p.w); if (h - chao(x, y) < 1) continue; tot += area; if (cobre(firmes, p.w)) firme += area; else if (cobre(vidas, p.w)?.zb !== undefined) vao += area; }
+    if (vao < 60 || firme > tot * .05) return true;      // prédio com marquise vazada continua: quase tudo nele tem colisão da monta
+    console.log(id, 'ponte fora da leve:', Math.round(vao), 'de', Math.round(tot), 'm2 com vão embaixo, em', meio(poligonos(O).flatMap(p => p.w)).map(Math.round).join()); return false;
+  });
+  let todos = obras.flatMap(poligonos); if (doca.length) { const n = todos.length; todos = todos.filter(p => !doca.some(q => naPonte(p.w, q))); if (todos.length < n) console.log(id, 'no corredor de ponte da malha:', n - todos.length, 'polígonos fora'); }
   // paredes de k.parede (fachadas.js): quatro vértices por face (a e b embaixo, b e a em cima)
   let outros = 0, faces = [];
   cena.traverse(m => {
@@ -188,6 +204,9 @@ for (const z of validas) {
   const comoPol = f => ({ f, m: TINTA, w: [[f.ax, f.zb, f.az], [f.bx, f.zb, f.bz], [f.bx, f.zt, f.bz], [f.ax, f.zt, f.az]] }); todos = todos.concat(faces.map(comoPol));
   let corte = { alto: 2.3, area: 3, fino: .7, telhado: .8 }, l = todos.filter(p => fica(p, corte));
   while (tris(l) > ALVO && corte.area < 16) { corte = { alto: corte.alto, area: corte.area * 1.2, fino: corte.fino * 1.05, telhado: corte.telhado * 1.25 }; l = todos.filter(p => fica(p, corte)); }
+  // cobertura à mostra sem colisão da monta: leva a da vida
+  const daVida = new Set(); for (const p of l) if (!p.f && medidas(p.w).n[1] > .35 && !cobre(firmes, p.w)) { const q = cobre(vidas, p.w); if (q) daVida.add(q); }
+  for (const q of daVida) reg(q.r, q.zt, q.zb);
 
   const xs = l.flatMap(p => p.w.map(q => q[0])), zs = l.flatMap(p => p.w.map(q => q[2])), ys = l.flatMap(p => p.w.map(q => q[1]));
   const cx = Math.round((Math.min(...xs) + Math.max(...xs)) / 2), cz = Math.round((Math.min(...zs) + Math.max(...zs)) / 2), y0 = Math.floor(Math.min(...ys));
@@ -207,7 +226,7 @@ for (const z of validas) {
   writeFileSync(new URL(id + '.bin', pasta), gz);
   const cheio = obras.reduce((n, O) => n + O.p.length / 9, 0) + nf * 2;
   indice[id] = { h: hash, t: nt, b: gz.length };
-  console.log(id.padEnd(15), 'tri', Math.round(cheio), '->', nt, '| paredes com padrão', pol.filter(p => p.estilo).length, 'cegas', pol.filter(p => !p.estilo && p.m === TINTA && Math.abs(medidas(p.w).n[1]) < .2).length, 'vidraças', vidraca.length, 'estilos', T.length, sobra ? '(+' + sobra + ')' : '', '| faces', nf, '->', par.length, '| vértices', nv + par.length * 4, '| cru', cru.length, 'gzip', gz.length, '| colisão', colisao.length, '| corte área', corte.area.toFixed(1), '|', Date.now() - t0, 'ms');
+  console.log(id.padEnd(15), 'tri', Math.round(cheio), '->', nt, '| paredes com padrão', pol.filter(p => p.estilo).length, 'cegas', pol.filter(p => !p.estilo && p.m === TINTA && Math.abs(medidas(p.w).n[1]) < .2).length, 'vidraças', vidraca.length, 'estilos', T.length, sobra ? '(+' + sobra + ')' : '', '| faces', nf, '->', par.length, '| vértices', nv + par.length * 4, '| cru', cru.length, 'gzip', gz.length, '| colisão', colisao.length, '(da vida', daVida.size + ')', '| corte área', corte.area.toFixed(1), '|', Date.now() - t0, 'ms');
 }
 if (check) { console.log(velhas ? `${velhas} leve(s) desatualizada(s): rode node _scripts/leves.mjs` : 'leves em dia'); process.exit(velhas ? 1 : 0); }
 writeFileSync(arqIndice, JSON.stringify(Object.fromEntries(validas.filter(z => indice[z.id]).map(z => [z.id, indice[z.id]]))));

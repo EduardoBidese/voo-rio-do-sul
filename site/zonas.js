@@ -89,21 +89,25 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
   // (com o quadro lento, só as de até PERTO; as outras esperam ele melhorar).
   // No toque elas contam no TETO, pelo que acrescentam aos genéricos que tiram do desenho (z.levePeso): ficam com o que sobra das completas,
   // e a RESERVA garante as mais próximas; a menos de COLADA (m) entram mesmo acima da conta.
-  const RAIO_LEVE = toque ? 700 : 1800, PERTO = 400, COLADA = 300, FILA = 3, TENTATIVAS = 6;
+  const RAIO_LEVE = toque ? 700 : 1800, PERTO = 400, COLADA = 300, FILA = 3, PRAZO = 15000;
   const cabeLeve = () => toque ? Math.max(RESERVA, teto() * FOLGA - lista.reduce((n, z) => n + (z.estado === 'dentro' || z.estado === 'montando' ? z.tri : 0), 0)) : Infinity;
   let baixando = 0, matParede = null, vez = Promise.resolve();      // vez: baixam até FILA ao mesmo tempo, mas só uma por vez gasta o quadro
-  const intervalo = n => Math.min(60000, 2000 * 2 ** n) * (.8 + .4 * Math.random());      // ms até a próxima tentativa: 2, 4, 8 ... 60 s
+  const intervalo = n => Math.min(60000, 2000 * 2 ** n) * (.8 + .4 * Math.random());      // ms até a próxima tentativa: 2, 4, 8 ... e daí uma por minuto, sem desistir
+  // Baixa com prazo: servidor que aceita e não responde (ou para no meio) contava para sempre como um dos FILA e travava as outras leves.
+  // O prazo vale até o último byte. AbortController com setTimeout em vez de AbortSignal.timeout: serve em qualquer Safari com módulos.
+  const baixa = async (url, le) => { const c = new AbortController(), t = setTimeout(() => c.abort(new Error('sem resposta em 15 s')), PRAZO); try { return await le(await fetch(url, { signal: c.signal })); } catch (e) { throw c.signal.aborted ? new Error('sem resposta em 15 s') : e; } finally { clearTimeout(t); } };
+  let acorda = () => {};      // a rede voltou: tenta já, sem esperar o minuto
+  addEventListener('online', () => { for (const z of lista) { z.leveFalhas = 0; z.leveEm = 0; } acorda(); });
   (async () => {
-    for (let n = 0; n < TENTATIVAS && !indice; n++) {
-      try { const r = await fetch('dados/leves/indice.json'); if (r.status === 404) return; if (!r.ok) throw new Error(r.status); const j = await r.json(), g = pesoGenerico(); lista.forEach((z, i) => { if (j[z.id]) z.levePeso = Math.max(0, j[z.id].t - (g[i] || 0)); }); indice = j; }
-      catch (e) { console.warn('índice das zonas leves', e.message); await new Promise(r => setTimeout(r, intervalo(n))); }
+    for (let n = 0; !indice; n++) {
+      try { const j = await baixa('dados/leves/indice.json', r => { if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return r.json(); }); if (!j) return; const g = pesoGenerico(); lista.forEach((z, i) => { if (j[z.id]) z.levePeso = Math.max(0, j[z.id].t - (g[i] || 0)); }); indice = j; }
+      catch (e) { console.warn('índice das zonas leves', e.message); await new Promise(r => { acorda = () => { n = -1; r(); }; setTimeout(r, intervalo(n)); }); }
     }
   })();
   async function carregaLeve(i) {
     const z = lista[i]; baixando++; z.pedida = true; let m = null, passaVez = () => {};
     try {
-      const r = await fetch(`dados/leves/${z.id}.bin`); if (!r.ok) throw new Error(r.status);
-      const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); { const antes = vez; vez = new Promise(r => { passaVez = () => { preparando = false; r(); }; }); await antes; } preparando = true; await folga();
+      const b = new Uint8Array(await baixa(`dados/leves/${z.id}.bin`, r => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })); { const antes = vez; vez = new Promise(r => { passaVez = () => { preparando = false; r(); }; }); await antes; } preparando = true; await folga();
       let t0 = performance.now(), pior = 0; const passo = async () => { pior = Math.max(pior, performance.now() - t0); await folga(); t0 = performance.now(); }, corre = async () => { if (performance.now() - t0 > fatiaLeve()) await passo(); };      // fatias de 4 ms, uma por quadro (aparelho lento: até 12% do quadro)
       const sobe = () => quadro < 60 ? passo() : corre();      // envio à placa: em aparelho rápido, sempre num quadro só dele
       const [cx, cz, y0, np, nv, ne, nf, nt] = new Int32Array(b.buffer, 0, 8); let o = 32;
@@ -145,7 +149,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       render.initTexture(m.children[0].material.userData.tabela); z.leveMs = +pior.toFixed(1);
       await render.compileAsync(m, cam, cena);
       z.leve = { m, colisao, regs: null, bytes }; z.leveFalhas = 0;
-    } catch (e) { if (m) soltaLeve(m); z.leveFalhas = (z.leveFalhas || 0) + 1; z.leveEm = performance.now() + intervalo(z.leveFalhas - 1); console.warn(`zona leve ${z.id}: ${e.message} (tentativa ${z.leveFalhas} de ${TENTATIVAS})`); }
+    } catch (e) { if (m) soltaLeve(m); z.leveFalhas = (z.leveFalhas || 0) + 1; z.leveEm = performance.now() + intervalo(z.leveFalhas - 1); console.warn(`zona leve ${z.id}: ${e.message} (falha ${z.leveFalhas})`); }
     passaVez(); z.pedida = false; baixando--;
   }
   function soltaLeve(m) { m.children.forEach((w, k) => { w.geometry.dispose(); if (!k) { w.material.userData.tabela.dispose(); w.material.dispose(); } }); }
@@ -172,7 +176,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
     for (const [, i] of perto) {
       const z = lista[i], t = z.levePeso; if (z.estado === 'dentro') continue;      // a completa está no lugar
       if (soma + t > cabe && z.dLeve > COLADA) continue;      // a menos de COLADA entra sempre: ali não pode ficar genérico
-      soma += t; quer.add(i); if (!z.leve && !z.pedida && !(z.leveFalhas >= TENTATIVAS) && agora > (z.leveEm || 0) && (quadro < 60 || z.dLeve < PERTO || viagem)) falta.push(i);
+      soma += t; quer.add(i); if (!z.leve && !z.pedida && agora > (z.leveEm || 0) && (quadro < 60 || z.dLeve < PERTO || viagem)) falta.push(i);
     }
     lista.forEach((z, i) => { if (z.leve?.regs && !quer.has(i) && escondeLeve(i)) { if (z.estado !== 'dentro') { montadas.delete(i); generico(); z.versao++; mudou(); } } });
     let uma = false;
