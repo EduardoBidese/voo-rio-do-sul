@@ -97,7 +97,7 @@ function caminhao(G, O, lx, ly, dir, cor, carga) {
   const [x, y] = O.mundo(lx, ly), C = new Obra(x, y, Math.atan2(O.s, O.c) + dir, CHAO(x, y) + .12);
   C.caixa(2.6, 4.7, -1.2, 1.2, .8, 3.1, cor); C.par(4.71, -1.05, 0, 1).placa(0, 2.1, 2, 2.9, 0, ESC, VIDRO); for (const s of [-1, 1]) C.par(3.4, s * 1.22, 1, 0).placa(0, 1, 2, 2.8, 0, ESC, VIDRO);
   C.caixa(4.6, 4.85, -1.15, 1.15, .5, 1, GRAFITE); C.caixa(-4.7, 2.7, -.6, .6, .7, 1.1, GRAFITE); C.caixa(-4.8, 2.3, -1.25, 1.25, 1.15, 3.55, carga); for (let u = -4; u < 2; u += 1.1) C.caixa(u, u + .05, -1.27, 1.27, 1.2, 3.5, ACO);
-  rodas(C, [3.8, .1, -3, -4.1], 1.05); G.junta(C);
+  rodas(C, [3.8, .1, -3, -4.1], 1.05); G.junta(C.frio());
 }
 function pessoa(D, x, y, z, a, roupa, k) {       // figura genérica
   const Q = new Obra(x, y, a, z), pe = PELE[k % 3];
@@ -144,7 +144,7 @@ function* cobertura(G, D, s, k, registros) {
     registros.push([quadro(...O.mundo(u, v), a, L, 1.1), O.z0 + z + 2]);
   }
   yield; registros.push([quadro(cx, cy, a, w, d), O.z0 + topo + .15, O.z0 + h - .05]);
-  yield; G.junta(O);
+  yield; G.junta(O.frio());
   // carros abastecendo (e caminhões nas rodoviárias)
   const vagas = []; for (const [u, v, z] of ilhas) for (const e of [1, -1]) vagas.push([u, v, e]);
   const ordem = vagas.map((_, i) => vagas[(i * 3 + k) % vagas.length]).filter((q, i, l) => l.indexOf(q) === i); for (const q of vagas) if (!ordem.includes(q)) ordem.push(q);
@@ -253,8 +253,8 @@ function totem(G, s, k, solidos) {
 function calibrador(G, D, s, k) {
   const [x, y] = s.cal, a = s.a * RAD, O = sub(x, y, a, .6, .6), pri = COR[s.cor][0];
   O.caixa(-.3, .3, -.3, .3, O.fundo, .12, CONC); O.tronco(0, 0, .05, .05, .1, 2.1, 6, ACO); O.caixa(-.22, .22, -.14, .14, .85, 1.5, pri); O.par(.17, .145, -1, 0).placa(0, .34, 1.15, 1.4, .006, ESC, VIDRO);
-  O.caixa(-.34, .34, -.035, .035, 1.9, 2.2, ALVO); placaEm(O, 0, .045, 2.05, Math.PI / 2, .66, .25, 'cal'); placaEm(O, 0, -.045, 2.05, -Math.PI / 2, .66, .25, 'cal'); G.junta(O);
-  const E = new Obra(O.ox, O.oy, a, O.z0); for (let i = 0; i < 10; i++) { const P = t => [.26 + .02 * Math.sin(t * 3), .17 * Math.cos(t), 1.05 + .2 * Math.sin(t)]; tubo(E, P(i * .628), P((i + 1) * .628), .015, .015, PRETO, 4); } D.o.junta(E);
+  O.caixa(-.34, .34, -.035, .035, 1.9, 2.2, ALVO); placaEm(O, 0, .045, 2.05, Math.PI / 2, .66, .25, 'cal'); placaEm(O, 0, -.045, 2.05, -Math.PI / 2, .66, .25, 'cal'); G.junta(O.frio());
+  const E = new Obra(O.ox, O.oy, a, O.z0); for (let i = 0; i < 10; i++) { const P = t => [.26 + .02 * Math.sin(t * 3), .17 * Math.cos(t), 1.05 + .2 * Math.sin(t)]; tubo(E, P(i * .628), P((i + 1) * .628), .015, .015, PRETO, 4); } D.o.junta(E.frio());
 }
 
 // ---------- piso de concreto recortado em células de 2 m, para acompanhar o terreno ----------

@@ -267,7 +267,7 @@ function pista(G, p, chao) {        // rampa de skate da praça: duas curvas de 
 function portal(G, p, chao) { const K = corpo(G, p, chao, p.alt, rgb('cfc8b8')); tampa(G, p.r, K.topo + .02, CONC); for (const f of K.faces) for (let z = K.base + .4; z < K.topo - .2; z += .55) f.w.placa(0, f.L, z, z + .05, .015, [150, 142, 126]); p.zt = K.topo + .05; }
 function jardimDeVidro(G, p, chao) {   // embasamento de pedra com guarda de vidro e jardim em cima
   const K = corpo(G, p, chao, 1.1, rgb('cfc8b8')); tampa(G, p.r, K.topo + .02, [96, 128, 70], GRAMA);
-  for (const f of K.faces) { f.w.placa(0, f.L, K.topo, K.topo + 1.3, -.1, [110, 176, 160], VIDRO); for (let u = 0; u <= f.L; u += 1.6) f.w.caixa(u - .03, u + .03, K.topo, K.topo + 1.35, -.14, -.06, ALU); }
+  for (const f of K.faces) { f.w.placa(0, f.L, K.topo, K.topo + 1.3, -.1, [110, 176, 160], VIDRO + 128); for (let u = 0; u <= f.L; u += 1.6) f.w.caixa(u - .03, u + .03, K.topo, K.topo + 1.35, -.14, -.06, ALU); }
   p.zt = K.topo + 1.35;
 }
 // sobrado de esquina com o canto em curva: térreo de lojas e duas voltas de sacada redonda

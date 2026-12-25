@@ -290,7 +290,7 @@ function carrinho(G, chao, x, y, a, cor) {
   const O = new Obra(x, y, a, chao(x, y) + .14);
   O.frusto([-2, 2, -.82, .82], .3, [-1.96, 1.94, -.8, .8], .88, cor); O.frusto([-1.2, .85, -.76, .76], .88, [-.95, .35, -.64, .64], 1.42, [34, 42, 52], VIDRO, cor, TINTA);
   for (const s of [-.84, .84]) for (const e of [-1.3, 1.3]) O.pol([[e - .32, s, 0], [e + .32, s, 0], [e + .32, s, .58], [e - .32, s, .58]], [28, 28, 30]);
-  G.junta(O);
+  G.junta(O.frio());
 }
 // pontos de referência do pátio de obras à beira do rio (vigas e peças pré-moldadas vistas em 2025): x, y, comprimento, largura, rumo em graus
 const PECAS = [[1859, -74, 17, 2.2, 70], [1868, -73, 5, 3.5, 85], [1852, -101, 17, 2.2, 82], [1857, -99, 14, 2.6, 80], [1863, -103, 12, 2.2, 84], [1876, -97, 17, 3.6, 92], [1885, -99, 17, 3.6, 100], [1858, -122, 8, 2.4, 40], [1855, -137, 9, 2.2, 95], [1860, -138, 7, 2.6, 90], [1866, -146, 10, 2.2, 100], [1872, -135, 12, 2.2, 82], [1878, -132, 12, 2.2, 82]];

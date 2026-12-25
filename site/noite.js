@@ -33,20 +33,32 @@ vec3 abobadaNoite(vec3 c, vec3 d, float nuvem){
 
 // ---------- o que cada material ganha, pela chave do remendo ----------
 const COM_POCA = new Set(['chao', 'malha-chao', 'tapete', 'rua3d', 'calcadao-piso', 'malha-ponte', 'quadras-fosco']);
+// na lateral de obra alta (a borda do elevado) a poça vira faixa acesa: só a face de cima a recebe inteira
+const DEITADA = ' * (.12 + .88 * step(.6, abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz))))';
+const COM_CHAO = new Set(['chao', 'malha-chao', 'tapete']);
 const COM_REALCE = new Set(['marco', 'rua3d', 'malha-ponte', 'quadras-fosco']);
 // marcos com um banho de luz quente: [x, y, raio] (Catedral, prefeitura, ponte, elevado)
-const MARCOS = [[745, -869, 62], [519, -979, 40], [462, -1205, 85], [230, -349, 105]];
+const MARCOS = [[745, -869, 62], [519, -979, 40], [462, -1205, 85], [230, -349, 105, .6]];   // x, y, raio e força (a borda do elevado, forte, vira faixa de neon)
+const TABULEIROS = [[[[474, -1192], [441.8, -1222.9], [328.3, -1305.7]], 6.2, 3.6, 5.7]];   // ponte: pista, meia largura, faixa de altura (o elevado é 'rua3d')
 const LUZ = 'smoothstep(.35, .92, uNoite)';
 const QUENTE = `vec3 quente(float h){ return h > .93 ? vec3(.60,.72,.95) : mix(vec3(1.,.46,.13), vec3(1.,.72,.36), fract(h * 7.31)); }`;
 
-export function extraNoite(chave, luz) {
+export function extraNoite(chave, luz, pos) {
+  // aCor.a traz o material; +128 é vidro de carro, ônibus ou mobiliário (Obra.frio, em marcos.js), que nunca acende
+  pos = pos.replace('vMat = aCor.a;', chave === 'marco' ? 'vFrio = step(127.5, aCor.a); vMat = aCor.a - 128. * vFrio;' : 'vMat = mod(aCor.a, 128.);').replace('aCor.a > 8.5', 'mod(aCor.a, 128.) > 8.5');
   // nos marcos, o preenchimento de céu do marcos.js não vem das luzes da cena: apaga aqui
   if (chave === 'marco') luz = luz.replace('(.03 + .50 * nl * vis)', '(.03 + .50 * nl * vis) * (1. - .85 * uNoite)');
-  let vCab = '', vPos = '', fCab = 'uniform float uJanelas; uniform sampler2D uPocas; uniform vec3 uPocasR;\n', fLuz = '';
+  let vCab = '', fCab = 'uniform float uJanelas; uniform sampler2D uPocas; uniform vec3 uPocasR;\n', fLuz = '';
+  // no canal g da textura só entram os postes baixos: o do elevado e o da ponte não fazem poça no chão nem na água lá embaixo
+  const poca = canal => `float p = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).${canal}; outgoingLight += (diffuseColor.rgb * 2.4 + .012) * vec3(1., .62, .26) * p * ${LUZ}`;
   if (COM_POCA.has(chave)) fLuz += `
-    { float p = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).r; outgoingLight += (diffuseColor.rgb * 2.4 + .012) * vec3(1., .62, .26) * p * ${LUZ}; }`;
+    { ${poca(COM_CHAO.has(chave) ? 'g' : 'r')}${chave === 'chao' ? ' * (1. - gAgua)' : ''}${chave === 'rua3d' ? DEITADA : ''}; }`;
+  // tabuleiro da ponte (obra, material 'marco'): só a face de cima, na largura e na altura da pista
+  if (chave === 'marco') fLuz += `
+    { float em = 0.; ${TABULEIROS.map(([P, meia, y0, y1]) => `if (vWP.y > ${y0.toFixed(1)} && vWP.y < ${y1.toFixed(1)}) { ${P.slice(1).map(([x, y], i) => `{ vec2 a = vec2(${P[i][0].toFixed(1)}, ${(-P[i][1]).toFixed(1)}), u = vec2(${x.toFixed(1)}, ${(-y).toFixed(1)}) - a; em = max(em, step(length(vWP.xz - a - u * clamp(dot(vWP.xz - a, u) / dot(u, u), 0., 1.)), ${meia.toFixed(1)})); }`).join(' ')} }`).join(' ')}
+      if (em > 0. && abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)) > .9) { ${poca('r')}; } }`;
   if (COM_REALCE.has(chave)) fLuz += `
-    { float k = 0.; ${MARCOS.map(([x, y, r]) => `k = max(k, smoothstep(${r}., ${(r * .55).toFixed(1)}, distance(vWP.xz, vec2(${x}., ${-y}.))));`).join(' ')}
+    { float k = 0.; ${MARCOS.map(([x, y, r, f = 1]) => `k = max(k, ${f.toFixed(2)} * smoothstep(${r}., ${(r * .55).toFixed(1)}, distance(vWP.xz, vec2(${x}., ${-y}.))));`).join(' ')}
       if (k > 0.) { float ny = abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)); outgoingLight += diffuseColor.rgb * vec3(1., .66, .34) * (.75 - .6 * ny) * k * ${LUZ}; } }`;
   if (chave === 'predio') {
     fCab += QUENTE;
@@ -59,9 +71,11 @@ export function extraNoite(chave, luz) {
     }`;
   }
   if (chave === 'marco') {
-    fCab += QUENTE;
+    vCab = 'flat varying float vFrio;'; fCab += 'flat varying float vFrio;' + QUENTE;
     fLuz += `
-    if (gVid > .02) {
+    // só vidro em pé de prédio: placa solar é outro material (3); telhado, claraboia e piscina caem pela inclinação
+    float emPe = 1. - step(.5, abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)));
+    if (gVid > .02 && vFrio < .5 && (vMat > 6.5 || vMat < 1.5) && emPe > .5) {
       vec3 id = vMat > 6.5 ? vec3(floor(vJan), dot(floor(vWP.xz / 37.), vec2(1., 57.))) : floor(vWP * vec3(.62, .34, .62));
       float h = h31(mod(id, 289.)), quota = uJanelas * .30, longe = vMat > 6.5 ? smoothstep(.45, 1.3, max(fwidth(vJan.x), fwidth(vJan.y))) : 0.;
       outgoingLight = mix(outgoingLight, mix(quente(h31(mod(id.zxy, 289.) + 3.)), vec3(.95,.56,.22), longe) * .85, gVid * mix(step(h, quota), quota, longe));
@@ -69,7 +83,7 @@ export function extraNoite(chave, luz) {
   }
   if (chave === 'fila') {      // faróis dos carros que andam (a lanterna já é a cor de freio)
     vCab = 'flat varying float vFarol; varying float vLanterna;';
-    vPos = `vFarol = c0.r > .9 && c0.g > .9 && c0.b > .88 && position.x > 1.85 && position.y > .45 && position.y < .84 ? 1. : 0.;
+    pos += `vFarol = c0.r > .9 && c0.g > .9 && c0.b > .88 && position.x > 1.85 && position.y > .45 && position.y < .84 ? 1. : 0.;
       vLanterna = c0.r > .6 && c0.r < .7 && c0.g < .12 && c0.b < .12 ? 1. : 0.;`;
     fCab += 'flat varying float vFarol; varying float vLanterna;';
     fLuz += `
@@ -77,7 +91,7 @@ export function extraNoite(chave, luz) {
   }
   if (chave === 'placa' || chave === 'malha-placa') fLuz += `
     outgoingLight = max(outgoingLight, diffuseColor.rgb * .16 * ${LUZ});`;
-  return { vCab, vPos, fCab, fLuz: luz + (fLuz && `\nif (uNoite > 0.) {${fLuz}\n}`) };
+  return { vCab, vPos: pos, fCab, fLuz: luz + (fLuz && `\nif (uNoite > 0.) {${fLuz}\n}`) };
 }
 
 // ---------- pontos de luz ----------
@@ -127,6 +141,8 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
   const bola = document.createElement('canvas'); bola.width = bola.height = 24;
   { const b = bola.getContext('2d'), gr = b.createRadialGradient(12, 12, 0, 12, 12, 12); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.45, 'rgba(255,255,255,.34)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); b.fillStyle = gr; b.fillRect(0, 0, 24, 24); }
   const tx = new THREE.CanvasTexture(tela); tx.flipY = false; tx.colorSpace = THREE.NoColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter;
+  const alta = document.createElement('canvas'); alta.width = alta.height = 24;     // poste no alto: só o canal r
+  { const b = alta.getContext('2d'); b.drawImage(bola, 0, 0); b.globalCompositeOperation = 'source-in'; b.fillStyle = '#f00'; b.fillRect(0, 0, 24, 24); }
   g.fillStyle = '#000'; g.fillRect(0, 0, PX, PX); render.initTexture(tx); uNoite.uPocas.value = tx;
   let ox = 1e9, oz = 1e9, versao = -1, quantos = -1, nFixas = -1, espera = 0;
   const lampadas = [];                  // [x, y, z] de todas as que valem agora
@@ -139,7 +155,7 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
   function pinta() {
     ox = cam.position.x - LADO / 2; oz = cam.position.z - LADO / 2; const k = PX / LADO, r = 11 * k;
     g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, PX, PX); g.globalCompositeOperation = 'lighter';
-    for (const [x, y] of lampadas) { const px = (x - ox) * k, py = (-y - oz) * k; if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(bola, px - r, py - r, 2 * r, 2 * r); }
+    for (const [x, y, z] of lampadas) { const px = (x - ox) * k, py = (-y - oz) * k; if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(z - chao(x, y) > 11 ? alta : bola, px - r, py - r, 2 * r, 2 * r); }
     tx.needsUpdate = true; uNoite.uPocasR.value.set(ox, oz, 1 / LADO);
   }
   function postesNovos() {

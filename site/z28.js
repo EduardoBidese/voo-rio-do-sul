@@ -219,12 +219,12 @@ function risca(G, chao, ax, ay, bx, by, l, sobe, cor) {
 function auto(G, x, y, a, z, cor) {
   const O = new Obra(x, y, a, z);
   O.frusto([-2, 2, -.84, .84], .3, [-1.95, 1.9, -.8, .8], .86, cor); O.frusto([-1.6, .9, -.76, .76], .86, [-1.3, .3, -.62, .62], 1.4, VID, VIDRO); O.caixa(-1.3, .3, -.62, .62, 1.4, 1.46, cor);
-  for (const e of [-1.3, 1.25]) O.caixa(e - .3, e + .3, -.9, .9, .02, .56, [26, 27, 30]); G.junta(O);
+  for (const e of [-1.3, 1.25]) O.caixa(e - .3, e + .3, -.9, .9, .02, .56, [26, 27, 30]); G.junta(O.frio());
 }
 function caminhao(G, x, y, a, z, i) {
   const O = new Obra(x, y, a, z), cab = [[226, 228, 230], [160, 44, 36], [52, 82, 130], [214, 214, 208]][i % 4];
   O.caixa(1.4, 3.3, -1.15, 1.15, .7, 2.8, cab); O.caixa(2.9, 3.32, -1.05, 1.05, 1.8, 2.5, VID, VIDRO); O.caixa(-3.4, 1.2, -1.2, 1.2, .9, i % 3 ? 1.35 : 3, i % 3 ? [120, 106, 92] : [200, 202, 200]);
-  for (const e of [-2.6, -1.4, 2.4]) O.caixa(e - .5, e + .5, -1.22, 1.22, .02, .98, [28, 29, 32]); G.junta(O);
+  for (const e of [-2.6, -1.4, 2.4]) O.caixa(e - .5, e + .5, -1.22, 1.22, .02, .98, [28, 29, 32]); G.junta(O.frio());
 }
 function* cenario(G, chao, fecha, rn) {
   let t = performance.now(); const pausa = () => performance.now() - t > 4;

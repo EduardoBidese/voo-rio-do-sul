@@ -35,6 +35,7 @@ export class Obra {
     for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < n; i++) { poe(j, i); poe(j, i + 1); poe(j + 1, i + 1); poe(j, i); poe(j + 1, i + 1); poe(j + 1, i); }
     if (tampa) { const t = P[P.length - 1].slice(0, n).map(p => p.slice(0, 3)); this.pol(t, cor, m); this.pol(P[0].slice(0, n).map(p => p.slice(0, 3)).reverse(), cor, m); }
   }
+  frio() { for (let i = 3; i < this.k.length; i += 4) if (this.k[i] === VIDRO) this.k[i] += 128; return this; }   // vidro que não é de parede de prédio: não acende de noite (noite.js)
   junta(o) { for (const k of ['p', 'n', 'k']) for (const v of o[k]) this[k].push(v); }
   par(x, y, ux, uy) { return new Parede(this, x, y, ux, uy); }
   faces(x0, x1, y0, y1) { return [[this.par(x0, y1, 0, -1), y1 - y0], [this.par(x0, y0, 1, 0), x1 - x0], [this.par(x1, y0, 0, 1), y1 - y0], [this.par(x1, y1, -1, 0), x1 - x0]]; }   // frente, direita, fundo, esquerda

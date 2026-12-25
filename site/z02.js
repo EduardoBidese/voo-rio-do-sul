@@ -412,7 +412,7 @@ function* montaTudo(chao, { poe, bateP, troca, arvore: plantar }) {
       const za = auditorio(G, chao); yield* passo(); bateP(Array.from({ length: 12 }, (_, i) => [AUD[0] + 17 * Math.cos(i * .5236), AUD[1] + 17 * Math.sin(i * .5236)]), za);
       bateP([[674.8, -276.2], [679.3, -268.3], [685.7, -271.9], [681.2, -279.8]].map(([a, b]) => [a - 2.3, b]), mosaico(G, chao)); yield* passo();
       for (const a of [[651, -298, 641, -322], [678.5, -227, 678.5, -256]]) { bateP(...coberta(G, chao, ...a)); yield* passo(); }
-      for (const [x, y, a] of [[694, -196, 2.05], [699.5, -207.0, 2.05], [705, -219, 2.05], [690.0, -201.5, -1.1]]) { const O = new Obra(x, y, a, chao(x, y)); O.caixa(-3.4, 3.4, -1.15, 1.15, .45, 2.75, [230, 232, 232]); O.caixa(-3.45, 2.9, -1.17, 1.17, 1.55, 2.3, [40, 56, 72], VIDRO); O.caixa(3.38, 3.46, -1.05, 1.05, 1.2, 2.5, [40, 56, 72], VIDRO); for (const s of [-2.3, 2.3]) for (const d of [-1.05, 1.05]) O.caixa(s - .42, s + .42, d - .15, d + .15, 0, .8, ESC); G.junta(O); }
+      for (const [x, y, a] of [[694, -196, 2.05], [699.5, -207.0, 2.05], [705, -219, 2.05], [690.0, -201.5, -1.1]]) { const O = new Obra(x, y, a, chao(x, y)); O.caixa(-3.4, 3.4, -1.15, 1.15, .45, 2.75, [230, 232, 232]); O.caixa(-3.45, 2.9, -1.17, 1.17, 1.55, 2.3, [40, 56, 72], VIDRO); O.caixa(3.38, 3.46, -1.05, 1.05, 1.2, 2.5, [40, 56, 72], VIDRO); for (const s of [-2.3, 2.3]) for (const d of [-1.05, 1.05]) O.caixa(s - .42, s + .42, d - .15, d + .15, 0, .8, ESC); G.junta(O.frio()); }
     }
     // moitas na beira do rio (margem vista na imagem recente)
     for (const [x, y, r, v] of MOITAS) { if (cel(x, y) !== c) continue; rn(); PLANTAR(x, y, { tom: .85, altura: r * 1.7, raio: r, cor: [v * .75 | 0, v, 48], leve: 'mata', sobe: -r * .45 }); yield* passo(); }

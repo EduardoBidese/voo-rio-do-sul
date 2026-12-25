@@ -2,6 +2,7 @@
 // Traçado do OpenStreetMap; cores e formas vistas em fotos (só referência). Tudo em coordenadas do mundo: x leste, y norte. Posição das cápsulas, luzes, carros e árvores: ilustrativa.
 import { Obra, TINTA } from './marcos.js';
 import { banco, carro, tubo, matObjeto } from './centro.js';
+import { lampadaEm } from './lampadas.js';
 import { caminhoChao, caminhoOeste, caminhoCentro, paraTunel, livreTunel, ROTULA } from './tunel.js';
 import { montaCaminhao, FIM_FILA } from './caminhao.js';
 import { criaFila } from './transito.js';
@@ -74,7 +75,7 @@ export function montaParque({ cena, chao, remendo, registra, toque, sinais }) {
       for (const e of [-1, 1]) { const x = e * lado; if (!semE(e)) for (const [e0, h0, e1, h1, c1] of [[x, -.75, x, .95, AMARELO], [x, .95, x - e * .22, .95, [232, 194, 80]], [x - e * .22, .95, x - e * .22, 0, [196, 164, 70]]]) fita(a, b, e0, h0, e1, h1, c1); const v = e * lado * .55; fita(a, b, v - .35, -1.7, v + .35, -1.7, CONC); fita(a, b, v - .35, -.45, v - .35, -1.7, [150, 148, 140]); fita(a, b, v + .35, -1.7, v + .35, -.45, [150, 148, 140]); }
       const zb = Math.max(a.z, b.z) - 1.8, ch = chao(...a.p); registra([w(a, lado, 0), w(a, -lado, 0), w(b, -lado, 0), w(b, lado, 0)].map(q => [q[0], q[1]]), Math.max(a.z, b.z) + .95, zb - ch > 3.4 ? zb : undefined); }
     let prox = 9; for (const q of P) { if (q.d < prox || q.d > tot - 6) continue; prox = q.d + 25; const z0 = chao(...q.p), h = q.z - 1.7; if (h - z0 < 1.6) continue; const V = new Obra(q.p[0], q.p[1], Math.atan2(q.u[1], q.u[0]), 0); V.caixa(-.6, .6, -lado * .82, lado * .82, h - .9, h, AMARELO); for (const e of lado > 4 ? [-.5, .5] : [0]) { V.tronco(0, e * lado, .55, .55, z0 - 3, h - .9, 10, AZUL); registra([[-.6, -.6], [.6, -.6], [.6, .6], [-.6, .6]].map(([a, b]) => V.mundo(a, e * lado + b)), h); } E.junta(V); }
-    prox = 14; for (const q of P) { if (q.d < prox || abre.some(([l, d0, d1]) => l === -1 && q.d > d0 && q.d < d1)) continue; prox = q.d + 32; const [x, y] = w(q, -lado + .1, 0); E.tronco(x, y, .11, .07, q.z, q.z + 8, 6, [190, 192, 190]); const [a, b] = w(q, -lado + 2.2, 0); tubo(E, [x, y, q.z + 7.9], [a, b, q.z + 8.3], .05, .05, [190, 192, 190]); E.caixa(a - .3, a + .3, b - .14, b + .14, q.z + 8.22, q.z + 8.36, BRANCO); }
+    prox = 14; for (const q of P) { if (q.d < prox || abre.some(([l, d0, d1]) => l === -1 && q.d > d0 && q.d < d1)) continue; prox = q.d + 32; const [x, y] = w(q, -lado + .1, 0); E.tronco(x, y, .11, .07, q.z, q.z + 8, 6, [190, 192, 190]); const [a, b] = w(q, -lado + 2.2, 0); tubo(E, [x, y, q.z + 7.9], [a, b, q.z + 8.3], .05, .05, [190, 192, 190]); E.caixa(a - .3, a + .3, b - .14, b + .14, q.z + 8.22, q.z + 8.36, BRANCO); lampadaEm(a, b, q.z + 8.25); }
     return P;
   };
   const sv = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };

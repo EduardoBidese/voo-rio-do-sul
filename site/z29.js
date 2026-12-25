@@ -295,7 +295,7 @@ function carro(G, chao, x, y, a, cor, rn) {
   const a0 = pic ? -.15 : -1.45, a1 = pic ? 1.15 : .95; O.frusto([a0, a1, -.77, .77], .88, [a0 + .28, a1 - .55, -.66, .66], 1.38, [30, 38, 46], VIDRO);
   O.caixa(a0 + .28, a1 - .55, -.66, .66, 1.38, 1.45, c);
   for (const u of [-1.3, 1.3]) O.caixa(u - .32, u + .32, -.89, .89, 0, .5, [28, 28, 30]);
-  G.junta(O);
+  G.junta(O.frio());
 }
 // depósito de pré-moldados (vigas e postes claros) e de toras
 function pilha(G, chao, [t, x0, y0, x1, y1, a, b]) {

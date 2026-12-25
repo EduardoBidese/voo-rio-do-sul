@@ -3,6 +3,7 @@
 // jul. e ago. de 2026) e imagem de satélite recente, só para olhar; nada deles está aqui. Letreiros são genéricos, pelo tipo de comércio.
 // Ilustrativo: posição exata de janelas, vitrines e portas, fundos e laterais sem foto, miudezas de telhado, árvores, pessoas, medidas da ponte.
 import * as THREE from './vendor/three.min.js';
+import { lampadaEm } from './lampadas.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { laje, carro, tubo } from './centro.js';
 import { foraCaminho } from './avenidas.js';
@@ -535,7 +536,7 @@ function* ponte(G, chao) {
   // pilares com travessa, ao longo de todo o vão
   for (const d of PILARES) { const b = chao(...pp(d, 0)) - 2.5; naEixo(G, d, 0, .55, 4.4, b, PZ(d) - 1.1, CONC); naEixo(G, d, 0, .9, 5.6, PZ(d) - 1.15, PZ(d) - .65, CONC); }
   // postes altos de iluminação
-  for (const d of [38, 92, 148]) { const u = d < KD ? U1 : U2, O = new Obra(...pp(d, 5.9), Math.atan2(u[1], u[0]), PZ(d)); O.tronco(0, 0, .13, .07, 0, 9, 6, [112, 130, 156], METAL); O.caixa(-.05, .05, -1.6, 0, 8.85, 8.95, [112, 130, 156], METAL); O.caixa(-.18, .18, -2.1, -1.55, 8.78, 8.9, [228, 228, 220]); G.junta(O); }
+  for (const d of [38, 92, 148]) { const u = d < KD ? U1 : U2, O = new Obra(...pp(d, 5.9), Math.atan2(u[1], u[0]), PZ(d)); O.tronco(0, 0, .13, .07, 0, 9, 6, [112, 130, 156], METAL); O.caixa(-.05, .05, -1.6, 0, 8.85, 8.95, [112, 130, 156], METAL); O.caixa(-.18, .18, -2.1, -1.55, 8.78, 8.9, [228, 228, 220]); G.junta(O); lampadaEm(...O.mundo(0, -1.85), PZ(d) + 8.8); }
 }
 
 // -------- praça, muros, terrenos, miudezas --------
