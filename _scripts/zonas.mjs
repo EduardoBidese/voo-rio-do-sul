@@ -112,11 +112,11 @@ for (const chave of chaves) {
 }
 // resumos para a página avisar quando o json ficar para trás
 const resumo = b => createHash('sha1').update(b).digest('hex').slice(0, 12), texto = n => readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n');
-const saida = JSON.stringify({ h: { predios: resumo(bin('predios.bin')), vias: resumo(texto('dados/vias.json')), m: Object.fromEntries(chaves.map(c => [c, resumo(texto(c + '.js'))])) }, z: zonas });
+const saida = JSON.stringify({ h: { predios: resumo(bin('predios.bin')), vias: resumo(texto('dados/vias.json')), m: Object.fromEntries(chaves.map(c => [c, resumo(texto(c + '.js'))])) }, n0: N0, z: zonas });
 const destino = new URL('dados/zonas.json', site);
 // as leves saem do zonas.json que está no disco: depois de gravá-lo, ou na conferência dele
 const leves = (...a) => spawnSync(process.execPath, [fileURLToPath(new URL('leves.mjs', import.meta.url)), ...a], { stdio: 'inherit' }).status;
-if (process.argv.includes('--check')) { let atual = ''; try { atual = readFileSync(destino, 'utf8'); } catch {} console.log(atual === saida ? 'zonas.json em dia' : 'zonas.json DESATUALIZADO: rode node _scripts/zonas.mjs'); process.exit(leves('--check') || (atual === saida ? 0 : 1)); }
+if (process.argv.includes('--check')) { let atual = ''; try { atual = readFileSync(destino, 'utf8'); } catch {} let n0App; try { n0App = JSON.parse(atual).n0; } catch {} console.log(n0App === N0 ? `n0 ${N0}: o mesmo no app (zonas.json) e no script` : `n0 DIFERENTE: app ${n0App}, predios_faltam.json ${N0}`); console.log(atual === saida ? 'zonas.json em dia' : 'zonas.json DESATUALIZADO: rode node _scripts/zonas.mjs'); process.exit(leves('--check') || (atual === saida ? 0 : 1)); }
 writeFileSync(destino, saida);
 console.log(zonas.length, 'zonas,', saida.length, 'bytes');
 process.exit(leves());

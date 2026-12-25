@@ -131,7 +131,15 @@ def corrige(x, y, h, r, cor):
     if len(novas):              # a tabela é de coordenadas: quem cair em pista, prédio ou água depois de um acerto de contorno não entra
         X, Y = novas[:, 0], novas[:, 1]; novas = novas[(folga(X, Y) >= .8) & (parede(X, Y) >= 1) & (amostra(A, X, Y) < 0)]
     conta["novas"] = np.ones(len(novas), bool); k = ~sai
-    return np.r_[x[k], novas[:, 0]], np.r_[y[k], novas[:, 1]], np.r_[h[k], novas[:, 2]], np.r_[r[k], novas[:, 3]], np.r_[cor[k], novas[:, 4:].astype(np.uint8)], conta
+    X, Y, H, Rc, C = np.r_[x[k], novas[:, 0]], np.r_[y[k], novas[:, 1]], np.r_[h[k], novas[:, 2]], np.r_[r[k], novas[:, 3]], np.r_[cor[k], novas[:, 4:].astype(np.uint8)]
+    # nenhuma copa dentro das construções acrescentadas pela ortofoto de 2022 (predios_faltam.json): a copa encolhe até a parede, ou a árvore sai
+    f = Path(__file__).with_name("predios_faltam.json"); casas = [shapely.Polygon(p["c"]) for p in json.loads(f.read_text(encoding="utf8"))["p"]] if f.exists() else []
+    perto = np.full(len(X), 99.)
+    if casas:
+        pt = shapely.points(X, Y); i, j = shapely.STRtree(casas).query(pt, predicate="dwithin", distance=10); np.minimum.at(perto, i, shapely.distance(pt[i], np.array(casas, object)[j]))
+    entra = perto < Rc + .2; fica = ~(entra & (perto < 1.2)); conta["copa_encolhe"] = entra & fica; conta["copa_sai"] = ~fica
+    Rc = np.where(entra, np.maximum(perto - .2, 0), Rc)
+    return X[fica], Y[fica], H[fica], Rc[fica], C[fica], conta
 
 if __name__ == "__main__":
     import subprocess; sys.exit(subprocess.call([sys.executable, "-X", "utf8", str(AQUI / "_scripts" / "exportar.py"), "arvores"]))
