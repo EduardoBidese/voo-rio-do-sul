@@ -39,7 +39,7 @@ function poligonos(O) {
   const l = []; let u = null;
   const v = i => [O.p[i * 3], O.p[i * 3 + 1], O.p[i * 3 + 2]], igual = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-3;
   for (let i = 0; i < O.p.length / 3; i += 3) {
-    const a = v(i), b = v(i + 1), c = v(i + 2), cor = [O.k[i * 4], O.k[i * 4 + 1], O.k[i * 4 + 2]], m = O.k[i * 4 + 3], n = [O.n[i * 4], O.n[i * 4 + 1], O.n[i * 4 + 2]];
+    const a = v(i), b = v(i + 1), c = v(i + 2), cor = [O.k[i * 4], O.k[i * 4 + 1], O.k[i * 4 + 2]], m = O.k[i * 4 + 3] & 127, n = [O.n[i * 4], O.n[i * 4 + 1], O.n[i * 4 + 2]];
     if (u && u.m === m && u.cor.join() === cor.join() && u.nn.join() === n.join() && igual(u.w[0], a) && igual(u.w.at(-1), b)) u.w.push(c);
     else l.push(u = { w: [a, b, c], cor, m, nn: n });
   }
@@ -215,6 +215,7 @@ for (const z of validas) {
   // cada coluna em diferença para o anterior, byte alto e baixo separados: comprime bem melhor
   const plano = col => { const n = col.length, b = Buffer.alloc(n * 2); let a = 0; col.forEach((v, i) => { const d = (v - a) & 65535; a = v; b[i] = d >> 8; b[n + i] = d & 255; }); return b; };
   const verts = pol.flatMap(p => p.w), jan = pol.filter(p => p.estilo).flatMap(p => p.jan), grampo = v => Math.max(-32768, Math.min(32767, Math.round(v * 256)));
+  for (const p of pol) if (!p.estilo && p.m > 6) throw new Error(id + ': material ' + p.m + ' não cabe no formato (acima de 6 é fachada com desenho)');
   const texto = Buffer.from(JSON.stringify(colisao)), nv = verts.length;
   const partes = [Buffer.from(new Int32Array([cx, cz, y0, pol.length, nv, T.length, par.length, texto.length]).buffer),
     Buffer.from(pol.map(p => p.w.length)), ...[0, 1, 2].map(i => Buffer.from(pol.map(p => p.cor[i]))), Buffer.from(pol.map(p => p.estilo ? 7 + qual(p) : p.m)),
