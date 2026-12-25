@@ -631,6 +631,8 @@ if "predios" in fazer:
 
 if "arvores" in fazer:
     t = np.load(FONTE / "v2" / "arvores2.npz"); x, y = t["x"], t["y"]; ok = (abs(x) < R - 4) & (abs(y) < R - 4); x, y, h, r, cor = x[ok], y[ok], t["h"][ok], t["r"][ok], t["cor"][ok]
+    import arvores; x, y, h, r, cor, conta = arvores.corrige(x, y, h, r, cor); print("árvores corrigidas:", {k: int(v.sum()) for k, v in conta.items()})     # água, pista, prédio, sombra de torre
+    (D / "malha" / "sem_arvore.json").write_text("[]", encoding="utf8")     # nenhuma na pista; o passo malha refaz a lista se as ruas mudarem
     qd = ((y + R) // 200).astype(int) * 52 + ((x + R) // 200).astype(int); o = np.lexsort((x, qd)); x, y, h, r, cor, qd = x[o], y[o], h[o], r[o], cor[o], qd[o]
     ini = np.searchsorted(qd, np.arange(2705)).astype(np.uint32); grava("arvores.bin", np.array([len(x)], np.uint32), ini, planos(np.round((x + R) * 6)[None]), planos(np.round((y + R) * 6)[None]), np.round(np.clip(h, 0, 50) * 5).astype(np.uint8), np.round(r * 30).astype(np.uint8), cor[:, 0], cor[:, 1], cor[:, 2]); print("árvores", len(x))
 
