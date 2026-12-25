@@ -170,7 +170,7 @@ function casa(G, p, chao, rn, L) {
   const T = cobre(G, p, topo, p.tel, tipo === 'c', TELHA, p.n === 174 ? 4.2 : 3.3, p.n === 174 ? .55 : .34, frente);
   if (T) {
     if (M('K')) for (const s of [-.3, .3]) chaminé(G, T.c, topo - .2, s);
-    if (tipo !== 'c' && frente.L > 4 && !estimada) { const { w } = frente, u = frente.L / 2; if (M('N')) { w.disco(u, topo + .5, .5, .09, [40, 70, 140], TINTA, 10); w.disco(u, topo + .5, .26, .1, [220, 190, 60], TINTA, 8); } }
+    if (tipo !== 'c' && frente.L > 4 && !estimada) { const { w } = frente, u = frente.L / 2; }
     if (!estimada && T.c.L > 9 && rn() < .35) chaminé(G, T.c, topo - .9, .24);
   }
 }

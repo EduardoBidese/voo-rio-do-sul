@@ -169,7 +169,7 @@ function mercado(G, p, chao, placas) {          // Mercado Público Flávio Jos�
   const w = e > 0 ? O.par(L, -W, 0, 1) : O.par(-L, W, 0, -1); w.placa(0, 2 * W, 2.5, H, .045, TABUA); w.placa(W - 2, W + 2, -.1, 2.5, .08, ESC); w.empena(W - 3.2, W + 3.2, 3.3, 1.5, .02, .25, MADEIRA);
   G.junta(O); return base + H + 3;
 }
-function baiki(G, p, chao, placas) {            // loja de roupas na rótula: base escura, vitrine alta e platibanda azul-acinzentada que contorna o prédio
+function lojaRotula(G, p, chao, placas) {            // loja de roupas na rótula: base escura, vitrine alta e platibanda azul-acinzentada que contorna o prédio
   const r = p[7], base = chao(...meio(r)) + .2, zm = Math.min(...r.map(q => chao(...q))), AZ = [58, 92, 138], AZ2 = [46, 72, 112], m = meio(r);
   const fora = d => r.map(([x, y]) => { const l = Math.hypot(x - m[0], y - m[1]) || 1; return [x + (x - m[0]) / l * d, y + (y - m[1]) / l * d]; });
   paredes(G, r, zm - 1.5, base + 2.6, AZ2);
@@ -297,7 +297,7 @@ function lojaRosa(G, p, chao, rn, placas) {
   const t = predio(G, p, chao, rn, placas), r = p[7], [q, ux, uy, L] = frenteDe(r, p[5]), w = G.par(q[0], q[1], ux, uy), base = chao(...meio(r));
   w.placa(0, L * .36, base - .3, base + 2.55, .09, [196, 46, 96]); w.placa(.6, L * .36 - .6, base + .3, base + 2.2, .11, VID, VIDRO); return t;
 }
-const ESPECIAL = { 12285: rustico, 12273: verde, 12272: mercadoAzul, 16900: doisTons, 12375: lojaRosa, 12309: ginasio, 16836: mercado, 17204: baiki, 17206: chale, 12299: torre, 12300: torre, 12144: educacao, 12317: cac, 12311: cac, 17215: pousada, 16892: redondo, 16823: igreja, 16811: bar };
+const ESPECIAL = { 12285: rustico, 12273: verde, 12272: mercadoAzul, 16900: doisTons, 12375: lojaRosa, 12309: ginasio, 16836: mercado, 17204: lojaRotula, 17206: chale, 12299: torre, 12300: torre, 12144: educacao, 12317: cac, 12311: cac, 17215: pousada, 16892: redondo, 16823: igreja, 16811: bar };
 // letreiros sobre prédios comuns: índice -> [placa, largura]
 const NOMES = { 12143: [12, 9], 12260: [14, 4.5] };
 

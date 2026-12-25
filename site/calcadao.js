@@ -1,8 +1,6 @@
 // Calçadão Osny Gonçalves: piso de pedra com desenho, mobiliário, fachadas dos dois lados, placas e gente.
 // Traçado do OSM; linhas de fachada e telhados pela ortofoto e por imagem de satélite recente (só referência). Fotos, só para olhar (nenhuma no site):
-// Street View 2018/2019 (piso, bancos redondos, postes, esquina sul), google.com/maps/@-27.2172044,-49.6451766,3a,90y,170h,95t/data=!3m4!1e1!3m2!1sYuiVoUmMcA-NnXUWdHGvnA!2e0
-// e .../@-27.2168822,-49.6451987,3a,75y,354h,85t/data=!3m4!1e1!3m2!1sW6qGwNuoelQ2WBz-i5D5Uw!2e0 (bicicletário, deque); foto de 2017 no Google Maps do calçadão (canteiro e palmeiras);
-// anúncio cifra.imb.br/sala-comercial-aluguel-166m2-calcadao-osny-goncalves-bella-park-sala-19-centro-rio-do-sul (loja de arcos e galeria de pilares pretos).
+// Street View de 2018/2019 e fotos públicas (piso, bancos redondos, postes, bicicletário, deque, canteiro, palmeiras, loja de arcos e galeria de pilares pretos).
 // Janelas, letreiros (genéricos), mesas, pilaretes, piso tátil, posição exata dos móveis e pessoas são ilustrativos; alturas estimadas pelas fotos.
 import * as THREE from './vendor/three.min.js';
 import { Obra, VIDRO, METAL, TELHA, TINTA, PISO, GRAMA } from './marcos.js';

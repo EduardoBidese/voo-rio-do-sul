@@ -1,7 +1,7 @@
 // Jardim América, em volta da Unidade Urbana: prédios um a um sobre o contorno e a altura do levantamento (os mesmos do prédio genérico), cor de telhado tirada da ortofoto,
 // ruas, quadras e campos, praça, calçadas e pessoas. Fachadas, muros, árvores, pontos de ônibus e pessoas são ilustrativos; nomes de ruas e prédios públicos são do OpenStreetMap.
-// Residencial Alexandre: 4 andares estimados (o levantamento de 2012 é anterior ao prédio).
-// Onde a imagem de satélite recente (só consultada, nada dela está aqui) difere de 2012: Maggiore virou um volume (contorno e 8 andares estimados), Arena Tite coberta, campo da Arena Duda e estacionamentos novos.
+// Um residencial novo: 4 andares estimados (o levantamento de 2012 é anterior ao prédio).
+// Onde a imagem de satélite recente (só consultada, nada dela está aqui) difere de 2012: um prédio virou um volume (contorno e 8 andares estimados), uma quadra foi coberta, e há um campo e estacionamentos novos.
 // Dividido em três zonas (oeste, centro, leste) pelos eixos das ruas Abraham Lincoln e Duque de Caxias, para caber no limite de detalhe do celular:
 // america_oeste.js, america_centro.js e america_leste.js chamam criaAmerica(0, 1, 2). Cada prédio, árvore, pessoa ou pintura vai inteiro para uma delas.
 // As linhas "const D" e "const DIV" e os três arquivos das zonas são gerados por cache/bairros/america/gen.py (não editar à mão; rodar de novo se mexer aqui).
