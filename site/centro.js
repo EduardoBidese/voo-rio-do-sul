@@ -2,6 +2,7 @@
 // Mesmo sistema de marcos.js: cada obra tem eixo próprio, em metros. Pinturas de rua são feitas em canvas a partir de dados/vias.json.
 import * as THREE from './vendor/three.min.js';
 import { lampadaEm } from './lampadas.js';
+import { POSTES_CADASTRO } from './postes_cadastro.js';
 import { pintaParque } from './parque.js';
 import { pintaSede } from './sede.js';
 import { pintaTunel, naFila, livreTunel } from './tunel.js';
@@ -281,11 +282,13 @@ export function montaRuas({ vias, cena, chao, remendo, topoPredio, aniso, lado, 
       vec2 b = smoothstep(vec2(0.), vec2(.06), q) * smoothstep(vec2(0.), vec2(.06), 1. - q); t.rgb *= .84 + .22 * ru2(vWP.xz * .28) + .10 * ru2(vWP.xz * 1.9) + pt * .16 * (h21(floor(vWP.xz * 18.)) - .5); diffuseColor = vec4(t.rgb, t.a * b.x * b.y * (1. - smoothstep(420., 640., dC)));` });
     const ma = new THREE.Mesh(ge, mt); ma.receiveShadow = true; ma.renderOrder = nome === 'quadras' ? .6 : nome === 'tunel' ? .55 : .5; ma.matrixAutoUpdate = false; ma.visible = false; cena.add(ma); tapetes.push({ ma, tx, cx, cy, m });
     // carros estacionados e postes, só onde cabe
+    const cad = POSTES_CADASTRO[nome];      // onde há lista da camada pública, o site não inventa poste
     const sombras = [], O = new Obra(0, 0, 0, 0), livre = (x, y, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => topoPredio(x + a, y + b) < -1e8), postos = []; let nc = 0;
     for (const w of carros) { if (w[0] === 'service' || w[0].includes('link') || w[0].startsWith('trunk') || w[1] < 6) continue; const p = pts(w); let falta = 8, sp = 14; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, ang = Math.atan2(uy, ux);
       for (let s = falta; s < l; s += 5.6) { for (const e of [-1, 1]) { const x = a[0] + ux * s - uy * e * (w[1] / 2 - 1.05), y = a[1] + uy * s + ux * e * (w[1] / 2 - 1.05); if (Math.abs(x - cx) > m * .93 || Math.abs(y - cy) > m * .93 || rn() > (nome === 'centro' ? .62 : nome === 'sede' ? .03 : .3) * (toque ? .7 : 1) || pertoCruz(x, y, 13) || naFila(x, y) || semCarro(x, y) || !livre(x, y, 1.6)) continue; const rumo = ang + (e > 0 && !w[3] ? Math.PI : 0); carro(O, x, y, rumo, chao(x, y) + .03); nc++;
         if (toque) sombraCarro(sombras, chao, x, y, rumo); } } falta = Math.max(3, 5.6 - (l - falta) % 5.6);
-      for (; sp < l; sp += 33) { const x = a[0] + ux * sp - uy * (w[1] / 2 + .6), y = a[1] + uy * sp + ux * (w[1] / 2 + .6); if (Math.abs(x - cx) > m || Math.abs(y - cy) > m || pertoCruz(x, y, 6) || naFila(x, y, 3.6) || semCarro(x, y) || livreTunel(x, y) || Math.hypot(x + 60, y + 218) < 26 || !livre(x, y, .5) || postos.some(q => Math.hypot(q[0] - x, q[1] - y) < 18)) continue; postos.push([x, y]); poste(O, x, y, ang - Math.PI / 2, chao(x, y)); } sp -= l; } }
+      for (; sp < l && !cad; sp += 33) { const x = a[0] + ux * sp - uy * (w[1] / 2 + .6), y = a[1] + uy * sp + ux * (w[1] / 2 + .6); if (Math.abs(x - cx) > m || Math.abs(y - cy) > m || pertoCruz(x, y, 6) || naFila(x, y, 3.6) || semCarro(x, y) || livreTunel(x, y) || Math.hypot(x + 60, y + 218) < 26 || !livre(x, y, .5) || postos.some(q => Math.hypot(q[0] - x, q[1] - y) < 18)) continue; postos.push([x, y]); poste(O, x, y, ang - Math.PI / 2, chao(x, y)); } sp -= l; } }
+    for (const [x, y, a] of cad || []) if (livre(x, y, .25)) { postos.push([x, y]); poste(O, x, y, a, chao(x, y)); }
     if (O.p.length) { const ob = O.malha(matObj); if (toque) ob.castShadow = false; cena.add(ob); } /* no celular os carros e postes não projetam sombra: seriam desenhados duas vezes */ if (sombras.length) cena.add(malhaSombra(sombras)); (window.ruas3d ||= {})[nome] = [nc, postos.length, O.p.length / 9];
   }
 }

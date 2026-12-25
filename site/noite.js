@@ -39,6 +39,8 @@ const COM_CHAO = new Set(['chao', 'malha-chao', 'tapete']);
 const COM_REALCE = new Set(['marco', 'rua3d', 'malha-ponte', 'quadras-fosco']);
 // marcos com um banho de luz quente: [x, y, raio] (Catedral, prefeitura, ponte, elevado)
 const MARCOS = [[745, -869, 62], [519, -979, 40], [462, -1205, 85], [230, -349, 105, .6]];   // x, y, raio e força (a borda do elevado, forte, vira faixa de neon)
+// ILUSTRAÇÃO, sem cadastro: claridade baixa nas paredes da Sede e do colégio, como luz de fachada [x, y do mapa, raio]
+const FACHADAS = [[-947, 2580, 115], [2245, 140, 80]];
 const TABULEIROS = [[[[474, -1192], [441.8, -1222.9], [328.3, -1305.7]], 6.2, 3.6, 5.7]];   // ponte: pista, meia largura, faixa de altura (o elevado é 'rua3d')
 const LUZ = 'smoothstep(.35, .92, uNoite)';
 const QUENTE = `vec3 quente(float h){ return h > .93 ? vec3(.60,.72,.95) : mix(vec3(1.,.46,.13), vec3(1.,.72,.36), fract(h * 7.31)); }`;
@@ -53,6 +55,9 @@ export function extraNoite(chave, luz, pos) {
   const poca = canal => `float p = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).${canal}; outgoingLight += (diffuseColor.rgb * 2.4 + .012) * vec3(1., .62, .26) * p * ${LUZ}`;
   if (COM_POCA.has(chave)) fLuz += `
     { ${poca(COM_CHAO.has(chave) ? 'g' : 'r')}${chave === 'chao' ? ' * (1. - gAgua)' : ''}${chave === 'rua3d' ? DEITADA : ''}; }`;
+  if (chave === 'marco') fLuz += `       // fachadas (só face em pé)
+    { float f = 0.; ${FACHADAS.map(([x, y, r]) => `f = max(f, smoothstep(${r}., ${(r * .8).toFixed(1)}, distance(vWP.xz, vec2(${x}., ${-y}.))));`).join(' ')}
+      if (f > 0. && abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)) < .5) outgoingLight += diffuseColor.rgb * vec3(1., .7, .4) * .32 * f * ${LUZ}; }`;
   // tabuleiro da ponte (obra, material 'marco'): só a face de cima, na largura e na altura da pista
   if (chave === 'marco') fLuz += `
     { float em = 0.; ${TABULEIROS.map(([P, meia, y0, y1]) => `if (vWP.y > ${y0.toFixed(1)} && vWP.y < ${y1.toFixed(1)}) { ${P.slice(1).map(([x, y], i) => `{ vec2 a = vec2(${P[i][0].toFixed(1)}, ${(-P[i][1]).toFixed(1)}), u = vec2(${x.toFixed(1)}, ${(-y).toFixed(1)}) - a; em = max(em, step(length(vWP.xz - a - u * clamp(dot(vWP.xz - a, u) / dot(u, u), 0., 1.)), ${meia.toFixed(1)})); }`).join(' ')} }`).join(' ')}
@@ -154,9 +159,10 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
   }
   function pinta() {
     ox = cam.position.x - LADO / 2; oz = cam.position.z - LADO / 2; const k = PX / LADO, r = 11 * k;
-    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, PX, PX); g.globalCompositeOperation = 'lighter';
-    for (const [x, y, z] of lampadas) { const px = (x - ox) * k, py = (-y - oz) * k; if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(z - chao(x, y) > 11 ? alta : bola, px - r, py - r, 2 * r, 2 * r); }
-    tx.needsUpdate = true; uNoite.uPocasR.value.set(ox, oz, 1 / LADO);
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, PX, PX); g.globalCompositeOperation = 'lighten';      // postes juntos não somam e onde são muitos cada um rende menos: a praça estourava
+    const casa = ([x, y]) => Math.floor(x / 12) * 4096 + Math.floor(y / 12), juntos = new Map(); for (const l of lampadas) juntos.set(casa(l), (juntos.get(casa(l)) || 0) + 1);
+    for (const l of lampadas) { const [x, y, z] = l, px = (x - ox) * k, py = (-y - oz) * k; g.globalAlpha = Math.max(.45, 1 / (.7 + .3 * juntos.get(casa(l)))); if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(z - chao(x, y) > 11 ? alta : bola, px - r, py - r, 2 * r, 2 * r); }
+    g.globalAlpha = 1; tx.needsUpdate = true; uNoite.uPocasR.value.set(ox, oz, 1 / LADO);
   }
   function postesNovos() {
     const m = postes(), v = m ? m.instanceMatrix.version : 0, n = m ? m.count : 0;
