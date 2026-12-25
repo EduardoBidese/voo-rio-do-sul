@@ -52,7 +52,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     const m = remendo(new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 'malha-chao', u, {
       vCab: 'attribute float aM; flat varying float vM;', vPos: 'vM = aM;',
       fCab: 'uniform sampler2D uP; uniform vec3 uA; flat varying float vM;',
-      // textura de dois canais: R = asfalto, G = calçada; o limiar em .5 deixa a borda nítida. Terra e pedra são geometria (vM 4 e 5).
+      // textura de dois canais: R = asfalto, G = calçada; o limiar em .5 deixa a borda nítida. Terra e pedra são geometria (vM 4 e 5), e o asfalto por cima da pedra nos encontros também (6).
       fCor: `
         float dC = distance(vWP, cameraPosition), some = 1. - smoothstep(${Q.some[0]}., ${Q.some[1]}., dC), pt = 1. - smoothstep(20., 140., dC); if (some <= 0.) discard;
         vec3 cor; float alfa = 1.;
@@ -61,7 +61,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
           float asf = smoothstep(.5 - fw.r, .5 + fw.r, t.r), cal = smoothstep(.5 - fw.g, .5 + fw.g, t.g);
           alfa = max(asf, cal); if (alfa < .02) discard;
           cor = mix(vec3(.431, .427, .416), vec3(.667, .647, .608), cal * (1. - asf));
-        } else cor = vM < 1.5 ? vec3(.88, .71, .235) : vM < 2.5 ? vec3(.914, .906, .875) : vM < 3.5 ? vec3(.60, .34, .27) : vM < 4.5 ? vec3(.616, .541, .424) : vec3(.553, .529, .486);
+        } else cor = vM < 1.5 ? vec3(.88, .71, .235) : vM < 2.5 ? vec3(.914, .906, .875) : vM < 3.5 ? vec3(.60, .34, .27) : vM < 4.5 ? vec3(.616, .541, .424) : vM < 5.5 ? vec3(.553, .529, .486) : vec3(.431, .427, .416);
         cor = pow(cor, vec3(2.2)) * (.84 + .22 * ru2(vWP.xz * .28) + .10 * ru2(vWP.xz * 1.9) + pt * .16 * (h21(floor(vWP.xz * 18.)) - .5));
         diffuseColor = vec4(cor, alfa * some);` });
     m.userData.u = u; return m;
@@ -197,6 +197,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     return {
       nomes: d.n, ways, S, reais: !!d.pr, postes: grupos(d.p || [], 3, (x, y, g) => ({ x: X(x), y: Y(y), a: g * RAD })),
       esquinas: d.e.map(([x, y, ...r]) => ({ x: X(x), y: Y(y), r: grupos(r, 2, (n, g) => [n, g * RAD]) })),
+      remendos: (d.r || []).map(([t, ...c]) => [t, grupos(c, 2, (x, y) => [X(x), Y(y)])]),
       juntas: grupos(d.j, 3, (x, y, r) => [X(x), Y(y), r / 10]),
       sinais: grupos(d.s, 5, (x, y, g, m, t) => ({ ...ponto(x, y, g, m), t })),
       faixas: grupos(d.f, 6, (x, y, g, m, mesa) => ({ ...ponto(x, y, g, m), mesa })),
@@ -247,6 +248,10 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     }
     yield; marco = performance.now();
     for (const junta of ['source-over', 'lighter']) for (const l of camadas.values()) if (l.junta === junta) { g.globalCompositeOperation = junta; g.strokeStyle = l.cor; g.lineWidth = l.larg; g.stroke(l.p); }
+    // a calçada não atravessa a boca da rua de terra, e o pavimento que acaba nela não deixa a ponta redonda por cima
+    const bocas = new Map(); for (const [a, b, w] of terras) if (w.piso === 2) { let p = bocas.get(w.w); if (!p) bocas.set(w.w, p = new Path2D()); p.moveTo(...a); p.lineTo(...b); }
+    g.globalCompositeOperation = 'multiply'; g.strokeStyle = '#ff00ff'; g.lineCap = 'butt'; for (const [l, p] of bocas) { g.lineWidth = l; g.stroke(p); } g.lineCap = 'round';
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.beginPath(); for (const [t, p] of D.remendos) if (t === 9) { p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); } g.fill();
     // cabeceira de ponte: a ponte não é pintada, então a rua termina reta ali, sem a ponta redonda com calçada
     g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000';
     const pontas = D.ways.filter(w => w.ar).flatMap(w => [w.p[0], w.p.at(-1)]);
@@ -285,7 +290,6 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     const vert = (x, y, z, m) => { const nx = (chao(x + 8, y) - chao(x - 8, y)) / 16, ny = (chao(x, y + 8) - chao(x, y - 8)) / 16, l = Math.hypot(nx, ny, 1); P.push(x - x0, z, -(y - y0)); N.push(-nx / l, 1 / l, ny / l); M.push(m); };
     /** os dois triângulos do relevo na célula (x, y): pontos anti-horários, alturas e plano */
     const celula = (x, y, sobe) => { const a = chao(x, y) + sobe, b = chao(x + 8, y) + sobe, c = chao(x, y + 8) + sobe, d = chao(x + 8, y + 8) + sobe; return [{ p: [[x, y], [x + 8, y], [x + 8, y + 8]], z: [a, b, d], a, nx: (b - a) / 8, ny: (d - b) / 8 }, { p: [[x, y], [x + 8, y + 8], [x, y + 8]], z: [a, d, c], a, nx: (d - c) / 8, ny: (c - a) / 8 }]; };
-    for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) { if (celulas[j * 50 + i]) for (const t of celula(x0 + i * 8, y0 + j * 8, .02)) for (let n = 0; n < 3; n++) vert(t.p[n][0], t.p[n][1], t.z[n], 0); if (i === 49 && cansou()) { yield; marco = performance.now(); } }
     const corta = (pol, a, b) => { const o = []; for (let i = 0; i < pol.length; i++) { const p = pol[i], q = pol[(i + 1) % pol.length], dp = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), dq = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]); if (dp >= 0) o.push(p); if (dp * dq < 0) { const t = dp / (dp - dq); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; };
     /** quadrilátero convexo no chão, no sentido anti-horário */
     function pinta(q, m) {
@@ -300,6 +304,18 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     }
     /** retângulo no eixo (u = ao longo, v = para a esquerda) a partir de (x, y) com direção (ux, uy) */
     const noEixo = (x, y, ux, uy, u0, u1, v0, v1, m, torto = 0) => pinta([[u0, v0], [u1, v0], [u1 + torto, v1], [u0 + torto, v1]].map(([u, v]) => [x + ux * u - uy * v, y + uy * u + ux * v]), m);
+    // a ordem é a da pintura: terra, chão pavimentado (que a cobre), pedra e os remendos dos encontros (a rua principal por cima, a secundária acaba na borda dela: _scripts/encontros.py)
+    const remenda = (...tipos) => { for (const [t, p] of D.remendos) if (tipos.includes(t)) { const x = p.reduce((s, q) => s + q[0], 0) / p.length, y = p.reduce((s, q) => s + q[1], 0) / p.length; if (!emArea(x, y, .9) && !noPredio(x, y)) pinta(p, t === 7 ? 4 : t); } };
+    function* trechos(piso) {      // retângulos com um pouco de sobra nas emendas
+      for (const [a, b, w] of terras) {
+        if (w.piso !== piso) continue; if (cansou()) { yield; marco = performance.now(); }
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (!dentro(mx, my) || emArea(mx, my, .9)) continue;
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; noEixo(a[0], a[1], ux, uy, -.4, l + .4, -w.w / 2, w.w / 2, piso === 2 ? 4 : 5);
+      }
+    }
+    yield* trechos(2); remenda(4);
+    for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) { if (celulas[j * 50 + i]) for (const t of celula(x0 + i * 8, y0 + j * 8, .02)) for (let n = 0; n < 3; n++) vert(t.p[n][0], t.p[n][1], t.z[n], 0); if (i === 49 && cansou()) { yield; marco = performance.now(); } }
+    yield* trechos(1); remenda(5); remenda(6, 7);
     const onde = [];       // faixas pintadas aqui (sem linha de eixo nem carro em cima)
     for (const f of D.faixas) {
       if (cansou()) { yield; marco = performance.now(); }
@@ -314,22 +330,17 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       if (l.mesa) noEixo(l.x, l.y, ux, uy, -2, 2, -l.m, l.m, 3);
       else for (let v = -l.m; v < l.m - .5; v += 1.1) noEixo(l.x, l.y, ux, uy, -.8, .2, v, v + .55, 1, .6);
     }
-    // terra e pedra: retângulos por trecho, com um pouco de sobra nas emendas. A terra é desenhada antes do chão pavimentado (ver o índice), que a cobre nos encontros.
-    const terra0 = M.length; let terra1 = terra0; terras.sort((a, b) => b[2].piso - a[2].piso);
-    for (const [a, b, w] of terras) {
-      if (cansou()) { yield; marco = performance.now(); }
-      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (!dentro(mx, my) || emArea(mx, my, .9)) continue;
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; noEixo(a[0], a[1], ux, uy, -.4, l + .4, -w.w / 2, w.w / 2, w.piso === 2 ? 4 : 5); if (w.piso === 2) terra1 = M.length;
-    }
     for (const s of D.sinais) if (s.t === 1 && dentro(s.x, s.y) && !emArea(s.x, s.y, .93)) noEixo(s.x, s.y, Math.cos(s.a), Math.sin(s.a), -.2, .2, -s.m + .2, -.15, 2);      // linha de retenção na mão de quem para
     yield; marco = performance.now();
+    /** dentro da pista de uma rua que cruza esta: ali não passa linha de eixo, mesmo sem nó de cruzamento perto */
+    const noutra = (x, y, ux, uy) => (grade.get(Math.floor(x / 20) * 4096 + Math.floor(y / 20)) || []).some(s => { if (s.w.ar || s.w.w < 4 || Math.abs(s.ux * ux + s.uy * uy) > .8) return false; const t = (x - s.ax) * s.ux + (y - s.ay) * s.uy; return t > 0 && t < s.l && Math.abs((y - s.ay) * s.ux - (x - s.ax) * s.uy) < s.w.w / 2 - .3; });
     for (const w of D.ways) {
       if (cansou()) { yield; marco = performance.now(); }
       const trunk = w.t.startsWith('trunk'); if (w.ar || w.w < 7 || w.piso) continue;
       const dupla = !w.mao && (trunk || w.t === 'primary' || w.t === 'secondary'); let ac = 0;
       for (let i = 0; i + 1 < w.p.length; i++) {
         const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
-        const cabe = (s, e) => { const x = a[0] + ux * (s + e) / 2, y = a[1] + uy * (s + e) / 2; return dentro(x, y) && !emArea(x, y, .9) && !pertoJunta(x, y, 1.5) && !perto(onde, x, y, 3.6) && !noPredio(x, y); };
+        const cabe = (s, e) => { const x = a[0] + ux * (s + e) / 2, y = a[1] + uy * (s + e) / 2; return dentro(x, y) && !emArea(x, y, .9) && !pertoJunta(x, y, 1.5) && !perto(onde, x, y, 3.6) && !noutra(x, y, ux, uy) && !noPredio(x, y); };
         /** trechos [s, e] de `cheio` metros a cada `passo`, com a fase contada desde o começo da via */
         const trechos = (passo, cheio, f) => { for (let s = -(ac % passo); s < l; s += passo) { const s0 = Math.max(0, s), e = Math.min(l, s + cheio); if (e - s0 > .5 && cabe(s0, e)) f(s0, e); } };
         if (trunk) trechos(8, 8, (s, e) => { for (const v of [-w.w / 2 + .35, w.w / 2 - .5]) noEixo(a[0], a[1], ux, uy, s, e, v, v + .15, 2); });
@@ -340,7 +351,6 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     }
     if (P.length) {
       const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); ge.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(M), 1)); ge.computeBoundingSphere();
-      if (terra1 > terra0) { const ix = new Uint32Array(M.length); let n = 0; for (const [de, ate] of [[terra0, terra1], [0, terra0], [terra1, M.length]]) for (let i = de; i < ate; i++) ix[n++] = i; ge.setIndex(new THREE.BufferAttribute(ix, 1)); }
       const tx = new THREE.DataTexture(dois, Q.tex, Q.tex, THREE.RGFormat); tx.anisotropy = aniso; tx.generateMipmaps = true; tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.needsUpdate = true;
       const mt = matTapete(); mt.userData.u.uP.value = tx; mt.userData.u.uA.value.set(x0 - MARGEM, -(y0 - MARGEM + tam), tam);
       const ma = new THREE.Mesh(ge, mt); ma.position.set(x0, 0, -y0); ma.updateMatrix(); ma.matrixAutoUpdate = false; ma.receiveShadow = true; ma.renderOrder = .65; ma.userData.dono = B; B.chao = ma; B.tx = tx; if (alvo?.blocos?.includes(B.chave)) fila.unshift(ma); else fila.push(ma);
