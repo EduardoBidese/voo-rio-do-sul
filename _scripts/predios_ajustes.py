@@ -503,6 +503,13 @@ def chao(P):
     Z = (np.cumsum((a[0] << 8) | a[1], axis=1) & 65535) / 50 - 50; x, y = (P[:, 0] + 5200) / 8, (P[:, 1] + 5200) / 8; i, j = np.clip(x.astype(int), 0, m - 2), np.clip(y.astype(int), 0, m - 2); u, v = x - i, y - j
     return (Z[j, i] * (1 - u) + Z[j, i + 1] * u) * (1 - v) + (Z[j + 1, i] * (1 - u) + Z[j + 1, i + 1] * u) * v
 
+def alturas():
+    """{índice: altura em metros} de quem estava com a altura errada (predios_alturas.json, que traz {altura: [índices]}). A altura é a do campo `alt`:
+    do ponto mais baixo do terreno, menos 1 m enterrado, até o topo. O levantamento de 2012 media a copa das árvores onde a casa fica no meio da mata ou
+    foi construída depois dele. Onde uma parte do contorno media o telhado, vale ela; nas outras, a mediana dos prédios do mesmo porte longe das árvores."""
+    f = Path(__file__).resolve().parent / "predios_alturas.json"
+    return {i: float(h) for h, ids in json.loads(f.read_text(encoding="utf-8")).items() for i in ids}
+
 TETOS = {"barro": 1, "fibrocimento": 2, "metalico": 3, "laje": 4, "foto22": 5}      # a mesma ordem do app.js (montaPredios)
 
 def tetos(N):
@@ -532,6 +539,7 @@ def grava():
         z0, z1 = chao(antes), chao(P)      # quem andou leva a base para o chão do lugar novo, e o topo sobe ou desce com ele
         for k in np.where(np.add.reduceat(np.abs(P - antes).sum(1), off[:-1]) > .01)[0]:
             v = slice(off[k], off[k + 1]); d, h = z1[v].min() - z0[v].min(), z1[v].mean() - z0[v].mean(); base[k] += round(d * 50); alt[k] += round((h - d) * 100)
+    for k, h in alturas().items(): alt[k] = round(h * 100)
     fl = np.frombuffer(b, np.uint8, N, 8 + 2 * N) & 31 | tetos(N) << 5
     novo = b[:8 + 2 * N] + fl.astype(np.uint8).tobytes() + b[8 + 3 * N:8 + 4 * N] + planos(base) + planos(alt) + planos(px) + planos(py)
     if novo != b: f.write_bytes(gzip.compress(novo, 9, mtime=0)); print("predios.bin recortado")
