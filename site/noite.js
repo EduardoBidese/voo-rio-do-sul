@@ -69,7 +69,7 @@ export function extraNoite(chave, luz, pos) {
     fCab += QUENTE;
     fLuz += `
     if (vInf.x < .5 && gVidro > .02) {      // a mesma janela acende sempre: sorteio pelo vão, andar e tom do prédio
-      vec2 id = floor(vUVf); float h = h31(vec3(id, vInf.z + vInf.w * 7.)), terreo = step(7.5, vInf.y) * step(id.y, .5);
+      vec2 id = floor(vUVf); float h = h31(vec3(id, vInf.z + vInf.w * 7.)), terreo = step(7.5, mod(vInf.y, 16.)) * step(id.y, .5);
       float quota = uJanelas * mix(.30, .55, terreo), longe = smoothstep(.45, 1.3, max(fwidth(vUVf.x), fwidth(vUVf.y)));
       float acesa = mix(step(h, quota), quota, longe);       // de longe vale a média: não pisca
       outgoingLight = mix(outgoingLight, mix(quente(h31(vec3(id.yx, vInf.z + 3.))), vec3(.95,.56,.22), longe) * .92, clamp(gVidro * 1.25, 0., 1.) * acesa);

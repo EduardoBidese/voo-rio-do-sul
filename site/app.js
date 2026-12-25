@@ -316,14 +316,20 @@ function montaPredios(b) {
     // os de zona ficam à parte e com sorteio próprio, para não mudar a aparência dos outros
     const dono = DONOS.get(k), guardado = sem; if (dono || k >= N0) sem = k * 7919 + 1; if (dono) { let x = G.k.get(dono); if (!x) G.k.set(dono, x = []); G.x = x; } else G.x = G.base;
     const z0 = bs[k] / 50 - 50, Ht = al[k] / 100, zt = z0 + Ht, tel = fl[k] & 3, ex = fl[k] >> 2 & 1, uni = (fl[k] >> 3 & 3) - 1, teto = fl[k] >> 5, fh_ = an[k] / 10, nfl = Math.max(1, Math.round((Ht - 1) / fh_)), fh = Math.max(1.8, (Ht - 1) / nfl);
-    const est = uni >= 0 ? (uni === 1 ? 1 : 3) : ar > 1100 && nfl <= 3 ? 3 : Ht < 5.5 ? [0, 0, 2, 2, 0][rnd() * 5 | 0] : Ht > 13 && rnd() < .55 ? 1 : [0, 0, 2, 0, 2][rnd() * 5 | 0];
-    const ter = (nfl >= 2 && rnd() < .55) || (nfl === 1 && ar > 220 && rnd() < .3) ? 8 : 0, tom = uni >= 0 ? 10 : rnd() * 256 | 0, bw = uni >= 0 ? 3.7 : entre(2.9, 4.4);
+    let est = uni >= 0 ? (uni === 1 ? 1 : 3) : ar > 1100 && nfl <= 3 ? 3 : Ht < 5.5 ? [0, 0, 2, 2, 0][rnd() * 5 | 0] : Ht > 13 && rnd() < .55 ? 1 : [0, 0, 2, 0, 2][rnd() * 5 | 0];
+    let ter = (nfl >= 2 && rnd() < .55) || (nfl === 1 && ar > 220 && rnd() < .3) ? 8 : 0; const tom = uni >= 0 ? 10 : rnd() * 256 | 0, bw = uni >= 0 ? 3.7 : entre(2.9, 4.4);
+    // encosta: a parede desce até o chão mais baixo, mas os andares são só os da altura do levantamento (telhado menos o chão médio do contorno), contados
+    // do telhado para baixo; o que sobra embaixo é embasamento (bit 16 do estilo, no sombreador). piso = altura do 1º andar acima de z0; 1 no terreno plano
+    let piso = 1, na = nfl, fa = fh, emb = 0; {
+      let h = zt - r.reduce((t, p) => t + chao(p[0], p[1]), 0) / m;
+      if (k >= N0 && h > 3) { let alto = -1e9; r.forEach((p, i) => { const c = r[(i + 1) % m]; for (let t = 0; t < 1; t += .25) alto = Math.max(alto, chao(p[0] + (c[0] - p[0]) * t, p[1] + (c[1] - p[1]) * t)); }); if (Math.abs(zt - alto - 1.8) < .06) h = 3; }   // telhado erguido pelo predios_faltam.py: casa térrea
+      if (Ht - h >= 2.2 && h < 12) { piso = Ht - h; na = Math.max(1, Math.round(h / fh_)); fa = Math.max(1.8, h / na); emb = 16; if (na < 2 && ar <= 220) ter = 0; if (est === 1 && uni < 0) est = 0; } }
     // retângulo envolvente (para telhado de duas ou quatro águas)
     let ret = null; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < .5) continue; const u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; let p0 = 1e9, p1 = -1e9, q0 = 1e9, q1 = -1e9; for (const p of r) { const s = p[0] * u[0] + p[1] * u[1], t = -p[0] * u[1] + p[1] * u[0]; p0 = Math.min(p0, s); p1 = Math.max(p1, s); q0 = Math.min(q0, t); q1 = Math.max(q1, t); } const A = (p1 - p0) * (q1 - q0); if (!ret || A < ret.A) ret = { A, u, w: [-u[1], u[0]], p0, p1, q0, q1 }; }
     if (!ret) continue; if (ret.p1 - ret.p0 < ret.q1 - ret.q0) { const { u, w, p0, p1, q0, q1 } = ret; ret = { A: ret.A, u: w, w: [-u[0], -u[1]], p0: q0, p1: q1, q0: -p1, q1: -p0 }; }
     const larg = ret.q1 - ret.q0, comp = ret.p1 - ret.p0, aguas = tel === 1 && Ht < 12 && ar / ret.A > .7 && larg < 26, telha = teto > 0 && teto < 4, mureta = !aguas && !telha && tel !== 2 && ar > 30 && Ht > 3.2 ? .55 : 0;
-    const inf = [0, est | ter, tom, nfl], topoT = teto ? [0, 3, 7, 5, 2, 1][teto] : ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
-    let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -1 / fh, v1 = (Ht - 1 + mureta) / fh; const U = l < 1.6 ? .02 : nb, [sa, sc] = l < 1.6 ? [0, 0] : soloNaFace(chao, a, c, nx, ny, z0 + 1, fh);
+    const inf = [0, est | ter | emb, tom, na], topoT = teto ? [0, 3, 7, 5, 2, 1][teto] : ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
+    let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -piso / fa, v1 = (Ht - piso + mureta) / fa; const U = l < 1.6 ? .02 : nb, [sa, sc] = l < 1.6 ? [0, 0] : soloNaFace(chao, a, c, nx, ny, z0 + piso, fa);
       quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf, sa), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf, sc), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf, sc), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf, sa)); bay += nb; }
     // telhado pintado: rumo da queda no byte 3; na tampa plana, também a largura de cada par de águas (byte 1) e a posição no telhado (aUV), para o sombreador desenhar a queda
     const rumo = Math.round(Math.atan2(ret.w[1], ret.w[0]) / 6.283185 * 256) & 255, vaos = Math.max(1, Math.round(larg / 24)), queda = telha && !aguas && larg > 3 && ar / ret.A > .6, it = [topoT, 0, tom, rumo], itp = queda ? [topoT, Math.min(255, Math.round(larg / vaos * 4)), tom, rumo] : it;
@@ -393,24 +399,45 @@ vec3 teto(float tipo, float tom, vec2 p, vec4 i, vec3 w, float dC){
   }
   return c * (1. + .16 * medio * (1. - smoothstep(.12, .26, cume)));
 }`;
+// embasamento da casa em encosta, do piso do 1º andar (uv.y = 0) para baixo; s = o chão no meio do vão, em andares (negativo). Muro de reboco escurecido, concreto
+// ou bloco, com cinta no piso e, no muro alto, pilares e uma cinta por andar; numa parte dos vãos altos, garagem no chão ou janelinha de porão. Não é vidro: não acende
+const BASE_GLSL = `
+      vec3 embasamento(vec2 uv, float s, float tom, vec3 tinta, vec2 gx, vec2 gy) {
+        float y = -uv.y * 3., hb = -s * 3., x = fract(uv.x), px = max(length(vec2(gx.x, gy.x)), 1e-4), py = max(length(vec2(gx.y, gy.y)) * 3., 1e-4), q = fract(tom * .618), nivel = floor(-uv.y), yn = y - nivel * 3.;
+        float cinta = 1. - smoothstep(.2 - py, .2 + py, yn), sombra = (1. - smoothstep(.26, .26 + max(py, .16), yn)) * (1. - cinta), h = h21(vec2(floor(uv.x) + tom * 3., 5.));
+        vec3 cinza = vec3(.33, .32, .30), muro = tinta * .62;
+        if (q > .45) { muro = cinza * (.8 + .3 * fract(tom * .173));
+          if (q > .75) { vec2 b = vec2(uv.x * 9. + .5 * mod(floor(y / .2), 2.), y / .2), g = abs(fract(b) - .5); float perto = 1. - smoothstep(.12, .5, max(px * 9., py / .2)); muro *= 1. + perto * ((h21(floor(b) + tom) - .5) * .34 - .3 * step(.44, max(g.x, g.y))); } }
+        vec3 c = muro; float lado = min(x, 1. - x), alto = step(2.6, hb);
+        c = mix(c, cinza * 1.12, alto * (1. - smoothstep(.05 - px, .05 + px, lado)));
+        c = mix(c * (1. - .35 * sombra), mix(cinza * 1.25, tinta * .85, step(q, .45)), cinta * (nivel < .5 ? 1. : step(nivel * 3. + 1., hb)));
+        if (alto > .5) {
+          float f = uv.y - s + .03, tipo = fract(tom * .271);
+          if (h < .3 && tipo < .6) { if (f < .84) { vec3 k = vec3(x, max(f, .05), 4. * 4. + (tipo < .35 ? 1. : 2.)); vec3 t = pow(textureGrad(uF, k, gx, gy).rgb, vec3(2.2)), mm = textureGrad(uFM, k, gx, gy).rgb; c = mix(t * .9, muro, mm.g); } }
+          else if (h21(vec2(floor(uv.x) + tom * 3., 9. + nivel)) > .5 + .25 * nivel && nivel * 3. + 1.9 < hb) { vec2 d = abs(vec2(x - .5, yn - .95)) - vec2(.15, .27); float a = max(d.x * 3.6, d.y); c = mix(c, cinza * 1.5, 1. - smoothstep(.0, .02 + py, a - .06)); c = mix(c, vec3(.03, .035, .04), 1. - smoothstep(.0, .02 + py, a)); }
+        }
+        return c;
+      }`;
 function matPredio(u) {
   return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
     vCab: 'attribute vec2 aUV; attribute vec4 aInf; attribute float aSolo; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf; vSolo = aSolo * .03125;',
     fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
       const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
       ${TELHA_GLSL}
-      ${TETO_GLSL}`,
+      ${TETO_GLSL}
+      ${BASE_GLSL}`,
     fCor: `
       gVidro = 0.; gFoto = 0.; gQueda = vec2(0.); float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
       float suj = ru2(vWP.xz * .35 + vWP.y * .4) * .16 + .92; float dC = distance(vWP, cameraPosition);
       if (tipo < .5) {
-        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf), gs = vec2(dFdx(vSolo), dFdy(vSolo)), gu = vec2(gx.x, gy.x); float est = mod(vInf.y, 8.), ter = step(7.5, vInf.y);
+        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf), gs = vec2(dFdx(vSolo), dFdy(vSolo)), gu = vec2(gx.x, gy.x); float est = mod(vInf.y, 8.), ter = step(7.5, mod(vInf.y, 16.)), emb = step(15.5, vInf.y);
         if (andar >= 0. && vUVf.y < vInf.w) {
           // janela e barranco (site/assenta.js faz o mesmo na geometria): s = o chão no meio do vão, em fração do andar. A porta sobe até ele; a janela
           // fica com o peitoril logo acima, mais baixa; sem altura para ela, a parede fica lisa
           float s = vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x) - andar + .04;
-          float linha = andar < .5 && ter > .5 && s < .36 ? 4. : est; float col = est == 1. && linha < 4. ? floor(fract(tom * .37) * 4.) : floor(h21(vec2(vao + tom * 3., linha * 7. + (est == 3. ? 0. : tom))) * 4.);
-          float f = fract(vUVf.y);
+          bool alto = emb > .5 && andar < .5 && s < -.2;   // em cima do embasamento não há porta para a rua
+          float linha = andar < .5 && ter > .5 && s < .36 && !alto ? 4. : est; float col = est == 1. && linha < 4. ? floor(fract(tom * .37) * 4.) : floor(h21(vec2(vao + tom * 3., linha * 7. + (est == 3. ? 0. : tom))) * 4.);
+          float f = fract(vUVf.y); if (alto && linha == 2. && col == 1.) col = 0.;
           if (s > .06) {
             if (linha == 0. && col == 2. || linha == 2. && col == 1. && s > .3) col = 0.;
             float pe = linha == 0. ? .25 : linha == 1. ? .31 : linha == 2. ? .35 : col < 1.5 ? .62 : .24, k = 1.;
@@ -421,8 +448,8 @@ function matPredio(u) {
           vec3 uv = vec3(fract(vUVf.x), f, linha * 4. + col); vec3 t = pow(textureGrad(uF, uv, gx, gy).rgb, vec3(2.2)); vec3 mm = textureGrad(uFM, uv, gx, gy).rgb;
           c = mix(t, t * tinta * 1.28, mm.g); gVidro = mm.r;
           }
-        }
-        c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y));
+        } else if (emb > .5 && vUVf.y < 0.) c = embasamento(vUVf, vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x), tom, tinta, gx, gy);
+        c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y - emb * min(vSolo, 0.)));
       } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
       else if (tipo < 2.5) c = vec3(.40,.40,.385) * suj * (.8 + .4 * fract(tom * .173));
       else if (tipo < 3.5) c = teto(tipo, tom, vUVf, vInf, vWP, dC);
