@@ -27,6 +27,15 @@ AJUSTES = {22150: {12: (2082.6, 531.4), 13: (2082.4, 510.8)},      # avançava n
            12482: {0: (515.6, -954.0), 1: (516.0, -949.8), 2: (512.8, -949.4), 3: (512.0, -953.6)},
            12483: {0: (517.4, -966.4), 1: (517.0, -957.6), 2: (512.0, -958.0), 3: (511.8, -954.8), 4: (504.6, -955.2), 5: (505.2, -967.2)},
            12484: {0: (517.6, -965.6), 1: (546.0, -964.4), 2: (545.2, -945.2), 3: (516.8, -946.4)},
+           11551: {2: (-581.2, -582.4), 3: (-565.4, -587.2)},      # coberturas de garagem que avançavam na via interna: o lado da via recua até a borda dela
+           11553: {2: (-597.2, -577.6), 3: (-592, -579.2)},
+           13199: {0: (473, -1105.8), 1: (474, -1130), 2: (508.2, -1128.3), 3: (500.9, -1105.2)},      # quarteirão inteiro uns 4 m ao norte do real; os sete no telhado da ortofoto de 2022, o mesmo contorno do z01.js
+           13200: {0: (454.6, -1107), 1: (454.8, -1116.8), 2: (472.8, -1116.4), 3: (472.6, -1106.6)},
+           13201: {0: (474, -1130.6), 1: (456.6, -1131), 2: (457.6, -1143.2), 3: (474.6, -1142.4)},
+           13211: {0: (513.8, -1138.4), 1: (502.4, -1146.2), 2: (507.4, -1158.8), 3: (520.2, -1150.6)},
+           13212: {0: (496.2, -1165.6), 1: (507.4, -1158.8), 2: (497.4, -1143.2), 3: (486, -1149.4)},
+           13213: {0: (490.8, -1131.2), 1: (475.2, -1131.4), 2: (481.2, -1160.8), 3: (486.6, -1172), 4: (496.2, -1165.6), 5: (486, -1149.4), 6: (494, -1145)},
+           13214: {0: (458.8, -1152.2), 1: (465.4, -1168.8), 2: (470.6, -1177), 3: (473, -1180.4), 4: (480.8, -1180.4), 5: (487.2, -1173.6), 6: (481.2, -1160.8), 7: (478.4, -1148.2)},
            321: {0: (-2204.4, -3268.0), 1: (-2205.4, -3241.0)},                                  # avançava na calçada
            18941: {0: (2793.8, -118.8), 1: (2794.2, -110.2), 2: (2776.6, -109.4), 3: (2776.4, -118.0)},      # Rua Vitório Beling: 2,6 m ao norte, só os da beira da rua
            18942: {0: (2794.4, -119.4), 1: (2799.6, -119.4), 2: (2799.8, -110.8), 3: (2794.6, -110.6)},
@@ -506,7 +515,8 @@ def chao(P):
 def alturas():
     """{índice: altura em metros} de quem estava com a altura errada (predios_alturas.json, que traz {altura: [índices]}). A altura é a do campo `alt`:
     do ponto mais baixo do terreno, menos 1 m enterrado, até o topo. O levantamento de 2012 media a copa das árvores onde a casa fica no meio da mata ou
-    foi construída depois dele. Onde uma parte do contorno media o telhado, vale ela; nas outras, a mediana dos prédios do mesmo porte longe das árvores."""
+    foi construída depois dele. Onde uma parte do contorno media o telhado, vale ela; nas outras, a mediana dos prédios do mesmo porte longe das árvores.
+    O 23855 (mais de 400 m², depois de 2012) usa a estimativa de 2023 do Google Open Buildings Temporal, calibrada, com erro de um andar."""
     f = Path(__file__).resolve().parent / "predios_alturas.json"
     return {i: float(h) for h, ids in json.loads(f.read_text(encoding="utf-8")).items() for i in ids}
 
