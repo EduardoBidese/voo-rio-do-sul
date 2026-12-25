@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image
 AQUI = Path(__file__).resolve().parent.parent; D = AQUI / "site" / "dados"; R = 5200
 TIPOS = ["trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service", "pedestrian", "track", "trunk_link", "primary_link", "secondary_link", "tertiary_link"]
-VISTAS = [(521, -1213), (555, -1231), (-37, -1467), (853, -379), (2645, 853), (2515, 1235), (2535, 1239), (-1559, -2841), (-1273, -2109), (-1521, -2715), (-143, -1695), (1645, -89), (-833, -1957)]     # olhadas na foto de 2022: não há árvore, e as regras não pegam
+VISTAS = json.loads(Path(__file__).with_name("arvores_fora.json").read_text(encoding="utf8"))     # olhadas uma a uma na foto: telhado, piso ou sombra que as regras não pegam
 FICAM = [(2425, 1997), (2291, 1711), (2379, 1555), (1881, 1071), (1807, 403), (-733, -59), (3341, -543), (-197, -723), (679, -809), (-191, -815), (1887, -905), (1021, -995), (995, -1039), (997, -1053), (1023, -1883), (-121, -1909), (-99, -2617)]     # mata escura junto de prédio: a regra da sombra as tiraria
 Image.MAX_IMAGE_PIXELS = None
 
