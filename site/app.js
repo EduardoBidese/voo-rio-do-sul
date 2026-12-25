@@ -180,6 +180,8 @@ function chao(x, y) {
 }
 const quadras = [];                 // um registro por quadrante de 800 m
 let texBase, texAgua, matUni;
+// chão dos loteamentos abertos sobre a mata de 2012: grama e terra ILUSTRATIVAS, desenhadas por _scripts/chao_lotes.py (não é foto). ?chao=2012 mostra só a foto
+const uLotes = { value: null }; let lotes = null;
 
 function montaRelevo() {
   const N = 101, idx = {};
@@ -200,13 +202,15 @@ function montaRelevo() {
       const dx = (alt(gi + 1, gj) - alt(gi - 1, gj)) / 16, dy = (alt(gi, gj + 1) - alt(gi, gj - 1)) / 16, l = 1 / Math.hypot(dx, dy, 1); nor[k * 4] = -dx * l * 127; nor[k * 4 + 1] = l * 127; nor[k * 4 + 2] = dy * l * 127;
     }
     tira.forEach((a, n) => { const k = N * N + n; pos[k * 3] = pos[a * 3]; pos[k * 3 + 1] = pos[a * 3 + 1] - 25; pos[k * 3 + 2] = pos[a * 3 + 2]; for (let e = 0; e < 3; e++) nor[k * 4 + e] = nor[a * 4 + e]; });
-    const u = { uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2(x0 - SOBRA, -(y0 + LADO + SOBRA)) }, uMix: { value: 0 }, uAgua: { value: texAgua }, ...uChao22 };
+    const u = { uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2(x0 - SOBRA, -(y0 + LADO + SOBRA)) }, uMix: { value: 0 }, uAgua: { value: texAgua }, uLotes, uLoteR: { value: new THREE.Vector4() }, uLoteO: { value: new THREE.Vector4() }, ...uChao22 };
+    { const l = lotes?.q[q]; if (l) { u.uLoteR.value.set(l[0], l[1], l[2], l[3]); u.uLoteO.value.set(-R + l[4] * lotes.px, -R + l[5] * lotes.px, 1 / (lotes.px * lotes.l), 1 / (lotes.px * lotes.a)); } }
     const geos = {}; for (const p of [1, 2, 5]) { const g = geos[p] = new THREE.BufferGeometry(); g.setAttribute('position', geos[1] === g ? new THREE.BufferAttribute(pos, 3) : geos[1].attributes.position); g.setAttribute('normal', geos[1] === g ? new THREE.BufferAttribute(nor, 4, true) : geos[1].attributes.normal); g.setIndex(idx[p]);
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + 400, (zmin + zmax) / 2, -(y0 + 400)), Math.hypot(566, (zmax - zmin) / 2 + 25)); }
     const m = remendo(new THREE.MeshLambertMaterial(), 'chao', u, {
-      fCab: FOTO_GLSL + 'uniform sampler2D uAgua; float gAgua; vec3 gCru;',
+      fCab: FOTO_GLSL + 'uniform sampler2D uAgua, uLotes; uniform vec4 uLoteR, uLoteO; float gAgua; vec3 gCru;',
       fCor: `
         float dCam = distance(vWP, cameraPosition); vec3 cf = fotoEm(vWP.xz); gCru = cf;
+        if (uLoteO.z > 0.) { vec4 lt = texture2D(uLotes, (vWP.xz - uLoteO.xy) * uLoteO.zw); vec2 lr = step(uLoteR.xy, vWP.xz) * step(vWP.xz, uLoteR.zw); cf = mix(cf, lt.rgb, lt.a * lr.x * lr.y * (1. - gDet)); }
         gAgua = smoothstep(.42, .58, texture2D(uAgua, (vWP.xz + ${R}.) / ${2 * R}.).r);
         float perto = 1. - smoothstep(60., 480., dCam);
         if (perto > 0.) {
@@ -679,8 +683,12 @@ function confereZonas(h, predios, vias) {
   ve('predios.bin', predios, h?.predios); ve('vias.json', texto(vias), h?.vias);
   return m => { if (vistos.has(m)) return; vistos.add(m); fetch(new URL(m + '.js', import.meta.url), { cache: 'force-cache' }).then(r => r.text()).then(t => ve(m + '.js', texto(t), h?.m?.[m])).catch(() => {}); };
 }
+async function carregaLotes() {
+  const [j, im] = await Promise.all([baixa('dados/lotes.json').then(b => b.text()), bitmap('dados/lotes.webp', { premultiplyAlpha: 'none' })]);
+  const t = uLotes.value = textura(im); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = TOQUE ? 1 : 2; lotes = JSON.parse(j);
+}
 async function inicio() {
-  progresso(); tem22 = await chao22.carrega(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap(tem22.base ? 'fotos22/base.webp' : 'fotos/base.webp'), bitmap(tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
+  progresso(); tem22 = await chao22.carrega(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap(tem22.base ? 'fotos22/base.webp' : 'fotos/base.webp'), bitmap(tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), chaoAntigo ? 0 : carregaLotes().catch(() => 0), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
   defineFachadas({ pal: PAL, parede: () => matPredio({ uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2() }, uMix: { value: 0 }, ...uChao22 }), copa: () => copaZona() });
   imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); fc.close?.(); fm.close?.(); Z = planos(zz, 0, 1301, 1301);
