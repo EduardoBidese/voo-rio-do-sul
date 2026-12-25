@@ -11,6 +11,9 @@ prédio. Regras, conferidas a olho em 200 árvores sorteadas (24/12/2026):
            mostre copa; aí, encostada em prédio grande de 12 m ou mais, fica com 8 m (a altura medida é a da parede)
   claro    telhado ou piso claro na foto de 2012: sai, a não ser que a de 2022 mostre verde
   foto     área urbana, foto de 2022: nenhum verde em volta do tronco: sai. Copa escura ou cor de oliva e lugar na sombra ficam (na dúvida, fica)
+  chão     arvores_chao22.json: a foto de 2022 mostra telhado, piso, terra, lavoura ou gramado no lugar do tronco (olhadas uma a uma): sai
+  lote     arvores_lotes.json: contornos dos loteamentos abertos depois de 2012 sobre a mata, onde não há foto de 2022, desenhados pelas ruas e casas do
+           site. A até 4 m de casa ou de rua: sai. As outras de mais de 7 m baixam para porte de quintal (4,5 a 6,5 m). Fora do contorno nada muda
   altura   área urbana, mais de 25 m e mais de 1,5 vez a mediana das vizinhas: baixa para 1,2 vez a mediana
 Árvores novas: _scripts/arvores_novas.json, copas grandes da ortofoto de 2022 em área urbana onde o site não tinha árvore, vistas uma a uma."""
 import gzip, json, sys
@@ -20,6 +23,7 @@ from PIL import Image
 AQUI = Path(__file__).resolve().parent.parent; D = AQUI / "site" / "dados"; R = 5200
 TIPOS = ["trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service", "pedestrian", "track", "trunk_link", "primary_link", "secondary_link", "tertiary_link"]
 VISTAS = json.loads(Path(__file__).with_name("arvores_fora.json").read_text(encoding="utf8"))     # olhadas uma a uma na foto: telhado, piso ou sombra que as regras não pegam
+CHAO22, LOTES = (json.loads(Path(__file__).with_name(f"arvores_{k}.json").read_text(encoding="utf8")) for k in ("chao22", "lotes"))
 FICAM = [(2425, 1997), (2291, 1711), (2379, 1555), (1881, 1071), (1807, 403), (-733, -59), (3341, -543), (-197, -723), (679, -809), (-191, -815), (1887, -905), (1021, -995), (995, -1039), (997, -1053), (1023, -1883), (-121, -1909), (-99, -2617)]     # mata escura junto de prédio: a regra da sombra as tiraria
 Image.MAX_IMAGE_PIXELS = None
 
@@ -88,7 +92,7 @@ def corrige(x, y, h, r, cor):
     """aplica as regras: devolve as árvores que ficam (com as novas no fim) e a conta por regra"""
     import shapely
     from scipy.spatial import cKDTree
-    x, y, h = x.astype(float).copy(), y.astype(float).copy(), h.astype(float).copy(); n = len(x); A = agua(); rg, meia = pistas(); pg, ph = predios(); TR, TP = shapely.STRtree(rg), shapely.STRtree(pg); F = fotos(); mostra = ph >= 0
+    x, y, h, r = (a.astype(float).copy() for a in (x, y, h, r)); n = len(x); A = agua(); rg, meia = pistas(); pg, ph = predios(); TR, TP = shapely.STRtree(rg), shapely.STRtree(pg); F = fotos(); mostra = ph >= 0
     def folga(px, py):          # metros até a pista mais próxima (negativo = dentro dela)
         pt = shapely.points(px, py); i, j = TR.query(pt, predicate="dwithin", distance=16); v = np.full(len(px), 99.); np.minimum.at(v, i, shapely.distance(pt[i], rg[j]) - meia[j]); return v
     def parede(px, py):         # metros até o prédio mais próximo dos que o site mostra
@@ -119,6 +123,10 @@ def corrige(x, y, h, r, cor):
     fica = np.where(~sai)[0]; t = cKDTree(np.c_[x[fica], y[fica]]); d, k = t.query(np.c_[x, y], k=9, distance_upper_bound=40); hv = np.where(np.isfinite(d) & (d > .01), h[fica][np.minimum(k, len(fica) - 1)], np.nan)
     med = np.full(n, np.nan); tem = np.isfinite(hv).sum(1) >= 3; med[tem] = np.nanmedian(hv[tem], axis=1); m = ~sai & urb & (h > 25) & (h > 1.5 * med); conta["altura"] = m; h[m] = np.maximum(12, 1.2 * med[m])
     m = ~sai & copa & (torre >= 12) & (azul > .2) & (h > 8); conta["altura_torre"] = m; h[m] = 8
+    tira("chao22", na(CHAO22)); pt = shapely.points(x, y); lote = np.zeros(n, bool)
+    for q in LOTES: lote |= shapely.contains(shapely.Polygon(q), pt)
+    lote &= ~cob; tira("lote_sai", lote & ((parede(x, y) <= 4) | (folga(x, y) <= 4)))
+    m = lote & ~sai & (h > 7); conta["lote_baixa"] = m; h[m] = 4.5 + (x[m] * 7 + y[m] * 13) % 2; r[m] = np.minimum(r[m], .55 * h[m] + .4)      # altura sorteada pelo lugar: igual a cada rodada
     f = Path(__file__).with_name("arvores_novas.json"); novas = np.array(json.loads(f.read_text(encoding="utf8")) if f.exists() else [], float).reshape(-1, 7)
     if len(novas):              # a tabela é de coordenadas: quem cair em pista, prédio ou água depois de um acerto de contorno não entra
         X, Y = novas[:, 0], novas[:, 1]; novas = novas[(folga(X, Y) >= .8) & (parede(X, Y) >= 1) & (amostra(A, X, Y) < 0)]
