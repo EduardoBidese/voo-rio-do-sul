@@ -197,8 +197,11 @@ function quadrasEsportivas(G, chao, S) {
 }
 
 let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaTudo
+// caíam na pista (as duas primeiras) ou dentro de prédio: continuam nas listas e no sorteio, só não se plantam
+const SEM_PLANTAR = [[1323.96, -774.11], [1306.75, -738.98], [1559.2, -329.7], [1341.76, -281.13], [1348.52, -278.83]];
 function arvore(G, x, y, e, z) {
-  const c = um([[74, 112, 48], [92, 126, 52], [62, 100, 50], [112, 134, 56]]); PLANTAR?.(x, y, { tom: .85, altura: 4.4 * e, raio: 1.75 * e, cor: c, leve: true, z });
+  const c = um([[74, 112, 48], [92, 126, 52], [62, 100, 50], [112, 134, 56]]); if (SEM_PLANTAR.some(p => Math.hypot(p[0] - x, p[1] - y) < .1)) return;
+  PLANTAR?.(x, y, { tom: .85, altura: 4.4 * e, raio: 1.75 * e, cor: c, leve: true, z });
 }
 
 // cada item recomeça o sorteio de onde estava quando tudo era uma zona só (DIV.sem): cores e detalhes não mudam com a divisão
