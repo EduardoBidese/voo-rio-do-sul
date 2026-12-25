@@ -556,4 +556,6 @@ def grava():
     else: print("predios.bin já estava recortado")
 
 
-if __name__ == "__main__": grava()
+if __name__ == "__main__":
+    grava()
+    import predios_faltam; predios_faltam.grava()      # as construções da ortofoto de 2022, no fim do arquivo

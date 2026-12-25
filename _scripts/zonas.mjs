@@ -42,6 +42,8 @@ const genericos = (() => {
   return L;
 })();
 
+// os acrescentados por predios_faltam.py (índice ≥ n0) já saíram medidos contra o que as zonas erguem: debaixo deles só há chão e pátio, e zona nenhuma os substitui
+const N0 = JSON.parse(readFileSync(new URL('predios_faltam.json', import.meta.url), 'utf8')).n0;
 const drena = r => { if (typeof r?.next !== 'function') return r; for (;;) { const v = r.next(); if (v.done) return v.value; } };
 const chaves = Object.keys(MODULOS), remendo = m => m;
 const vias = JSON.parse(readFileSync(new URL('dados/vias.json', site), 'utf8'));
@@ -94,7 +96,7 @@ for (const chave of chaves) {
       for (const t of Object.values(m.material)) if (t?.isTexture && !t.userData.fixa && !vistas.has(t)) { vistas.add(t); tex += (t.image?.width || 0) * (t.image?.height || 0) * 4 * 4 / 3; } });
     const todos = [...feitos, ...outros], cr = limites(todos.flatMap(f => f.r));
     const meios = feitos.map(f => ({ r: f.r, m: meio(f.r), c: limites(f.r) }));
-    const g = []; genericos.forEach((p, i) => { if (p && !CEDE[chave]?.includes(i) && meios.some(f => f.c[2] >= p.c[0] && f.c[0] <= p.c[2] && f.c[3] >= p.c[1] && f.c[1] <= p.c[3] && (dentro(f.r, p.m[0], p.m[1]) || dentro(p.r, f.m[0], f.m[1])))) g.push(i); });
+    const g = []; genericos.forEach((p, i) => { if (p && i < N0 && !CEDE[chave]?.includes(i) && meios.some(f => f.c[2] >= p.c[0] && f.c[0] <= p.c[2] && f.c[3] >= p.c[1] && f.c[1] <= p.c[3] && (dentro(f.r, p.m[0], p.m[1]) || dentro(p.r, f.m[0], f.m[1])))) g.push(i); });
     const livre = raster((x, y) => mod['livre' + nome](x, y, op.so), cr), carro = raster((x, y) => mod['semCarro' + nome](x, y, op.so), cr);
     const caixa = limites([cr, livre.usado, carro.usado, ...g.map(i => genericos[i].c)].filter(c => c[0] < 1e8).flatMap(c => [[c[0], c[1]], [c[2], c[3]]])).map((v, i) => i < 2 ? Math.floor(v) : Math.ceil(v));
     // áreas de ruas em que a zona pinta alguma coisa

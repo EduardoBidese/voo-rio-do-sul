@@ -305,14 +305,16 @@ function montaPredios(b) {
   const caixa = (c, w, h, cx, cy, u, v, z0, z1, inf) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [cx + s * w * u[0] + t * h * v[0], cy + s * w * u[1] + t * h * v[1]]); for (let i = 0; i < 4; i++) { const a = q[i], d = q[(i + 1) % 4]; face([[...a, z0], [...d, z0], [...d, z1], [...a, z1]], inf); } face(q.map(p => [...p, z1]), inf); };
   const malhas = () => { if (!G) return; const faixas = []; let tudo = G.base; const fixos = tudo.length; if (G.k.size) { tudo = tudo.slice(); for (const [ds, x] of G.k) { faixas.push([ds, tudo.length, x.length]); for (const v of x) tudo.push(v); } } if (!tudo.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(G.n), 4, true)); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(tudo), 1));
     const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
-  let qAtual = -1, ip = 0;
-  for (let k = 0; k < N; k++) {
+  // os acrescentados no fim do arquivo (_scripts/predios_faltam.py) entram na malha da quadra deles, com sorteio próprio para não mudar os outros
+  const ini = new Uint32Array(N + 1), grupos = new Map(); let qAtual = -1, N0 = N;
+  for (let k = 0; k < N; k++) { ini[k + 1] = ini[k] + nn[k]; let g = grupos.get(qd[k]); if (!g) grupos.set(qd[k], g = []); else if (k < N0 && qd[k - 1] !== qd[k]) N0 = k; g.push(k); }
+  for (const k of [...grupos.values()].flat()) {
     if (qd[k] !== qAtual) { malhas(); qAtual = qd[k]; G = nova(); }
-    const m = nn[k]; let r = []; for (let i = 0; i < m; i++, ip++) r.push([(px[ip] - 32768) / 5, (py[ip] - 32768) / 5]);
+    const m = nn[k]; let r = []; for (let i = 0, ip = ini[k]; i < m; i++, ip++) r.push([(px[ip] - 32768) / 5, (py[ip] - 32768) / 5]);
     let ar = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m]; ar += a[0] * c[1] - a[1] * c[0]; } if (ar < 0) { r.reverse(); ar = -ar; } ar /= 2; if (ar < 3) continue;
-    { const [a, c] = meio(r); if (dentro(VAZIO, a, c) || livreParque(a, c) || naSede(a, c) || feitos.some(f => dentro(f.r, a, c) || dentro(r, f.m[0], f.m[1])) || SAI.some(f => dentro(r, f[0], f[1]))) continue; }   // já tem modelo detalhado
+    { const [a, c] = meio(r); if (dentro(VAZIO, a, c) || livreParque(a, c) || naSede(a, c) || k < N0 && feitos.some(f => dentro(f.r, a, c) || dentro(r, f.m[0], f.m[1])) || SAI.some(f => dentro(r, f[0], f[1]))) continue; }   // já tem modelo detalhado
     // os de zona ficam à parte e com sorteio próprio, para não mudar a aparência dos outros
-    const dono = DONOS.get(k), guardado = sem; if (dono) { sem = k * 7919 + 1; let x = G.k.get(dono); if (!x) G.k.set(dono, x = []); G.x = x; } else G.x = G.base;
+    const dono = DONOS.get(k), guardado = sem; if (dono || k >= N0) sem = k * 7919 + 1; if (dono) { let x = G.k.get(dono); if (!x) G.k.set(dono, x = []); G.x = x; } else G.x = G.base;
     const z0 = bs[k] / 50 - 50, Ht = al[k] / 100, zt = z0 + Ht, tel = fl[k] & 3, ex = fl[k] >> 2 & 1, uni = (fl[k] >> 3 & 3) - 1, teto = fl[k] >> 5, fh_ = an[k] / 10, nfl = Math.max(1, Math.round((Ht - 1) / fh_)), fh = Math.max(1.8, (Ht - 1) / nfl);
     const est = uni >= 0 ? (uni === 1 ? 1 : 3) : ar > 1100 && nfl <= 3 ? 3 : Ht < 5.5 ? [0, 0, 2, 2, 0][rnd() * 5 | 0] : Ht > 13 && rnd() < .55 ? 1 : [0, 0, 2, 0, 2][rnd() * 5 | 0];
     const ter = (nfl >= 2 && rnd() < .55) || (nfl === 1 && ar > 220 && rnd() < .3) ? 8 : 0, tom = uni >= 0 ? 10 : rnd() * 256 | 0, bw = uni >= 0 ? 3.7 : entre(2.9, 4.4);
@@ -333,7 +335,8 @@ function montaPredios(b) {
     } else if (tel === 0 && ar > 90 && larg > 7 && ar / ret.A > .75 && (!ex || rnd() < .45)) {
       const nd = Math.min(3, 1 + (ar / 260 | 0)); for (let i = 0; i < nd; i++) { const w = i ? entre(.5, .8) : entre(1, 1.7), h = w * entre(.8, 1.2), p = entre(ret.p0 + 2.5 + w, Math.max(ret.p0 + 2.6 + w, ret.p1 - 2.5 - w)), q = entre(ret.q0 + 2.2 + h, Math.max(ret.q0 + 2.3 + h, ret.q1 - 2.2 - h)); const sobe = i ? entre(.6, 1.2) : entre(2.2, 2.7); if (!telha) caixa(0, w, h, p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], ret.u, ret.w, zt, zt + sobe, [6, 0, tom, 0]); }   // sobre telha não vai caixa; o sorteio anda igual
     }
-    const reg = registra(r, zt + mureta); if (dono) { trocaveis.push([dono, reg]); reg.donos = dono; reg.off = true; sem = guardado; }   // a colisão deles só entra depois de postos os carros
+    const reg = registra(r, zt + mureta); if (dono) { trocaveis.push([dono, reg]); reg.donos = dono; reg.off = true; }   // a colisão deles só entra depois de postos os carros
+    if (dono || k >= N0) sem = guardado;
   }
   malhas();
 }
