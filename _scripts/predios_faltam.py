@@ -12,7 +12,7 @@ from predios_ajustes import chao
 AQUI = Path(__file__).resolve().parent
 BIN = AQUI.parent / "site/dados/predios.bin"
 R = 5200
-SOBRA = 2      # m2 sobre prédio existente a partir dos quais a peça é recusada
+SOBRA = 2      # m2 sobre prédio existente, ou sobre outra peça da lista, a partir dos quais a peça é recusada
 
 def planos(v):
     d = np.diff(v.astype(np.uint16), prepend=0).astype(np.uint16); return (d >> 8).astype(np.uint8).tobytes() + (d & 255).astype(np.uint8).tobytes()
@@ -29,12 +29,16 @@ def grava():
     # nenhuma cai sobre prédio do levantamento: vale o arquivo inteiro, inclusive os que uma zona substitui (de longe é o genérico que aparece)
     xy = (np.c_[px, py] - 32768) / 5; off = np.r_[0, np.cumsum(u8[1].astype(int))]
     velhos = shapely.make_valid(np.array([shapely.Polygon(xy[off[k]:off[k + 1]]) for k in range(n0) if u8[1][k] > 2], object)); arv = shapely.STRtree(velhos)
-    q = []
+    q, postas = [], []
     for i, p in enumerate(novos):
         P = np.array(p["c"], float); G = shapely.make_valid(shapely.Polygon(P))
         sobre = sum(G.intersection(velhos[k]).area for k in arv.query(G))
         if sobre > SOBRA:
             print(f"recusada a peça {i} ({P.mean(0)[0]:.0f}, {P.mean(0)[1]:.0f}): {sobre:.0f} m2 sobre prédio existente"); continue
+        outra = next((k for k, g in postas if G.intersection(g).area > SOBRA), None)      # nem entre si: vale a primeira da lista
+        if outra is not None:
+            print(f"recusada a peça {i} ({P.mean(0)[0]:.0f}, {P.mean(0)[1]:.0f}): sobre a peça {outra}"); continue
+        postas.append((i, G))
         z = chao(P); cx, cy = P.mean(0)
         quad = int(np.clip((cy + R) // 800, 0, 12) * 13 + np.clip((cx + R) // 800, 0, 12))
         # o relevo do site é uma malha de 8 m: em barranco, o telhado sobe o bastante para o chão não engolir a casa no lado de cima
