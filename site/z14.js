@@ -6,6 +6,7 @@
 import * as THREE from './vendor/three.min.js';
 import { patio, naFoto } from './patio.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, lado da frente, contorno anti-horário, número na zona]
@@ -25,7 +26,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = (x, y, m = 0) => RUAS.some(s => dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 // -------- prédios --------
 let LISTA = null;
@@ -306,8 +307,10 @@ function* cenario(G, chao, rn, fecha) {
   // campo de grama sintética com linhas e rede em volta (quadra 1874..1904 x 173..193)
   chapa(1874, 173.2, 1903.6, 193, .08, [52, 122, 62], GRAMA);
   for (const [x0, y0, x1, y1] of [[1875, 174.2, 1902.6, 174.36], [1875, 191.8, 1902.6, 191.96], [1875, 174.2, 1875.16, 191.96], [1902.44, 174.2, 1902.6, 191.96], [1888.72, 174.2, 1888.88, 191.96]]) chapa(x0, y0, x1, y1, .11, [232, 236, 232]);
+  yield;
   for (let x = 1874; x <= 1904; x += 4.93) for (const y of [173, 193.2]) G.caixa(x - .05, x + .05, y - .05, y + .05, chao(x, y) - .3, chao(x, y) + 4, [70, 76, 80]);
   for (const y of [173, 193.2]) for (const h of [1, 2.5, 4]) G.pol([[1874, y, chao(1874, y) + h], [1903.6, y, chao(1903.6, y) + h], [1903.6, y, chao(1903.6, y) + h + .05], [1874, y, chao(1874, y) + h + .05]], [120, 126, 130]);
+  yield;
   // quadrado de grama no gramado ao lado da ponte e vigas do pátio de obras
   chapa(1798, -162, 1821, -141, .08, [86, 128, 60], GRAMA);
   for (const [x, y, l, w, g] of PECAS) { const O = new Obra(x, y, g * Math.PI / 180, chao(x, y)); O.caixa(-l / 2, l / 2, -w / 2, w / 2, -.3, 1, [178, 118, 94]); O.caixa(-l / 2 + .5, l / 2 - .5, -w * .2, w * .2, 1, 1.05, [120, 80, 66]); G.junta(O); }
@@ -348,7 +351,7 @@ export const montaZ14 = ({ chao }) => function* ({ poe, bateP, troca, solta, par
     yield; fecha(G); yield; if (G.p.length) troca(Math.min(130, Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 + 10)); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);
-  yield* cenario(new Obra(0, 0, 0, 0), chao, rn, fecha); yield; acaba(); solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z14 = conta;
+  yield* cenario(new Obra(0, 0, 0, 0), chao, rn, fecha); yield; yield; acaba(); yield; solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z14 = conta;
 };
 
 // -------- letreiros, colisão da ponte, dos muros e das miudezas, pessoas (uma malha só) --------

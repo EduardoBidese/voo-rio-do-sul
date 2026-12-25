@@ -8,6 +8,7 @@
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { patio, naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["e|1960.0,204.0|5","e|2151.0,177.0|5","e|2228.0,-106.0|5","e|2267.0,73.0|4","e|2332.0,-83.0|6","e|2407.0,-220.0|4","e|2469.0,116.0|4","e|2474.0,-230.0|7","e|2493.5,197.0|4","e|2518.0,-244.0|4","e|2542.0,-245.0|4","e|2543.0,-189.0|4","e|2600.0,-241.0|4","e|2604.0,-200.0|12","e|2612.5,-125.5|5","e|2619.0,-105.5|4","e|2674.5,-106.0|7","g|2132.5,174.0|4","g|2179.5,31.0|4","g|2376.0,-207.0|4","g|2565.0,-180.5|4","g|2583.0,-205.0|4","g|2584.0,-225.0|4","g|2639.0,-51.0|4","g|2639.0,-85.0|6","g|2640.0,-120.0|8","r|2053.0,-145.5|4","r|2212.0,-88.0|9","r|2279.5,-182.2|4","r|2323.0,-97.0|4","r|2392.0,-256.0|4","r|2431.5,-245.0|4","r|2442.5,-243.0|4","r|2452.0,-101.5|13","r|2480.0,-94.5|11","r|2520.0,-189.0|4","r|2565.0,-66.0|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [-1, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, letreiro]
@@ -30,7 +31,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = (x, y, m = 0) => RUAS.some(s => x > Math.min(s[0], s[2]) - 12 && x < Math.max(s[0], s[2]) + 12 && y > Math.min(s[1], s[3]) - 12 && y < Math.max(s[1], s[3]) + 12 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 // -------- prédios --------
 let LISTA = null, PLANTAR = null;
@@ -419,7 +420,7 @@ export const montaZ15 = ({ chao }) => function* ({ poe, bateP, troca, solta, par
     yield; fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 + 10); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico substituído
-  yield* cenario(chao, rn, fecha); acaba(); solta(); conta.telhado = TELHADO; conta.letreiros = LETREIROS; conta.muros = TRECHOS.length; window.z15 = conta;
+  yield* cenario(chao, rn, fecha); yield; acaba(); yield; solta(); conta.telhado = TELHADO; conta.letreiros = LETREIROS; conta.muros = TRECHOS.length; window.z15 = conta;
 };
 
 // -------- letreiros, colisão dos muros e das miudezas, pessoas (uma malha só) --------

@@ -8,6 +8,7 @@
 import { patio, naFoto } from './patio.js';
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["D|-970.0,-1707.5|15","D|-975.0,-1707.4|7","T|-1038.3,-1453.8|22","e|-1001.2,-1884.2|4","e|-1006.7,-1709.2|4","e|-1029.2,-1686.7|4","e|-1052.5,-1831.7|7","e|-1094.2,-1770.0|4","e|-1097.1,-1972.9|4","e|-1101.7,-1905.8|4","e|-1102.5,-1785.0|4","e|-1135.8,-1896.7|4","e|-1189.2,-1820.0|4","e|-1201.7,-1887.5|4","e|-1225.0,-1621.7|7","e|-762.3,-1950.0|4","e|-763.3,-1929.2|4","e|-800.0,-1831.7|4","e|-825.0,-1893.3|3","e|-827.5,-1798.8|5","e|-854.2,-1893.3|7","e|-858.3,-1803.3|4","e|-903.3,-1770.0|4","e|-916.7,-1914.2|4","g|-1006.7,-1680.0|4","g|-1013.2,-1956.7|4","g|-1015.0,-1933.5|4","g|-1062.1,-2003.3|4","g|-1063.3,-1461.7|5","g|-1110.0,-1988.3|4","g|-1130.8,-1790.8|4","g|-1145.0,-1743.3|4","g|-1166.7,-1755.0|4","g|-1183.3,-1870.0|4","g|-1185.0,-1579.6|4","g|-1185.0,-1795.0|4","g|-1185.0,-1978.8|6","g|-1192.5,-2003.3|4","g|-1208.3,-1911.7|4","g|-1223.3,-1367.5|4","g|-787.5,-1345.0|4","g|-825.0,-1860.0|4","g|-844.2,-1844.2|4","g|-850.0,-1870.0|5","g|-880.8,-1590.0|4","g|-897.9,-1564.6|4","g|-905.0,-1895.8|4","g|-958.3,-1903.3|5","g|-976.5,-1538.5|4","r|-755.8,-1725.0|4","r|-940.0,-1845.8|8","r|-985.0,-1799.6|8","u|-1015.1,-1350.9|10","u|-1026.4,-1354.2|10","u|-1035.6,-1352.0|10"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [-1, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, letreiro]
@@ -33,7 +34,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = (x, y, m = 0) => RUAS.some(s => x > Math.min(s[0], s[2]) - 12 && x < Math.max(s[0], s[2]) + 12 && y > Math.min(s[1], s[3]) - 12 && y < Math.max(s[1], s[3]) + 12 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 // -------- prédios --------
 let LISTA = null;
@@ -463,9 +464,9 @@ export const montaZ24 = ({ chao }) => function* ({ poe, bateP, troca, solta, par
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico substituído
   yield* cenario(chao, rn, fecha);
   // árvores de copa: a mesma folha da cidade (as palmeiras continuam em geometria, no cenário)
-  const postas = [];
-  for (const [x, y, r, t] of ARVORES) if (t !== 'p' && !naPista(x, y, 1) && !ocupado(x, y) && !postas.some(q => Math.hypot(q[0] - x, q[1] - y) < 3.2)) { postas.push([x, y]); const g = rn() * 18 - 9; plantar(x, y, { altura: 2.2 + r * 1.3, raio: Math.max(1.2, r * .95), cor: [66 + g, 94 + g, 46] }); }
-  acaba(); solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z24 = conta;
+  const postas = []; yield; marco = performance.now();
+  for (const [x, y, r, t] of ARVORES) { if (performance.now() - marco > 4) { yield; marco = performance.now(); } if (t !== 'p' && !naPista(x, y, 1) && !ocupado(x, y) && !postas.some(q => Math.hypot(q[0] - x, q[1] - y) < 3.2)) { postas.push([x, y]); const g = rn() * 18 - 9; plantar(x, y, { altura: 2.2 + r * 1.3, raio: Math.max(1.2, r * .95), cor: [66 + g, 94 + g, 46] }); } }
+  yield; yield; acaba(); yield; solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z24 = conta;
 };
 
 // -------- letreiros, colisão dos muros e das miudezas, pessoas (uma malha só) --------

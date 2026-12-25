@@ -10,6 +10,7 @@ import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { carro } from './centro.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -23,7 +24,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = (x, y, m = 0) => RUAS.some(s => Math.abs(s[0] - x) < 220 && Math.abs(s[1] - y) < 220 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 // chão que não é rua: a = asfalto, g = brita, d = terra, r = mato, l = gramado cuidado (sem árvore genérica)
 const PATIOS = [
@@ -609,7 +610,7 @@ export const montaZ08 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
     yield; fecha(G); yield; if (G.p.length) troca(Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 * 1.15 + 8); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);   // genérico cujo centro cai fora do contorno desenhado
-  const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield; fecha(E); acaba(); solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z08 = conta;
+  const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield; fecha(E); yield; acaba(); yield; solta(); conta.telhado = TELHADO; conta.muros = TRECHOS.length; window.z08 = conta;
 };
 
 // -------- letreiros (um canvas só), colisão dos muros e pessoas (uma malha só) --------

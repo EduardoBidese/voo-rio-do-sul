@@ -650,7 +650,7 @@ export const montaZ05 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
   const E = new Obra(0, 0, 0, 0), E2 = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn, E2); yield;
   let k = 0; for (const [x, y, h, palma] of PLANTAS) { k++; if (!plantaLivre(x, y)) continue; planta(E2, x, y, chao(x, y), h, palma, k); if (k % 3 === 0) yield; }
   yield;
-  yield; yield* fecha(E); acaba(); solta(); yield; yield* fecha(E2); acaba(); solta(); conta.telhado = TELHADO; window.z05 = conta;
+  yield; yield* fecha(E); yield; acaba(); yield; solta(); yield; yield* fecha(E2); yield; acaba(); yield; solta(); conta.telhado = TELHADO; window.z05 = conta;
 };
 
 // -------- letreiros (um canvas só) e pessoas (uma malha só) --------

@@ -11,6 +11,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["g|-25.6,-963.2|82","g|-86.6,-1241.0|10","t|-12.8,-1221.6|23","t|-26.6,-933.8|65","t|-72.2,-1216.5|19","t|-77.4,-1201.3|20","t|-93.6,-1207.8|33","t|134.0,-931.6|28","t|136.2,-916.6|12","t|149.7,-925.8|20","t|166.3,-928.3|28"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, índice na zona (ou nome da forma), visto em tela]
@@ -28,7 +29,7 @@ const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < 
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 const areaDe = r => Math.abs(r.reduce((s, a, i) => s + a[0] * r[(i + 1) % r.length][1] - a[1] * r[(i + 1) % r.length][0], 0)) / 2;
-const naPista = (x, y, m = 0) => RUAS.some(s => Math.abs(s[0] - x) < 200 && Math.abs(s[1] - y) < 200 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 const distVia = (x, y) => Math.min(...RUAS.map(s => dSeg(x, y, s[0], s[1], s[2], s[3]) - s[4] / 2));
 // -------- prédios --------
@@ -649,7 +650,7 @@ export const montaZ06 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
   const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield;
   marco = performance.now();
   for (const [h, , , pts] of MUROS) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (!muroVale(a, b)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * .15, ny = (b[0] - a[0]) / L * .15; bateP([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]], Math.max(chao(...a), chao(...b)) + h); if (performance.now() - marco > 5) { yield; marco = performance.now(); } }
-  yield* fecha(E); acaba(); solta(); conta.telhado = TELHADO; window.z06 = conta;
+  yield* fecha(E); yield; acaba(); yield; solta(); conta.telhado = TELHADO; window.z06 = conta;
 };
 
 // -------- letreiros (um canvas só), colisão das pontes e pessoas (uma malha só) --------

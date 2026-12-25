@@ -9,6 +9,7 @@
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["e|156.0,-2402.5|4","e|218.0,-2454.5|5","e|248.5,-2622.5|4","e|402.0,-2398.0|7","e|422.0,-2246.0|4","e|463.5,-2698.0|7","e|475.5,-2604.5|4","e|498.0,-2728.0|4","e|516.0,-2684.0|4","e|585.0,-2709.0|6","e|598.0,-2646.0|4","e|622.0,-2605.0|4","e|639.0,-2686.0|6","e|668.0,-2643.5|4","g|142.5,-2640.0|4","g|166.4,-2762.1|22","g|178.0,-2728.8|4","g|180.0,-2257.0|6","g|188.5,-2575.2|4","g|189.2,-2451.5|4","g|200.0,-2382.0|4","g|225.5,-2680.0|4","g|231.0,-2343.0|6","g|234.0,-2313.0|4","g|235.8,-2572.8|4","g|235.8,-2622.0|4","g|276.5,-2303.5|4","g|286.6,-2550.0|5","g|287.0,-2229.0|5","g|291.5,-2340.0|4","g|302.0,-2286.0|4","g|390.0,-2386.5|4","g|423.0,-2699.0|6","g|440.0,-2483.0|4","g|454.0,-2339.5|10","g|472.5,-2404.0|4","g|488.0,-2712.5|4","g|498.0,-2523.5|4","g|498.0,-2712.5|4","g|503.0,-2742.0|4","g|514.0,-2360.0|4","g|516.5,-2712.5|4","g|519.5,-2574.5|7","g|555.0,-2523.5|4","g|593.5,-2233.0|6","g|594.0,-2314.0|4","g|596.5,-2498.0|4","g|597.0,-2574.0|4","g|603.3,-2369.9|5","g|622.0,-2339.5|5","g|622.0,-2438.0|5","g|625.9,-2379.1|7","g|628.0,-2233.0|6","g|628.0,-2438.0|7","g|630.0,-2274.5|4","g|630.0,-2304.0|5","g|633.7,-2338.1|10","r|622.0,-2710.0|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [-1, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, letreiro]
@@ -32,7 +33,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = (x, y, m = 0) => RUAS.some(s => x > Math.min(s[0], s[2]) - 12 && x < Math.max(s[0], s[2]) + 12 && y > Math.min(s[1], s[3]) - 12 && y < Math.max(s[1], s[3]) + 12 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 // -------- prédios --------
 let LISTA = null;

@@ -10,6 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["g|570.0,-1640.0|4","t|555.0,-1672.0|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -27,7 +28,7 @@ const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < 
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 const areaDe = r => Math.abs(r.reduce((s, a, i) => s + a[0] * r[(i + 1) % r.length][1] - a[1] * r[(i + 1) % r.length][0], 0)) / 2;
-const naPista = (x, y, m = 0) => RUAS.some(s => Math.abs(s[0] - x) < 200 && Math.abs(s[1] - y) < 200 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 function aparaRua(r, corta) {
   const m = r.reduce((m, q) => [m[0] + q[0] / r.length, m[1] + q[1] / r.length], [0, 0]);
   for (const R of RUAS) { if (Math.abs(R[0] - m[0]) > 120 || Math.abs(R[1] - m[1]) > 120) continue; const ux = R[2] - R[0], uy = R[3] - R[1], l = Math.hypot(ux, uy) || 1, k = ((m[0] - R[0]) * ux + (m[1] - R[1]) * uy) / (l * l), d = (ux * (m[1] - R[1]) - uy * (m[0] - R[0])) / l, lado = d < 0 ? -1 : 1, e = R[4] / 2 + .3; if (k < -.15 || k > 1.15 || Math.abs(d) > e + 4) continue;
@@ -657,10 +658,10 @@ export function* vidaZ04({ cena, chao, remendo, topoPredio, registra }) {
     yield;
   }
   for (const s of [-1, 1]) registra([ponto(DP - .3, s * 2.45), ponto(DP, s * 2.45), ponto(DP, s * 4.2), ponto(DP - .3, s * 4.2)], zDeck(DP) + 1.25, zDeck(DP) - 1.2);
-  for (const [d0, d1] of ARCOS) for (let k = 0; k < 10; k++) { const a = d0 + (d1 - d0) * k / 10, b = d0 + (d1 - d0) * (k + 1) / 10, h = 8.6 * (1 - (2 * (k + .5) / 10 - 1) ** 2) + 1.1; for (const s of [-1, 1]) registra([ponto(a, s * 2.55), ponto(b, s * 2.55), ponto(b, s * 2.95), ponto(a, s * 2.95)], Math.max(zDeck(a), zDeck(b)) + h, h > 4.5 ? zDeck((a + b) / 2) + h - 1.4 : fundoLivre(a, b, 2.95, 1.2)); }
+  for (const [d0, d1] of ARCOS) for (let k = 0; k < 10; k++) { if (k % 2) yield; const a = d0 + (d1 - d0) * k / 10, b = d0 + (d1 - d0) * (k + 1) / 10, h = 8.6 * (1 - (2 * (k + .5) / 10 - 1) ** 2) + 1.1; for (const s of [-1, 1]) registra([ponto(a, s * 2.55), ponto(b, s * 2.55), ponto(b, s * 2.95), ponto(a, s * 2.95)], Math.max(zDeck(a), zDeck(b)) + h, h > 4.5 ? zDeck((a + b) / 2) + h - 1.4 : fundoLivre(a, b, 2.95, 1.2)); }
   yield;
   for (const d of PILARES) if (pilarLivre(d)) { const l = d < DP ? 3.4 : .8, [c, e] = d < DP ? [.8, 3.4] : [.75, .75]; void l; const q = [ponto(d - c, -e), ponto(d + c, -e), ponto(d + c, e), ponto(d - c, e)]; registra(q, zDeck(d) - 1.2); }
-  placas(cena, remendo); yield;
+  yield; placas(cena, remendo); yield;
   // pessoas genéricas: nas passarelas da ponte e nas calçadas da XV e da Ruy Barbosa
   let s = 7331; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), TR = [];
   for (const [d0, d1, v] of [[6, 46, 4.1], [30, 80, -4.1], [70, 120, 4.1]]) TR.push({ p: [ponto(d0, v), ponto(d1, v)], z: [zDeck(d0) + .14, zDeck(d1) + .14] });

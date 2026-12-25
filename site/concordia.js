@@ -243,11 +243,11 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
   yield;
   for (const u of [-1.4, 16.5, 32.5, 48.9, 69, 84.3, 107.2, 121.6, 135.8]) for (const v of [-38.5, VREDE, -3.6]) poste(u, v, 9);
   yield;
-  cerca([[-2.6, -1.6], [6, -1.6]], 3.6, 3.4, 4); cerca([[9, -1.6], [46, -1.6]], 3.6, 3.4, 4); cerca([[53.5, -1.6], [80, -1.6]], 3.6, 3.4, 4); cerca([[108, -1.6], [137, -1.6]], 3.6, 3.4, 4);
+  cerca([[-2.6, -1.6], [6, -1.6]], 3.6, 3.4, 4); cerca([[9, -1.6], [46, -1.6]], 3.6, 3.4, 4); yield; cerca([[53.5, -1.6], [80, -1.6]], 3.6, 3.4, 4); cerca([[108, -1.6], [137, -1.6]], 3.6, 3.4, 4);
   yield;
   for (const u of [50, 107]) cerca([[u, -36.5], [u, -4]], 1.6, 3.6, 3);
   yield;
-  cerca([[-2.8, -40.8], [137.2, -40.8]], 4, 3.4, 4, 1.7); cerca([[-2.8, -40.6], [-2.8, -.8]], 4, 3.4, 4, 1.7); cerca([[137.2, -40.8], [137.2, 38.4]], 3, 4, 3, 1.7);
+  cerca([[-2.8, -40.8], [137.2, -40.8]], 4, 3.4, 4, 1.7); yield; cerca([[-2.8, -40.6], [-2.8, -.8]], 4, 3.4, 4, 1.7); yield; cerca([[137.2, -40.8], [137.2, 38.4]], 3, 4, 3, 1.7);
   // quadra coberta: pilares treliçados, telhado metálico de duas águas com painéis solares e fechamentos verdes nas pontas
   {
     const [u0, u1] = COB, um = (u0 + u1) / 2, v0 = -39, v1 = 1, z = Math.max(Z(u0, v0), Z(u1, v1), Z(u0, v1), Z(u1, v0)), h = 8, c = 1.8, TR = [196, 200, 198];
@@ -351,7 +351,8 @@ function* piso(chao, toque) {
   g.globalCompositeOperation = 'destination-out'; for (const p of [PISCINA, INFANTIL]) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); }
   yield;
   const P = [], U = [], I = [], nu = Math.ceil(lu / 1.5), nv = Math.ceil(lv / 1.5);
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = PU[0] + lu * i / nu, v = PV[0] + lv * j / nv, [x, y] = W(u, v); P.push(x, h(u, v), -y); U.push(i / nu, j / nv); }
+  for (let j = 0; j <= nv; j++) { if (j % 12 === 11) yield; for (let i = 0; i <= nu; i++) { const u = PU[0] + lu * i / nu, v = PV[0] + lv * j / nv, [x, y] = W(u, v); P.push(x, h(u, v), -y); U.push(i / nu, j / nv); } }
+  yield;
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; I.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1); }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.setIndex(I); ge.computeVertexNormals();
   yield;
@@ -374,28 +375,28 @@ function agua(chao, remendo) {
 }
 
 // ---------- letreiros: um só canvas ----------
-function letreiros(chao) {
+function* letreiros(chao) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const g = cv.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
-  const F = '"Barlow Semi Condensed",Arial,sans-serif', txt = (t, y, fundo, cor) => { g.fillStyle = fundo; g.fillRect(0, y, 1024, 96); g.fillStyle = cor; g.font = `700 72px ${F}`; g.fillText(t, 512, y + 50, 990); };
-  txt('ESPORTE CLUBE CONCÓRDIA', 0, '#224284', '#f4f4f0'); txt('Esporte Clube Concórdia', 96, '#eeeeea', '#1d3a7a');
-  g.fillStyle = '#eeeeea'; g.fillRect(0, 192, 256, 64); g.fillStyle = '#222'; g.font = `700 44px ${F}`; g.fillText('ACADEMIA', 128, 226);
+  yield; const F = '"Barlow Semi Condensed",Arial,sans-serif', txt = (t, y, fundo, cor) => { g.fillStyle = fundo; g.fillRect(0, y, 1024, 96); g.fillStyle = cor; g.font = `700 72px ${F}`; g.fillText(t, 512, y + 50, 990); };
+  yield; txt('ESPORTE CLUBE CONCÓRDIA', 0, '#224284', '#f4f4f0'); yield; txt('Esporte Clube Concórdia', 96, '#eeeeea', '#1d3a7a');
+  yield; g.fillStyle = '#eeeeea'; g.fillRect(0, 192, 256, 64); g.fillStyle = '#222'; g.font = `700 44px ${F}`; g.fillText('ACADEMIA', 128, 226);
   const P = [], U = [];
   // placa de (u, v) a (u2, v2), lida de quem tem o primeiro ponto à esquerda; faixa do canvas [y0, y1, fração da largura]
   const poe = ([u, v], [u2, v2], z, h, [y0, y1, f = 1]) => { for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const [x, y] = W(a ? u2 : u, a ? v2 : v); P.push(x, z + (b - .5) * h, -y); U.push(a * f, 1 - (b ? y0 : y1) / 256); } };
   const zPort = Math.max(chao(...W(-2.2, 3)), chao(...W(-2.2, 17))), zN = Math.max(...NOVO.map(p => chao(...W(...p))));
-  poe([-2.47, 15.3], [-2.47, 3.4], zPort + 3.02, .86, [0, 96]);
-  { // fachada do prédio novo virada para a piscina
+  yield; poe([-2.47, 15.3], [-2.47, 3.4], zPort + 3.02, .86, [0, 96]);
+  yield; { // fachada do prédio novo virada para a piscina
     const a = UV(1035, -357), b = UV(1045, -377), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, pt = s => [(a[0] + b[0]) / 2 + ux * s + uy * .08, (a[1] + b[1]) / 2 + uy * s - ux * .08];
     poe(pt(-5), pt(5), zN + 5.78, .9, [96, 192]);
   }
-  poe([54.6, 17.36], [56.6, 17.36], zN + 2.9, .5, [192, 256, .25]);
-  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.computeVertexNormals();
-  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-  const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide, emissive: 0x333333, emissiveMap: tx })); m.matrixAutoUpdate = false; m.userData.miudo = 1; return m;
+  yield; poe([54.6, 17.36], [56.6, 17.36], zN + 2.9, .5, [192, 256, .25]);
+  yield; const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); ge.computeVertexNormals();
+  yield; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  yield; const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide, emissive: 0x333333, emissiveMap: tx })); m.matrixAutoUpdate = false; m.userData.miudo = 1; return m;
 }
 
 // ---------- pessoas genéricas: duas malhas instanciadas (camisa tingida; pele, cabelo e calção) ----------
-function gente(cena, chao, zp, zi) {
+function* gente(cena, chao, zp, zi) {
   const junta = partes => { const P = [], N = [], C = [], c = new THREE.Color(); for (const [g, cor] of partes) { const a = g.index ? g.toNonIndexed() : g; c.set(cor); P.push(...a.attributes.position.array); N.push(...a.attributes.normal.array); for (let i = 0; i < a.attributes.position.count; i++) C.push(c.r, c.g, c.b); } const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return ge; };
   const cil = (r0, r1, h, x, y, z, n = 6) => new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z);   // eixo x = frente, y = altura
   const roupa = junta([[cil(.19, .15, .6, 0, 1.16, 0, 7).scale(.75, 1, 1), 0xffffff]]);
@@ -406,6 +407,7 @@ function gente(cena, chao, zp, zi) {
     [2, 25, 34.6, 18, 0, .13, 0], [2, 25, 39.4, 18, 0, .1, 2.2], [2, 25, 44.2, 18, 0, .16, 4],
     [1, 4, 8, 70, 0, .9, 0], [1, 132, -.2, -24, 0, 1.1, 10], [1, 115, 32.5, 3, -2, 1.5, 0], [1, 126, 23.8, -3, 2, 1.3, 1], [1, 88, 14, 6, 8, 1.8, 0], [1, 94, 26, -5, -7, 1.5, 3],
     [0, 20, 43, 0, 0, 0, .3], [0, 33.6, 4.6, 0, 0, 0, 1.6, .7], [0, 37.5, 1.2, 0, 0, 0, 2.4, .65], [3, 4.5, 24, 3, 2, .35, 0, .65], [3, 8, 30, -2.5, -2, .3, 2, .6], [4, 24.5, 15.8, 0, 0, 0, -.6], [0, 103, 17, 0, 0, 0, 3]];
+  yield;
   const N = G.length, R = new THREE.InstancedMesh(roupa, new THREE.MeshLambertMaterial({ vertexColors: true }), N), B = new THREE.InstancedMesh(corpo, new THREE.MeshLambertMaterial({ vertexColors: true }), N), c = new THREE.Color(), cores = [0xf2f2ec, 0xc04438, 0x2f64a8, 0x3f8f5a, 0xe0a832, 0x7a5aa0, 0x33363c, 0xd46e90];
   for (const m of [R, B]) m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);   // reenviadas a cada quadro
   G.forEach((p, i) => R.setColorAt(i, c.set(p[0] === 2 ? 0xc99a78 : cores[i % 8])));
@@ -420,12 +422,12 @@ function gente(cena, chao, zp, zi) {
     }
     R.instanceMatrix.needsUpdate = B.instanceMatrix.needsUpdate = true;
   };
-  poe(); for (const m of [R, B]) { m.computeBoundingSphere(); m.boundingSphere.radius += 30; m.castShadow = true; m.userData.miudo = 1; cena.add(m); }
+  yield; poe(); for (const m of [R, B]) { m.computeBoundingSphere(); m.boundingSphere.radius += 30; m.castShadow = true; m.userData.miudo = 1; cena.add(m); }
   return { passo(dt, x, y) { const d = Math.hypot(x - 1060, y + 390); R.visible = B.visible = d < 500; if (d > 150) return; t += dt; poe(); } };
 }
 
 export function* vidaConcordia({ cena, chao, remendo, toque }) {   // piso, água, letreiros e pessoas
-  const t0 = performance.now(), a = agua(chao, remendo); yield; cena.add(yield* piso(chao, toque)); yield; cena.add(a.m, letreiros(chao)); yield; const v = gente(cena, chao, a.zp, a.zi);
+  const t0 = performance.now(), a = agua(chao, remendo); yield; cena.add(yield* piso(chao, toque)); yield; cena.add(a.m, yield* letreiros(chao)); yield; const v = yield* gente(cena, chao, a.zp, a.zi);
   if (window.concordia3d) { window.concordia3d.msVida = Math.round(performance.now() - t0); window.concordia3d.malhas += 5; }
   return v;
 }
