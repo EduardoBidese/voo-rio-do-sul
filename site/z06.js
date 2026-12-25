@@ -546,8 +546,8 @@ function* pontes(G, chao) {
 // -------- praça, muros, pátios, árvores, carros --------
 function palmeira(G, x, y, h, chao) { const z = chao(x, y); tubo(G, [x, y, z - .3], [x + .15, y, z + h], .16, .1, [134, 118, 96], 5);
   for (let i = 0; i < 9; i++) { const a = i * 2.399, c = Math.cos(a), s = Math.sin(a), k = i % 3 * .25, P = (r, dz, l) => [x + .15 + c * r - s * l, y + s * r + c * l, z + h + dz]; G.pol([P(0, 0, -.08), P(1.3, .6 - k, -.42), P(1.3, .6 - k, .42), P(0, 0, .08)], [72, 118, 52]); G.pol([P(1.3, .6 - k, -.42), P(2.7, -.35 - k, 0), P(1.3, .6 - k, .42)], [84, 130, 56]); } }
-function cipreste(G, x, y, h, chao) { const z = chao(x, y); G.tronco(x, y, .12, .12, z - .3, z + .8, 5, [110, 90, 70]); G.tronco(x, y, .55, .7, z + .8, z + h * .5, 7, [52, 90, 54]); G.tronco(x, y, .7, .05, z + h * .5, z + h, 7, [60, 98, 58]); }
 let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ06
+function cipreste(G, x, y, h) { PLANTAR(x, y, { altura: h, raio: h * .1, cor: [62, 104, 60], tom: .85, cipreste: true }); }
 function copada(G, x, y, r, chao) { PLANTAR(x, y, { tom: .85, altura: 2.2 + 1.55 * r, raio: r, cor: [78, 118, 56], leve: 'mata', sobe: -r * .3 }); }
 // [tipo, x, y, tamanho]: palmeiras, ciprestes e árvores vistas nas telas (posição aproximada)
 const PLANTAS = [['p', -92, -1296, 11], ['p', -82, -1254, 6], ['p', -80, -1248, 7], ['p', -61, -1168, 6], ['p', -63, -1160, 7], ['p', -66, -1172, 5.5], ['p', -70, -1139, 5], ['p', -74, -1133, 5.5], ['p', -1, -1178, 7], ['p', -88, -1000, 7], ['p', -103, -966, 6], ['p', -5, -905, 6], ['p', -36, -876, 9], ['p', -64, -1111, 8],

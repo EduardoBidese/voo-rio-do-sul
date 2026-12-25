@@ -343,7 +343,7 @@ let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaTudo
 function arvore(G, chao, [t, x, y, h], rn) {
   const O = new Obra(x, y, rn() * 6.3, chao(x, y));
   if (t === 'p') { O.tronco(0, 0, h * .022, h * .012, -.4, h * .9, 6, [104, 84, 66]); for (let i = 0; i < 6; i++) { const z = h * (.22 + i * .13), r = h * .17 * (1 - i * .14); O.tronco(0, 0, r, .1, z, z + h * .1, 7, [44, 84 + i * 4, 52], GRAMA, i); } }
-  else if (t === 'c') { O.tronco(0, 0, .2, .15, -.4, 1.4, 6, [104, 84, 66]); O.tronco(0, 0, h * .05, h * .085, 1.2, h * .42, 7, [46, 80, 48], GRAMA); O.tronco(0, 0, h * .085, .05, h * .42, h, 7, [52, 88, 52], GRAMA); }
+  else if (t === 'c') PLANTAR(x, y, { altura: h, raio: h * .09, cor: [62, 104, 60], tom: .85, cipreste: true });
   else if (t === 'm') { O.tronco(0, 0, .22, .14, -.4, h, 6, [158, 146, 126]); for (let i = 0; i < 9; i++) { const a = i * 2.4, c = Math.cos(a), s = Math.sin(a), l = 2.4, v = .35; O.pol([[0, 0, h + .2], [c * l * .5 - s * v, s * l * .5 + c * v, h + .9], [c * l, s * l, h - .3 - (i % 3) * .4], [c * l * .5 + s * v, s * l * .5 - c * v, h + .9]], [66, 118, 52]); } }
   else PLANTAR(x, y, { tom: .85, altura: h, raio: h * .36, cor: [68, 110, 50], leve: 'mata' });
   G.junta(O);

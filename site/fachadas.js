@@ -1,6 +1,6 @@
 // Fachada e árvore dos prédios genéricos para as zonas usarem. Chegam prontas nas ferramentas de montaX (k):
 //   k.parede(anel, z0, altura, { andares, estilo, terreo, tom, cor, faces, vizinhos, piso, semente })  ->  { rgb, tom, estilo, piso, fh }
-//   k.arvore(x, y, { altura, raio, cor, leve, z, sobe })   leve: true = copa de poucas folhas; 'mata' = idem sem tronco (mata, moitas); z = cota da base; tom escurece a cor vinda de pintura chapada
+//   k.arvore(x, y, { altura, raio, cor, leve, z, sobe })   cipreste: true = copa estreita que afina para cima; leve: true = copa de poucas folhas; 'mata' = idem sem tronco (mata, moitas); z = cota da base; tom escurece a cor vinda de pintura chapada
 //   k.acaba()  no fim de montaX: põe na cena uma malha de paredes e uma de árvores (sem chamar k.troca)
 // O sombreador, o atlas e a copa são os de app.js (defineFachadas); aqui só se montam os atributos. Cada malha ganha um material
 // próprio (o programa é o mesmo, já compilado), para zonas.js poder soltá-lo sem mexer nos genéricos; as texturas são do app.js.
@@ -74,7 +74,7 @@ export function ferramentasFachada(cena, chao) {
   }
 
   /** árvore com folha (a mesma copa da cidade): altura total em m, raio da copa, cor [r, g, b] 0..255 */
-  function arvore(x, y, { altura = 6, raio = 0, cor = [66, 92, 44], leve = false, z, sobe = 0, tom = 1 } = {}) { ARV[leve === 'mata' ? 'mata' : leve ? 'leve' : 'perto'].push([x, y, altura, raio, tom === 1 ? cor : cor.map(v => v * tom), (z ?? chao(x, y)) + sobe]); }
+  function arvore(x, y, { altura = 6, raio = 0, cor = [66, 92, 44], leve = false, z, sobe = 0, tom = 1, cipreste = false } = {}) { ARV[leve === 'mata' ? 'mata' : leve ? 'leve' : 'perto'].push([x, y, altura, cipreste ? -(raio || altura * .14) : raio, tom === 1 ? cor : cor.map(v => v * tom), (z ?? chao(x, y)) + sobe]); }
 
   function acaba() {
     if (X.length) {

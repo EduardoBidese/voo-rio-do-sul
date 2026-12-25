@@ -434,8 +434,8 @@ function texFolhas() {
 const COPA_V = `attribute vec4 iPos, iCor; attribute vec2 aFol; varying vec3 vCor; varying float vAlto; varying vec2 vFol;
   vec3 copa(vec3 p, out float some){
     float g = fract(iPos.x * .713 + iPos.z * .397) * 6.283, cs = cos(g), sn = sin(g); vec3 q = vec3(p.x * cs - p.z * sn, p.y, p.x * sn + p.z * cs);
-    float d = distance(iPos.xz, uOlho.xz); some = 1. - smoothstep(uLim * .8, uLim, d); float h = iPos.w, r = max(iCor.a, min(h * .30, 5.)); float bal = sin(uTempo * 1.3 + iPos.x * .1 + iPos.z * .07) * .012 * h * (p.y + 1.);
-    return vec3(iPos.x + q.x * r + bal, iPos.y + (h * .60 + q.y * h * .42) * mix(.2, 1., some), iPos.z + q.z * r);
+    float d = distance(iPos.xz, uOlho.xz); some = 1. - smoothstep(uLim * .8, uLim, d); float h = iPos.w, r = max(iCor.a, min(h * .30, 5.)), ci = step(iCor.a, -.001); r = mix(r, -iCor.a * mix(1.05, .22, smoothstep(-.35, 1., p.y)), ci); float bal = sin(uTempo * 1.3 + iPos.x * .1 + iPos.z * .07) * .012 * h * (p.y + 1.);
+    return vec3(iPos.x + q.x * r + bal, iPos.y + (h * mix(.60, .53, ci) + q.y * h * mix(.42, .46, ci)) * mix(.2, 1., some), iPos.z + q.z * r);
   }`;
 const olho = { value: new THREE.Vector3() };
 // a sombra escura das torres foi lida como copa: sem árvore encostada nos prédios modelados

@@ -514,14 +514,12 @@ function arvore(G, chao, x, y, t, s, rn) {
   }
   G.junta(O);
 }
-function cipreste(G, chao, x, y, s) {
-  if (naPista(x, y, 1) || ocupado(x, y)) return;
-  const O = new Obra(x, y, 0, chao(x, y)), v = [44, 76, 46]; O.tronco(0, 0, .12, .1, -.3, .8, 5, [96, 76, 58]); O.tronco(0, 0, .5 * s, .85 * s, .6, 2.4 * s, 8, v); O.tronco(0, 0, .85 * s, .5 * s, 2.4 * s, 4.6 * s, 8, v.map(c => c * 1.12)); O.tronco(0, 0, .5 * s, .03, 4.6 * s, 6.4 * s, 8, v); G.junta(O);
-}
+// cipreste: a copa comum da cidade, estreita e afinando para cima
+function cipreste(x, y, s) { if (!naPista(x, y, 1) && !ocupado(x, y)) PLANTAR(x, y, { altura: 6.4 * s, raio: .95 * s, cor: [62, 104, 60], tom: .85, cipreste: true }); }
 function* cenario(G, chao, rn) {
   let t = performance.now(); const pausa = () => performance.now() - t > 4;
   for (const [tipo, r] of terrenos()) { if (naFoto(NA_FOTO, tipo, r)) continue; piso(G, chao, r, CHAOS[tipo][0], CHAOS[tipo][1]); if (pausa()) { yield; t = performance.now(); } }
-  for (const [x, y, tp, s] of VERDE_Z) { tp === 'i' ? cipreste(G, chao, x, y, s) : arvore(G, chao, x, y, tp, s, rn); if (pausa()) { yield; t = performance.now(); } }
+  for (const [x, y, tp, s] of VERDE_Z) { tp === 'i' ? cipreste(x, y, s) : arvore(G, chao, x, y, tp, s, rn); if (pausa()) { yield; t = performance.now(); } }
   for (const [est, a, b] of FRENTES) { cerca(G, chao, a, b, est, true); if (pausa()) { yield; t = performance.now(); } }
   for (const [est, pts] of MUROS) for (let i = 1; i < pts.length; i++) { cerca(G, chao, pts[i - 1], pts[i], est); if (pausa()) { yield; t = performance.now(); } }
 }

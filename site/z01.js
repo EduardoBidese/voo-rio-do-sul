@@ -537,7 +537,8 @@ function* ponte(G, chao) {
 }
 
 // -------- praça, muros, terrenos, miudezas --------
-function cipreste(O, x, y, z, h) { O.tronco(x, y, .14, .12, z - .4, z + .8, 5, [92, 72, 54]); O.tronco(x, y, .55, .95, z + .6, z + h * .35, 7, [44, 78, 48]); O.tronco(x, y, .95, .72, z + h * .35, z + h * .72, 7, [50, 88, 52]); O.tronco(x, y, .72, .06, z + h * .72, z + h, 7, [58, 96, 56]); }
+let PLANTAR = null;   // árvore comum (fachadas.js), posta por montaZ01
+const cipreste = (x, y, h) => PLANTAR(x, y, { altura: h, raio: h * .1, cor: [62, 104, 60], tom: .85, sobe: .2, cipreste: true });
 function palmeira(G, x, y, z, k, alt = 6.5) { G.tronco(x, y, .24, .16, z - .4, z + alt, 7, [150, 140, 122]); G.tronco(x, y, .18, .11, z + alt, z + alt + .9, 7, [96, 132, 58]); for (let i = 0; i < 9; i++) { const a = i * 2.4 + k, c = Math.cos(a), s = Math.sin(a), e = .9 - (i % 3) * .6; let p = [x, y, z + alt + .9], t = e; for (let j = 0; j < 3; j++) { const q = [p[0] + c * Math.cos(t), p[1] + s * Math.cos(t), p[2] + Math.sin(t)], w = [.3, .34, .04][j], w0 = [.06, .3, .34][j]; G.pol([[p[0] - s * w0, p[1] + c * w0, p[2]], [p[0] + s * w0, p[1] - c * w0, p[2]], [q[0] + s * w, q[1] - c * w, q[2]], [q[0] - s * w, q[1] + c * w, q[2]]], [78 + i % 3 * 10, 112, 52]); p = q; t -= .55; } } }
 // remendo de chão que acompanha o relevo (fora das áreas pintadas): o contorno exato, cortado em triângulos pequenos
 function chaoPoli(G, chao, p, cor, alto = .18) {
@@ -557,7 +558,7 @@ function* cenario(obra, chao, rn) {
   for (const [c, h, pts] of MUROS) { const cor = c === 'pedra' ? PEDRA : C[c]; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 3); for (let k = 0; k < n; k++) { const q = t => [a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n], p0 = q(k), p1 = q(k + 1), m = q(k + .5); if ([p0, m, p1].some(v => naPista(...v, .25)) || dentroDeAlgum(...m)) continue; const z = Math.min(chao(...p0), chao(...p1)), G = obra(...m), w = G.par(p0[0], p0[1], (p1[0] - p0[0]) / (L / n), (p1[1] - p0[1]) / (L / n)); w.caixa(0, L / n, z - .8, z + h, -.14, .14, cor); w.caixa(-.02, L / n + .02, z + h, z + h + .12, -.2, .2, c === 'pedra' ? [156, 150, 138] : BR); if (c === 'pedra') for (let zz = z + .5; zz < z + h; zz += .55) w.placa(0, L / n, zz, zz + .05, .15, [96, 90, 80]); } } yield; }
   // ilha da Praça Nereu Ramos: meio-fio, grama, ciprestes, palmeiras, arbustos aparados e totem
   { const G = obra(490, -1195); laje(G, ILHA, 3.2, chao(490, -1195) + .2, [186, 182, 170]); const cm = [490.4, -1195.2], dentro = ILHA.map(([x, y]) => [cm[0] + (x - cm[0]) * .86, cm[1] + (y - cm[1]) * .86]); chaoPoli(G, chao, dentro, [100, 134, 66], .3);
-    for (const [x, y, h] of [[488.6, -1192.6, 12], [491.2, -1191, 10.5], [492, -1196.5, 11], [490.8, -1199.5, 9]]) cipreste(G, x, y, chao(x, y) + .2, h);
+    for (const [x, y, h] of [[488.6, -1192.6, 12], [491.2, -1191, 10.5], [492, -1196.5, 11], [490.8, -1199.5, 9]]) cipreste(x, y, h);
     palmeira(G, 493, -1189.5, chao(493, -1189.5), 2, 7.5); palmeira(G, 492.6, -1203, chao(492.6, -1203), 5, 5.5);
     for (const [x, y] of [[486, -1193], [489.5, -1196], [491, -1188.5], [492.4, -1200.5]]) { const z = chao(x, y); G.tronco(x, y, .08, .08, z, z + .8, 5, [96, 72, 52]); G.esfera(x, y, z + 1, .55, [62, 102, 48], .7); }
     G.caixa(492.9, 493.4, -1207, -1205.6, chao(493, -1206) - .2, chao(493, -1206) + 3.2, [40, 62, 120]); }
@@ -569,7 +570,8 @@ function* cenario(obra, chao, rn) {
   for (const [x, y, k] of [[472, -1070, 1], [477, -1073, 3], [470, -1066, 6], [699, -1186, 2]]) { const G = obra(x, y); if (!dentroDeAlgum(x, y) && !naPista(x, y, 1)) palmeira(G, x, y, chao(x, y), k, 4.5); }
 }
 
-export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solta }) {
+export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solta, arvore, acaba }) {
+  PLANTAR = arvore;
   let s = 8117; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), lista = yield* prepara(), conta = { tri: 0 };
   // nove blocos (uma malha e um mapa de sombra cada)
   const blocos = Array.from({ length: 9 }, () => new Obra(0, 0, 0, 0)), qual = (x, y) => blocos[Math.max(0, Math.min(2, (x - 400) / 113.4 | 0)) + 3 * Math.max(0, Math.min(2, (y + 1320) / 146.7 | 0))];
@@ -593,7 +595,7 @@ export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solt
   LETREIROS = letreiros;
   for (const G of blocos) { if (!G.p.length) continue; poe(G); conta.tri += G.p.length / 9; troca(96); yield; }
   poe(PONTE); conta.tri += PONTE.p.length / 9; troca(100); yield;
-  solta(); window.z01_3d = conta;
+  acaba(); yield; solta(); window.z01_3d = conta;
 };
 let LETREIROS = [];
 
