@@ -10,6 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
+import { anotaCasas, criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número do prédio]
@@ -33,6 +34,7 @@ function grade() { GRADE = new Map(); for (const s of RUAS) { const e = s[4] / 2
 const ruasPerto = (x, y) => (GRADE || grade()).get(chave(x, y)) || [];
 const naPista = (x, y, m = 0) => { const l = (GRADE || grade()).get(chave(x, y)); return !!l && l.some(s => dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m); };
 
+criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9]));                       // quem pergunta é portas.js
 const distVia = (x, y) => Math.min(...RUAS.map(s => dSeg(x, y, s[0], s[1], s[2], s[3]) - s[4] / 2));
 
 // -------- prédios --------
@@ -620,13 +622,13 @@ const plantaLivre = (x, y) => !naPista(x, y, 1.5) && !dentroDeAlgum(x, y);
 let LETREIROS = [], PREDIOS = null;
 const celula = p => (p.m[0] < 915 ? 0 : 1) + 2 * (p.m[1] > -880 ? 2 : p.m[1] > -1060 ? 1 : 0);
 
-export const montaZ05 = ({ chao }) => function* ({ poe, bateP, troca, solta, arvore: plantar, acaba }) {
+export const montaZ05 = ({ chao }) => function* ({ poe, assenta, bateP, troca, solta, arvore: plantar, acaba }) {
   PLANTAR = plantar;
   LISTA = null; LETREIROS = []; Object.assign(TELHADO, { max: 0, naVia: [], n: 0 });
   let s = 50523; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [], passo: 0 };
   const lista = PREDIOS = predios(); yield; grade(); yield; casas(0, 0); yield; for (const p of lista) { vizinhos(p); if (p.i % 12 === 0) yield; } yield;
   let marco = performance.now();
-  const fecha = function* (G) { yield* tapaCegas('z05', G, chao); if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
+  const fecha = function* (G) { yield* tapaCegas('z05', G, chao); if (!G.p.length) return; if (assenta) { yield; yield* assenta(G); yield; } poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 6; c++) {
     const G = new Obra(0, 0, 0, 0), cx = [1e9, -1e9, 1e9, -1e9];
     for (const p of lista) {

@@ -11,7 +11,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
-import { criaNaPista } from './pista.js';
+import { anotaCasas, criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["g|-25.6,-963.2|82","g|-86.6,-1241.0|10","t|-12.8,-1221.6|23","t|-26.6,-933.8|65","t|-72.2,-1216.5|19","t|-77.4,-1201.3|20","t|-93.6,-1207.8|33","t|134.0,-931.6|28","t|136.2,-916.6|12","t|149.7,-925.8|20","t|166.3,-928.3|28"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, índice na zona (ou nome da forma), visto em tela]
@@ -29,7 +29,7 @@ const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < 
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 const areaDe = r => Math.abs(r.reduce((s, a, i) => s + a[0] * r[(i + 1) % r.length][1] - a[1] * r[(i + 1) % r.length][0], 0)) / 2;
-const naPista = criaNaPista(RUAS);
+const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[0] !== 'z').map(p => p[8]));
 
 const distVia = (x, y) => Math.min(...RUAS.map(s => dSeg(x, y, s[0], s[1], s[2], s[3]) - s[4] / 2));
 // -------- prédios --------

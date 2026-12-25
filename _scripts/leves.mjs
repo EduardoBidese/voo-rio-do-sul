@@ -185,7 +185,7 @@ for (const z of validas) {
   const t0 = Date.now(), [nome, importa] = MODULOS[chave], mod = await importa(), colisao = [], firmes = [], vidas = []; let obras = [];
   const reg = (r, zt, zb) => { if (zt > -1e8) firmes.push({ r, zt, zb }); if (zt > -1e8) colisao.push([Math.round(zt * 10), zb === undefined ? null : Math.round(zb * 10), ...r.flatMap(q => [Math.round(q[0] * 10), Math.round(q[1] * 10)])]); };
   const cena = new THREE.Group(), k = {
-    obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (assenta(O, chao), obras.push(O), O),
+    obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (assenta(O, chao, reg), obras.push(O), O),
     bate: (O, x0, x1, y0, y1, z) => reg([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z), bateP: reg, troca() {}, solta() {}, placas: [], cena, ...ferramentasFachada(cena, chao),
   };
   drena(mod['monta' + nome]({ chao, so: z.so })(k));

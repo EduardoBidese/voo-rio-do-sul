@@ -10,7 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { carro } from './centro.js';
 import { naFoto } from './patio.js';
-import { criaNaPista } from './pista.js';
+import { anotaCasas, criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -24,7 +24,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = criaNaPista(RUAS);
+const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9]));
 
 // chão que não é rua: pátios, estacionamentos e terrenos vazios. a = asfalto, g = brita, d = terra, r = mato
 const PATIOS = [['a', [[1218.6, -804.4], [1237.6, -804.4], [1242.6, -866.4], [1230.6, -868.4]]], ['a', [[1256.8, -835.4], [1273.8, -835.4], [1274.8, -867.4], [1259.8, -868.4]]], ['c', [[1164, -757], [1200, -741], [1203, -750], [1170, -768]]], ['c', [[1091, -800], [1124, -783], [1129, -791], [1096, -809]]], ['a', [[1146, -735], [1163, -727], [1166, -741], [1151, -749]]], ['a', [[1240, -892], [1261, -890], [1266, -906], [1255, -908], [1255, -917], [1249, -918]]]];
@@ -411,13 +411,13 @@ function* cenario(G, chao, rn) {
 
 const celula = p => (p.m[0] > 1228 ? 1 : 0) + 2 * Math.max(0, Math.min(3, (p.m[1] + 1280) / 140 | 0));
 
-export const montaZ07 = ({ chao }) => function* ({ poe, bateP, troca, solta, arvore: plantar, acaba }) {
+export const montaZ07 = ({ chao }) => function* ({ poe, assenta, bateP, troca, solta, arvore: plantar, acaba }) {
   PLANTAR = plantar;
   LISTA = TERRENOS = null; LETREIROS = []; TRECHOS = []; Object.assign(TELHADO, { max: 0, naVia: [], n: 0 });
   let s = 70717; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   const lista = predios(), feito = new Map(); yield; terrenos(); yield;
   let marco = performance.now();
-  const fecha = function* (G) { yield* tapaCegas('z07', G, chao); if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
+  const fecha = function* (G) { yield* tapaCegas('z07', G, chao); if (!G.p.length) return; if (assenta) { yield; yield* assenta(G); yield; } poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 8; c++) {
     const G = new Obra(0, 0, 0, 0), cx = [1e9, -1e9, 1e9, -1e9];
     for (const p of lista) {

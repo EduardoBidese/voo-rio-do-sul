@@ -10,7 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { carro } from './centro.js';
 import { naFoto } from './patio.js';
-import { criaNaPista } from './pista.js';
+import { anotaCasas, anotaMuros, criaNaPista, emCasa, emMuro } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona]
@@ -28,7 +28,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = criaNaPista(RUAS);
+const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9])); anotaMuros(MUROS.flatMap(([, l]) => l.slice(1).map((b, i) => [...l[i], ...b, .2])));
 
 // -------- prédios --------
 let LISTA = null, TERRENOS = null;
@@ -132,9 +132,10 @@ function sacada(f, u, z, larg, cor, guarda, sai = .9) {
 }
 const chaminé = (G, c, z, s) => { const O = new Obra(c.x, c.y, c.a, z); O.caixa(c.L * s - .35, c.L * s + .35, -.35, .35, 0, 3, TIJ); G.junta(O); };
 
-function degraus(f, u, z) {
+// com chão que cai demais na ponta, muro no caminho ou em cima da calçada (2,3 m), quem resolve é portas.js
+function degraus(f, u, z, chao) {
   const { w, ze } = f, h = z - ze; if (h < .45 || h > 2.4) return; const n = Math.ceil(h / .24), p = .28;
-  if (!soltaRua(w, u, n * p + .15)) return; for (let k = 0; k < n; k++) w.caixa(u - .7, u + .7, ze - .4, ze + h * (n - k) / n, k * p, (k + 1) * p, [150, 148, 140]);
+  if (!soltaRua(w, u, n * p, 2.3) || [.4, .6, .8, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.6, 2.8].some(q => q < n * p + .1 && [-.7, 0, .7].some(s => { const m = w.p(u + s, 0, q); return emMuro(m[0], m[1], .1) || emCasa(m[0], m[1]); })) || [-.7, .7].some(s => { const q = w.p(u + s, 0, n * p); return chao(q[0], q[1]) < ze - .38; })) return; for (let k = 0; k < n; k++) w.caixa(u - .7, u + .7, ze - .4, ze + h * (n - k) / n, k * p, (k + 1) * p, [150, 148, 140]);
 }
 // casa (c, g, m)
 function casa(G, p, chao, rn, L) {
@@ -150,7 +151,7 @@ function casa(G, p, chao, rn, L) {
       for (let i = 0; i < n; i++) {
         const u = (i + .5) * f.L / n; if (!f.livre(u, z + 1.5) || z + 1 < ze || chao(...w.p(u, 0, .3).slice(0, 2)) > z + 1.15) continue;     // janela no barranco não aparece
         if (eFrente && k === 0 && M('R') && i === 0) { const l = Math.min(3, f.L / n - .2); w.placa(u - l / 2, u + l / 2, ze - .1, Math.max(ze + 2.3, z + 2.3), .05, nf > 1 ? ESC : [120, 122, 124]); continue; }
-        if (eFrente && k === 0 && i === (n >> 1)) { w.placa(u - .55, u + .55, z, z + 2.2, .06, PORTA); w.placa(u - .65, u + .65, ze - .3, z + .02, .08, CONC); degraus(f, u, z); continue; }
+        if (eFrente && k === 0 && i === (n >> 1)) { w.placa(u - .55, u + .55, z, z + 2.2, .06, PORTA); w.placa(u - .65, u + .65, ze - .3, z + .02, .08, CONC); degraus(f, u, z, chao); continue; }
         if (M('Q') && eFrente) arco(w, u, z + .9, 1.3, 1.5, quadro);
         else { janela(w, u, z + .95, estimada ? 1.1 : 1.35, 1.2, quadro); if (M('A') && eFrente) venezianas(w, u, z + .95, 1.35, 1.2, MADV); }
       }
@@ -198,7 +199,7 @@ function plano(G, p, chao, rn, L) {
       const n = Math.floor((f.L - .2) / (eFrente || f.rua ? 3 : 5)); for (let i = 0; i < n; i++) {
         const u = .1 + (i + .5) * (f.L - .2) / n; if (!f.livre(u, z + 1.4) || z + 1 < ze || chao(...w.p(u, 0, .3).slice(0, 2)) > z + 1.15) continue;
         if (eFrente && k === 0 && M('R') && i === 0) { w.placa(u - 1.3, u + 1.3, ze - .1, Math.max(ze + 2.4, z + 2.3), .05, ESC); continue; }
-        if (eFrente && k === 0 && i === n - 1) { w.placa(u - .55, u + .55, z, z + 2.25, .06, PORTA); degraus(f, u, z); continue; }
+        if (eFrente && k === 0 && i === n - 1) { w.placa(u - .55, u + .55, z, z + 2.25, .06, PORTA); degraus(f, u, z, chao); continue; }
         janela(w, u, z + .95, 1.45, 1.2, M('D') ? ESC : BR);
       }
     }
@@ -457,13 +458,13 @@ function* cenario(G, chao, rn, fecha) {
 
 const celula = p => (p.m[0] > 1240 ? 1 : 0) + 2 * Math.max(0, Math.min(3, (p.m[1] + 1780) / 125 | 0));
 
-export const montaZ10 = ({ chao }) => function* ({ poe, bateP, troca, solta, arvore: plantar, acaba }) {
+export const montaZ10 = ({ chao }) => function* ({ poe, assenta, bateP, troca, solta, arvore: plantar, acaba }) {
   PLANTAR = plantar;
   LISTA = TERRENOS = null; LETREIROS = []; TRECHOS = []; Object.assign(TELHADO, { max: 0, naVia: [], n: 0 });
   let s = 101010; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   const lista = predios(); yield; terrenos(); yield;
   let marco = performance.now();
-  const fecha = function* (G) { yield* tapaCegas('z10', G, chao); if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
+  const fecha = function* (G) { yield* tapaCegas('z10', G, chao); if (!G.p.length) return; if (assenta) { yield; yield* assenta(G); yield; } poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 8; c++) {
     const G = new Obra(0, 0, 0, 0), cx = [1e9, -1e9, 1e9, -1e9];
     for (const p of lista) {

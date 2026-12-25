@@ -10,7 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
-import { criaNaPista } from './pista.js';
+import { anotaCasas, criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["g|570.0,-1640.0|4","t|555.0,-1672.0|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -28,7 +28,7 @@ const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < 
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 const areaDe = r => Math.abs(r.reduce((s, a, i) => s + a[0] * r[(i + 1) % r.length][1] - a[1] * r[(i + 1) % r.length][0], 0)) / 2;
-const naPista = criaNaPista(RUAS);
+const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9]));
 function aparaRua(r, corta) {
   const m = r.reduce((m, q) => [m[0] + q[0] / r.length, m[1] + q[1] / r.length], [0, 0]);
   for (const R of RUAS) { if (Math.abs(R[0] - m[0]) > 120 || Math.abs(R[1] - m[1]) > 120) continue; const ux = R[2] - R[0], uy = R[3] - R[1], l = Math.hypot(ux, uy) || 1, k = ((m[0] - R[0]) * ux + (m[1] - R[1]) * uy) / (l * l), d = (ux * (m[1] - R[1]) - uy * (m[0] - R[0])) / l, lado = d < 0 ? -1 : 1, e = R[4] / 2 + .3; if (k < -.15 || k > 1.15 || Math.abs(d) > e + 4) continue;
@@ -590,12 +590,12 @@ function* cenario(G, chao, rn) {
 let LETREIROS = [];
 const celula = p => Math.max(0, Math.min(2, (p.m[0] - 240) / 167 | 0)) + 3 * (p.m[1] > -1520 ? 1 : 0);
 
-export const montaZ04 = ({ chao }) => function* ({ poe, bateP, troca, solta }) {
+export const montaZ04 = ({ chao }) => function* ({ poe, assenta, bateP, troca, solta }) {
   LISTA = null; LETREIROS = []; Object.assign(TELHADO, { max: 0, naVia: [], n: 0 });
   let s = 40427; const rn = () => ((s = s * 16807 % 2147483647) / 2147483647), conta = { tri: 0, grupos: [] };
   const lista = predios(); yield;
   let marco = performance.now();
-  const fecha = function* (G) { yield* tapaCegas('z04', G, chao); if (!G.p.length) return; poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
+  const fecha = function* (G) { yield* tapaCegas('z04', G, chao); if (!G.p.length) return; if (assenta) { yield; yield* assenta(G); yield; } poe(G); conta.tri += G.p.length / 9; conta.grupos.push(G.p.length / 9 | 0); };
   for (let c = 0; c < 6; c++) {
     const G = new Obra(0, 0, 0, 0), cx = [1e9, -1e9, 1e9, -1e9];
     for (const p of lista) {
