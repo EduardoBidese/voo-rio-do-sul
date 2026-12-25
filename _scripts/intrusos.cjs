@@ -36,8 +36,19 @@ async function olha({ x, y, p }) {
     if (o.isMesh || o.isLine) malha(o, zona);
     for (const f of o.children) varre(f, zona);
   };
+  // árvores (iPos = x, chão, -y, altura; iCor.w = raio): a copa é posta pelo sombreador, então a conta é pelo tronco e pelo raio
+  function copas(o, zona) {
+    const P = o.geometry.attributes.iPos, C = o.geometry.attributes.iCor; if (!P || !C) return;
+    for (let i = 0; i < P.count; i++) {
+      const X = P.getX(i), Y = -P.getZ(i), base = P.getY(i), h = P.getW(i), r = Math.abs(C.getW(i)); if (X + r < bx[0] || X - r > bx[2] || Y + r < bx[1] || Y - r > bx[3]) continue;
+      p.forEach((q, j) => {
+        const d = folga(q.c, X, Y), tronco = dentro(q.c, X, Y), entra = tronco ? r + d : r - d; if (!tronco && (entra < .8 || teto[j] !== null && base + h * .4 > teto[j])) return;
+        achado.set(q.i + '|' + (zona || 'sempre') + '|' + X + ' ' + Y, { peca: q.i, zona: zona || 'sempre ligado', nome: tronco ? 'árvore com o tronco dentro' : 'copa de árvore', entra: Math.round(entra * 10) / 10, raio: Math.round(r * 10) / 10, n: 1, x: X, y: Y, alto: h, acima: teto[j] === null ? 0 : base + h - teto[j], pts: new Set() });
+      });
+    }
+  }
   function malha(o, zona) {
-    const g = o.geometry, pos = g.attributes.position; if (!pos?.array || g.isInstancedBufferGeometry) return;
+    const g = o.geometry, pos = g.attributes.position; if (g.isInstancedBufferGeometry) return copas(o, zona); if (!pos?.array) return;
     if (!g.boundingSphere) g.computeBoundingSphere(); const bs = g.boundingSphere; if (!bs || !isFinite(bs.radius)) return;
     const W = o.matrixWorld.elements, n = o.isInstancedMesh ? o.count : 1, I = o.isInstancedMesh ? o.instanceMatrix.array : null, idx = g.index?.array, ntri = (idx ? idx.length : pos.count) / 3 | 0;
     const M = new Float64Array(16);
@@ -86,7 +97,7 @@ async function olha({ x, y, p }) {
     const f = path.join(__dirname, 'intrusos_aceitos.json'), aceitos = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : [];
     const novos = casos.filter(c => !aceitos.some(a => Math.hypot(a.x - c.x, a.y - c.y) < 2 && a.zona === c.zona));
     console.log('intrusos:', casos.length, '| novos:', novos.length, '| zonas que não montaram:', faltou.length);
-    for (const c of novos) console.log(`  peça ${c.peca} (${c.x}, ${c.y}) ${c.zona}: ${c.alto} m do chão, ${c.acima} m em relação ao telhado`);
+    for (const c of novos) console.log(`  peça ${c.peca} (${c.x}, ${c.y}) ${c.zona}: ${c.alto} m do chão, ${c.acima} m em relação ao telhado${c.raio ? `, ${c.nome}, entra ${c.entra} m, raio ${c.raio}` : ''}`);
     erro = checa && (novos.length || faltou.length) ? 1 : 0;
   } catch (e) { console.log('FALHA', e.message.slice(0, 400)); erro = 1; } finally { await b.close(); srv.kill(); process.exit(erro); }
 })();
