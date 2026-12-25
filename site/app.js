@@ -277,8 +277,10 @@ const DONOS = new Map(), trocaveis = [], montadas = new Set();   // índice no p
 function generico() {
   const some = donos => donos.some(z => montadas.has(z));
   for (const [ds, reg] of trocaveis) reg.off = some(ds);
-  for (const Qd of quadras) { const t = Qd.troca; if (!t) continue; let n = t.fixos; for (const [ds, ini, tam] of t.faixas) if (!some(ds)) { t.ix.array.set(t.tudo.subarray(ini, ini + tam), n); n += tam; } t.ix.needsUpdate = true; Qd.predios.geometry.setDrawRange(0, n); }
+  for (const Qd of quadras) { const t = Qd.troca; if (!t) continue; const vivas = t.faixas.filter(([ds]) => !some(ds)), marca = vivas.map(f => f[1]).join(); if (marca === t.marca) continue; t.marca = marca; let n = t.fixos; for (const [, ini, tam] of vivas) { t.ix.array.set(t.tudo.subarray(ini, ini + tam), n); n += tam; } t.ix.needsUpdate = true; Qd.predios.geometry.setDrawRange(0, n); }
 }
+// triângulos de prédio genérico que cada zona substitui (zonas.js desconta das versões leves)
+const pesoGenerico = () => { const n = {}; for (const Qd of quadras) for (const [ds, , tam] of Qd.troca?.faixas || []) for (const i of ds) n[i] = (n[i] || 0) + tam / 3; return n; };
 const meio = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
 function montaPredios(b) {
   const [N, T] = new Uint32Array(b.slice(0, 8).buffer); let o = 8; const u8 = n => { const a = b.subarray(o, o + n); o += n; return a; }; const u16 = n => { const a = planos(b, o, 1, n); o += 2 * n; return a; };
@@ -674,7 +676,7 @@ async function inicio() {
   marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
   { const L = LUGARES.musico, z = chao(L.x, L.y) + (L.piso || 0), t = L.az * Math.PI / 180; musico = criaMusico(remendo, L.x, L.y, z, L.az); cena.add(musico.G); registra([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [L.x + a * Math.cos(t) + b * Math.sin(t), L.y - a * Math.sin(t) + b * Math.cos(t)]), z + 1.3); }
   montaPredios(pr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 1664, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); try { const l = JSON.parse(sa); for (let i = 0; i < l.length; i += 2) for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) foraPista.add((Math.round(l[i] * 10) + a) * 200003 + Math.round(l[i + 1] * 10) + c); } catch { } montaArvores(ar, JSON.parse(mt)); generico();
-  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, toque: TOQUE, marcas: () => marcasP, resolucao: () => dpr, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
+  zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoPredio, montadas, generico, pesoGenerico, toque: TOQUE, marcas: () => marcasP, resolucao: () => dpr, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
   ruas = JSON.parse(ru).map(([n, l]) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) for (let i = 0; i < s.length; i += 2) { b[0] = Math.min(b[0], s[i]); b[1] = Math.min(b[1], s[i + 1]); b[2] = Math.max(b[2], s[i]); b[3] = Math.max(b[3], s[i + 1]); } return { n, l, b }; });
   for (const L of Object.values(LUGARES)) if (L.pino) {
     const el = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'); el.className = L.ifc ? 'marca ifc' : 'marca'; el.hidden = true; b.append(L.nome); if (L.ifc) b.prepend(document.createElement('i')); b.append(d); el.append(b); $('marcas').append(el);

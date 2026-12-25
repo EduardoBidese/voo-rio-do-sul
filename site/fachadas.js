@@ -9,6 +9,8 @@ import * as THREE from './vendor/three.min.js';
 let FAB = null, PAL = [[.84, .82, .76], [.80, .72, .56], [.82, .82, .80], [.78, .70, .56], [.64, .68, .70], [.88, .86, .82], [.70, .50, .40], [.80, .76, .60], [.66, .71, .62], [.82, .75, .66], [.86, .86, .88], [.70, .62, .53]];
 /** app.js: { pal, parede: () => material, copa: () => ({ mat, prof, perto, leve, mata }) } (geometrias { p, n, u }). Sem isso (node, zonas.mjs) vão materiais lisos */
 export function defineFachadas(f) { FAB = f; PAL = f.pal || PAL; }
+/** o material das paredes de k.parede, para as versões leves das zonas (zonas.js) */
+export const materialParede = () => FAB.parede();
 
 // o mesmo tom do sombreador: PAL[tom % 12] * (.86 + .28 * fract(tom * .0913)), a conta em linear
 const rgbDoTom = tom => { const f = Math.pow(.86 + .28 * (tom * .0913 % 1), 1 / 2.2); return PAL[tom % 12].map(v => Math.min(255, v * f * 255)); };
