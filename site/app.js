@@ -1,5 +1,6 @@
 // Voo sobre Rio do Sul: mundo 3D no navegador. x = leste, y = altura, z = sul (norte = -z), em metros.
 import * as THREE from './vendor/three.min.js';
+import { uNoite, extraNoite, CEU_NOITE, CEU_ABOBADA, criaNoite } from './noite.js';
 import { montaMarcos, criaDrone } from './marcos.js';
 import { criaCapivara, criaPombo, criaJacu, criaMusico, criaMarcas, criaSom } from './bonecos.js';
 import { montaCentro, montaRuas, passoTapetes } from './centro.js';
@@ -99,15 +100,18 @@ float ru2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mi
 float ru3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y),
              mix(mix(h31(i+vec3(0,0,1)), h31(i+vec3(1,0,1)), f.x), mix(h31(i+vec3(0,1,1)), h31(i+vec3(1,1,1)), f.x), f.y), f.z); }
+${CEU_NOITE}
 vec3 ceu(vec3 d){
   float h = clamp(d.y, 0., 1.), s = max(dot(d, SOL), 0.);
   vec3 c = mix(vec3(.80,.865,.915), vec3(.30,.52,.80), pow(h, .52));
-  return c + vec3(.20,.15,.07) * pow(s, 6.) * (1. - h * .5) + vec3(.35,.30,.2) * pow(s, 180.);
+  c += vec3(.20,.15,.07) * pow(s, 6.) * (1. - h * .5) + vec3(.35,.30,.2) * pow(s, 180.);
+  return uNoite > 0. ? ceuNoite(c, h) : c;
 }
 vec3 nevoa(vec3 c, vec3 wp){
   vec3 v = wp - cameraPosition; float d = length(v); v /= d;
   float f = 1. - exp(-pow(d * 1.02e-4, 1.3));
-  return mix(c, ceu(normalize(vec3(v.x, max(v.y, 0.) * .4 + .015, v.z))) * vec3(.96,.985,1.), min(f, .97));
+  c = mix(c, ceu(normalize(vec3(v.x, max(v.y, 0.) * .4 + .015, v.z))) * vec3(.96,.985,1.), min(f, .97));
+  return uNoite > 0. ? brilhoCentro(c, wp, f) : c;
 }`;
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(   // a sombra some aos poucos na borda da área calculada
   /getShadow\( directionalShadowMap\[ i \]([\s\S]*?)vDirectionalShadowCoord\[ i \] \)/,
@@ -115,10 +119,11 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
 
 const tempo = { value: 0 };
 function remendo(m, chave, uniforms, { vCab = '', vPos = '', vNormal = '', fCab = '', fCor = '', fNormal = '', fLuz = '' }) {
+  const nt = extraNoite(chave, fLuz); vCab += nt.vCab; vPos += nt.vPos; fCab += nt.fCab; fLuz = nt.fLuz;
   const id = [chave, vCab, vPos, vNormal, fCab, fCor, fNormal, fLuz].join('|');   // o código entra na chave: material com a mesma chave e outro código não pega o programa alheio
   m.customProgramCacheKey = () => id;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms, { uTempo: tempo });
+    Object.assign(s.uniforms, uniforms, uNoite, { uTempo: tempo });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nuniform float uTempo;\n' + vCab)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + vNormal)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vPos + '\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
@@ -156,16 +161,16 @@ $('tela').addEventListener('webglcontextlost', () => {
 });
 const chao22 = criaChao22({ render, bitmap, toque: TOQUE, aniso: Q.aniso });   // ortofoto de 2022 perto da câmera
 const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 1, 42000); cam.rotation.order = 'YXZ';
-cena.add(new THREE.HemisphereLight(0xdfeaff, 0x9a917c, 1.25));
+const hemi = new THREE.HemisphereLight(0xdfeaff, 0x9a917c, 1.25); cena.add(hemi);
 const sol = new THREE.DirectionalLight(0xfff2dc, 3.0); sol.castShadow = true; sol.shadow.mapSize.set(Q.sombra, Q.sombra); sol.shadow.bias = -.0006; sol.shadow.normalBias = .5;
 Object.assign(sol.shadow.camera, { left: -Q.raioSombra, right: Q.raioSombra, top: Q.raioSombra, bottom: -Q.raioSombra, near: 10, far: 2600 }); cena.add(sol, sol.target);
-const abobada = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uTempo: tempo },
+const abobada = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uTempo: tempo, uNoite: uNoite.uNoite },
   vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec3 vD; uniform float uTempo; ${COMUM}
-    void main(){ vec3 d = normalize(vD); vec3 c = ceu(d);
+  fragmentShader: `varying vec3 vD; uniform float uTempo; ${COMUM} ${CEU_ABOBADA}
+    void main(){ vec3 d = normalize(vD); vec3 c = ceu(d); float nuvem = 0.;
       if (d.y > .02) { vec2 p = d.xz / (d.y + .12) * 1.5 + uTempo * .002; float n = ru2(p) * .5 + ru2(p * 2.3 + 7.) * .28 + ru2(p * 5.1 + 3.) * .15 + ru2(p * 11.) * .07;
-        float k = smoothstep(.52, .82, n) * smoothstep(.02, .22, d.y); c = mix(c, vec3(.965,.97,.98), k * .75); }
-      c += vec3(1.,.95,.8) * smoothstep(.99965, .99985, dot(d, SOL)); gl_FragColor = vec4(c, 1.); }` }));
+        float k = smoothstep(.52, .82, n) * smoothstep(.02, .22, d.y); c = mix(c, uNoite > 0. ? ceuNoite(vec3(.965,.97,.98), .1) * (1. + .25 * uNoite) : vec3(.965,.97,.98), k * .75); nuvem = k; }
+      c += vec3(1.,.95,.8) * smoothstep(.99965, .99985, dot(d, SOL)) * (1. - smoothstep(.1, .5, uNoite)); if (uNoite > 0.) c = abobadaNoite(c, d, nuvem); gl_FragColor = vec4(c, 1.); }` }));
 abobada.renderOrder = -1; abobada.frustumCulled = false; cena.add(abobada);
 
 let Z, zBase = -50;                 // relevo 1301 x 1301, 8 m, linha 0 = sul
@@ -218,8 +223,8 @@ function montaRelevo() {
           #define ONDA(q) (ru2((q) * .55 + uTempo * vec2(.35, .2)) + .5 * ru2((q) * 1.7 - uTempo * vec2(.3, .5)) + .25 * ru2((q) * 4.1 + uTempo * .8))
           float o0 = ONDA(p); vec3 nA = normalize(vec3((o0 - ONDA(p + vec2(e, 0.))) * am / e * 6., 1., (o0 - ONDA(p + vec2(0., e))) * am / e * 6.));
           vec3 Rf = reflect(-V, nA); Rf.y = abs(Rf.y); float fr = .025 + .975 * pow(1. - max(dot(V, nA), 0.), 5.);
-          vec3 lama = mix(gCru, vec3(.23,.165,.075), .6) * .82;
-          vec3 ag = mix(lama, pow(ceu(Rf), vec3(2.2)), clamp(fr, 0., .85)) + vec3(1., .9, .7) * pow(max(dot(Rf, SOL), 0.), 260.) * .9;
+          vec3 lama = mix(gCru, vec3(.23,.165,.075), .6) * .82 * (1. - .93 * uNoite) + vec3(.004, .009, .024) * uNoite;
+          vec3 ag = mix(lama, pow(ceu(Rf), vec3(2.2)), clamp(fr, 0., .85)) + vec3(1., .9, .7) * pow(max(dot(Rf, SOL), 0.), 260.) * .9 * (1. - uNoite);
           outgoingLight = mix(outgoingLight, ag, gAgua);
         }` });
     const malha = new THREE.Mesh(geos[5], m); malha.receiveShadow = true; cena.add(malha);
@@ -633,7 +638,9 @@ function solta() {
   marcasP.solta(drone.x + s * .45, drone.y - c * .45, drone.z - .3, vel.x * k, vel.y * k, Math.min(0, drone.vz));
 }
 const contaMarcas = () => { $('coco').textContent = marcasP.total ? `Cocô ${marcasP.total}` : 'Cocô'; };
-let transito = null, zonas = null, malha = null;
+let transito = null, zonas = null, malha = null, anoitece = null;
+/** prédios que a colisão conhece: [x, y, topo, altura sobre o chão] */
+function altos() { const l = [], visto = new Set(); for (const casa of grade.values()) for (const p of casa) if (!p.off && p.zb === undefined && !visto.has(p)) { visto.add(p); let x = 0, y = 0; for (const [a, b] of p.r) { x += a; y += b; } x /= p.r.length; y /= p.r.length; const h = p.zt - chao(x, y); if (h >= 24) l.push([x, y, p.zt, h]); } return l; }
 // violão do Vilson: refrão sintetizado em bonecos.js (toca sozinho perto dele); o botão aparece a menos de 60 m e só liga/desliga esse violão
 let violaoMudo = false;
 function botaoViolao(d) { const p = voando && d < 60, b = $('mudoV'); if (b.hidden === p) b.hidden = !p; }
@@ -654,7 +661,7 @@ function animaDrone(dt) {
 function passo(dt) {
   passoJato(dt); const ox = drone.x, oy = drone.y; if (modo === 'passeio') passeio(dt); else if (modo === 'viagem') viaja(dt); else voa(dt);
   if (dt > 0) { vel.x += ((drone.x - ox) / dt - vel.x) * .15; vel.y += ((drone.y - oy) / dt - vel.y) * .15; }
-  tempo.value += dt; for (const q of quadras) if (q.foto === 2 && q.u.uMix.value < 1) q.u.uMix.value = Math.min(1, q.u.uMix.value + dt * 2); volta = Math.max(0, volta - dt / 3.2); animaDrone(dt); posiciona(); vida(dt);
+  tempo.value += dt; for (const q of quadras) if (q.foto === 2 && q.u.uMix.value < 1) q.u.uMix.value = Math.min(1, q.u.uMix.value + dt * 2); volta = Math.max(0, volta - dt / 3.2); animaDrone(dt); posiciona(); vida(dt); anoitece?.passo(dt);
 }
 let refaz = false;
 function laco() {
@@ -689,7 +696,9 @@ async function inicio() {
     const el = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'); el.className = L.ifc ? 'marca ifc' : 'marca'; el.hidden = true; b.append(L.nome); if (L.ifc) b.prepend(document.createElement('i')); b.append(d); el.append(b); $('marcas').append(el);
     marcas.push({ larg: L.nome.length * 7.6 + (L.ifc ? 110 : 76), el, d, p: new THREE.Vector3(L.x, chao(L.x, L.y) + L.pino, -L.y) });
   }
-  curva = new THREE.CatmullRomCurve3(ROTA, true, 'centripetal'); passo(0); const p = curva.getPointAt(tPasseio), a = curva.getPointAt(tPasseio + .02); drone.rumo = Math.atan2(-(a.x - p.x), -(a.z - p.z)); atualizaDetalhe(); pronto = true;
+  curva = new THREE.CatmullRomCurve3(ROTA, true, 'centripetal');
+  anoitece = criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes: () => malha?.postes, altos, drone: pilotos.drone?.G, toque: TOQUE });
+  passo(0); const p = curva.getPointAt(tPasseio), a = curva.getPointAt(tPasseio + .02); drone.rumo = Math.atan2(-(a.x - p.x), -(a.z - p.z)); atualizaDetalhe(); pronto = true;
   document.body.classList.add('pronto'); $('decolar').disabled = false; $('estado').textContent = 'Cidade pronta'; render.setAnimationLoop(laco); setTimeout(aquece, 400);
 }
 // programas da placa de vídeo: os dos materiais que a cidade já tem na abertura compilam em segundo plano, um por vez, com a cidade já na tela.
@@ -725,5 +734,5 @@ $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = clamp
 $('camera').onclick = e => { trocaCamera(); e.target.blur(); }; $('ritmo').onclick = e => { trocaRitmo(1); e.target.blur(); };
 $('ajuda').onclick = () => $('caixaAjuda').showModal(); document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-fecha]')) d.close(); }));
 $('cheia').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
-window.voo = { chao22, get zonas() { return zonas; }, trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
+window.voo = { get noite() { return anoitece; }, chao22, get zonas() { return zonas; }, trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
 inicio().catch(e => { console.error(e); $('estado').textContent = 'Não consegui montar a cidade neste navegador. Tente no Chrome, no Edge ou no Safari atualizados.'; });

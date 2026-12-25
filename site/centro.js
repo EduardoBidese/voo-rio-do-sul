@@ -1,6 +1,7 @@
 // Centro de Rio do Sul: prefeitura com a estátua do fundador, Praça Ermembergo Pellizzetti, pista de skate, e a rua em volta dos pontos marcados.
 // Mesmo sistema de marcos.js: cada obra tem eixo próprio, em metros. Pinturas de rua são feitas em canvas a partir de dados/vias.json.
 import * as THREE from './vendor/three.min.js';
+import { lampadaEm } from './lampadas.js';
 import { pintaParque } from './parque.js';
 import { pintaSede } from './sede.js';
 import { pintaTunel, naFila, livreTunel } from './tunel.js';
@@ -23,7 +24,7 @@ function canteiro(O, r, z, h, borda, flores) {         // borda, terra ou grama 
 }
 function corrimao(w, u0, z0, u1, z1, d = 0, cor = ACO) { const n = Math.max(1, Math.round(Math.hypot(u1 - u0, z1 - z0) / 1.1)); for (const h of [.35, .65, 1]) w.barra(u0, z0 + h, u1, z1 + h, h === 1 ? .07 : .04, d - .02, d + .03, cor); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, z = z0 + (z1 - z0) * i / n; w.caixa(u - .025, u + .025, z, z + 1, d - .025, d + .025, cor); } }
 export function banco(O, x, y, a) { const B = new Obra(...O.mundo(x, y), Math.atan2(O.s, O.c) + a, O.z0 + O.zc(x, y)); for (const s of [-.62, .62]) B.caixa(-.2, .22, s - .05, s + .05, 0, .42, [70, 72, 74]); for (let i = 0; i < 3; i++) B.caixa(-.2 + i * .15, -.08 + i * .15, -.85, .85, .42, .47, [146, 98, 60]); for (const z of [.6, .76]) B.caixa(-.27, -.23, -.85, .85, z, z + .11, [146, 98, 60]); O.junta(B); }
-function lampada(O, x, y, h = 6, duplo = 1) { const z = O.zc(x, y); O.tronco(x, y, .13, .07, z - .3, z + h, 8, [214, 216, 216]); for (const s of duplo ? [-1, 1] : [1]) { O.caixa(x + Math.min(0, s * 1.1), x + Math.max(0, s * 1.1), y - .03, y + .03, z + h - .1, z + h - .02, [214, 216, 216]); O.caixa(x + s * 1.15 - .28, x + s * 1.15 + .28, y - .11, y + .11, z + h - .14, z + h - .04, [236, 236, 226]); } }
+function lampada(O, x, y, h = 6, duplo = 1) { const z = O.zc(x, y); for (const s of duplo ? [-1, 1] : [1]) lampadaEm(...O.mundo(x + s * 1.15, y), O.z0 + z + h - .08); O.tronco(x, y, .13, .07, z - .3, z + h, 8, [214, 216, 216]); for (const s of duplo ? [-1, 1] : [1]) { O.caixa(x + Math.min(0, s * 1.1), x + Math.max(0, s * 1.1), y - .03, y + .03, z + h - .1, z + h - .02, [214, 216, 216]); O.caixa(x + s * 1.15 - .28, x + s * 1.15 + .28, y - .11, y + .11, z + h - .14, z + h - .04, [236, 236, 226]); } }
 
 // ---------- estátua de Basílio Corrêa de Negredo, fundador da cidade (homenagem de 15/04/1981) ----------
 function estatua(O, placas) {               // frente para +x
@@ -204,7 +205,7 @@ export function carro(G, x, y, a, z, inc, fixo) {   // fixo: { tipo 0 hatch, 1 u
   for (const s of [-1, 1]) { for (const e of [-L + .72, L - .74]) { const n = 10, P = (i, r, yy) => [e + r * Math.cos(i * 2 * Math.PI / n), yy, .31 + r * Math.sin(i * 2 * Math.PI / n)], q = Array.from({ length: n }, (_, i) => P(i, .31, s * .885)), k = Array.from({ length: n }, (_, i) => P(i, .17, s * .895)); O.pol(s > 0 ? q.reverse() : q, [24, 25, 27]); O.pol(s > 0 ? k.reverse() : k, [168, 172, 176]); } O.caixa(L - .1, L + .03, s * .62 - .17, s * .62 + .17, .56, .7, [240, 242, 236]); O.caixa(-L - .03, -L + .05, s * .64 - .14, s * .64 + .14, .6, .78, [170, 24, 26]); O.caixa(a1 - .3, a1 - .15, Math.min(s * .84, s * .98), Math.max(s * .84, s * .98), .88, 1, c); }
   O.caixa(L - .02, L + .035, -.4, .4, .42, .54, [40, 42, 44]); G.junta(O);
 }
-function poste(G, x, y, a, z) { const O = new Obra(x, y, a, z), c = [158, 156, 150]; O.tronco(0, 0, .17, .1, -.5, 9, 8, c); O.caixa(-.05, .05, -1, 1, 8.3, 8.42, [110, 92, 74]); for (const s of [-.9, -.3, .4, .9]) O.tronco(0, s, .04, .04, 8.42, 8.6, 6, [210, 206, 196]); O.caixa(0, 1.9, -.03, .03, 6.9, 6.97, ACO); O.caixa(1.7, 2.35, -.13, .13, 6.84, 6.96, [224, 226, 222]); G.junta(O); }
+function poste(G, x, y, a, z) { const O = new Obra(x, y, a, z), c = [158, 156, 150]; O.tronco(0, 0, .17, .1, -.5, 9, 8, c); O.caixa(-.05, .05, -1, 1, 8.3, 8.42, [110, 92, 74]); for (const s of [-.9, -.3, .4, .9]) O.tronco(0, s, .04, .04, 8.42, 8.6, 6, [210, 206, 196]); O.caixa(0, 1.9, -.03, .03, 6.9, 6.97, ACO); O.caixa(1.7, 2.35, -.13, .13, 6.84, 6.96, [224, 226, 222]); G.junta(O); lampadaEm(...O.mundo(2.02, 0), z + 6.84); }
 
 export const tapetes = [];   // a textura de cada área só fica na placa de vídeo com a câmera perto; o canvas fica, com o que as zonas pintaram
 let esperaT = 0;

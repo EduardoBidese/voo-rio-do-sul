@@ -557,6 +557,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
   }
 
   return {
+    get postes() { return postes; },
     vivos,
     /** começo (ou abandono, com nulo) de um salto: o destino `v` ({ x, y, r }) */
     vai(v) { alvo = v && { x: v.x, y: v.y, r: v.r, t: 0, blocos: null }; relogio = 1; },
