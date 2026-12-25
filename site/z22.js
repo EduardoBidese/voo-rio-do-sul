@@ -7,6 +7,7 @@
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { naFoto } from './patio.js';
+import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["e|-180.4,-1304.8|10","e|-315.8,-1270.2|4","g|-285.7,-1308.6|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [-1, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, letreiro]
@@ -30,7 +31,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = (x, y, m = 0) => RUAS.some(s => x > Math.min(s[0], s[2]) - 12 && x < Math.max(s[0], s[2]) + 12 && y > Math.min(s[1], s[3]) - 12 && y < Math.max(s[1], s[3]) + 12 && dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m);
+const naPista = criaNaPista(RUAS);
 
 // -------- prédios --------
 let LISTA = null;
