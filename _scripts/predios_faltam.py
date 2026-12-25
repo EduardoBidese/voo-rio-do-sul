@@ -29,7 +29,10 @@ def grava():
     for p in novos:
         P = np.array(p["c"], float); z = chao(P); cx, cy = P.mean(0)
         quad = int(np.clip((cy + R) // 800, 0, 12) * 13 + np.clip((cx + R) // 800, 0, 12))
-        zmin = z.min(); q.append((quad, len(P), p["tel"] | 4, 30, int(round((zmin - 1 + 50) * 50)), int(round((p["h"] + np.median(z) - zmin + 1) * 100)), P))
+        # o relevo do site é uma malha de 8 m: em barranco, o telhado sobe o bastante para o chão não engolir a casa no lado de cima
+        alto = chao(np.concatenate([P + (np.roll(P, -1, 0) - P) * t for t in (0, .25, .5, .75)])).max()
+        h = max(p["h"], alto - np.median(z) + 1.8)
+        zmin = z.min(); q.append((quad, len(P), p["tel"] | 4, 30, int(round((zmin - 1 + 50) * 50)), int(round((h + np.median(z) - zmin + 1) * 100)), P))
     q.sort(key=lambda t: t[0])                                  # quadra por quadra, como o resto do arquivo
     col = lambda i, a: np.r_[a, [t[i] for t in q]]
     pts = np.round(np.concatenate([t[6] for t in q]) * 5).astype(np.int64) + 32768
