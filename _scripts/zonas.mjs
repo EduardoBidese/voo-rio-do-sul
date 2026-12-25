@@ -22,6 +22,7 @@ globalThis.document = { createElement: () => { const c = { width: 0, height: 0 }
 
 const { MODULOS } = await import(new URL('bairros.js', site));
 const { Obra } = await import(new URL('marcos.js', site));
+const { assenta } = await import(new URL('assenta.js', site));
 const { ferramentasFachada } = await import(new URL('fachadas.js', site));
 const { escava } = await import(new URL('tunel.js', site));
 const THREE = await import(new URL('vendor/three.min.js', site));
@@ -80,7 +81,7 @@ for (const chave of chaves) {
     let destino = feitos; const reg = (r, zt) => { destino.push({ r: r.map(p => [p[0], p[1]]), zt }); };
     let tri = 0, trocas = 0;
     const cena = new THREE.Group(), k = {
-      obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (tri += O.p.length / 9, O),
+      obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (assenta(O, chao), tri += O.p.length / 9, O),
       bate: (O, x0, x1, y0, y1, z) => reg([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z), bateP: reg, troca() { trocas++; }, solta() {}, placas: [], cena, ...ferramentasFachada(cena, chao),
     };
     drena(mod['monta' + nome](op)(k));

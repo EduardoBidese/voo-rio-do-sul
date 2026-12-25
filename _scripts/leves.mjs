@@ -26,6 +26,7 @@ globalThis.document = { createElement: () => { const c = { width: 0, height: 0 }
 const { MODULOS } = await import(new URL('bairros.js', site));
 const { Obra, TINTA, VIDRO } = await import(new URL('marcos.js', site));
 const { escava } = await import(new URL('tunel.js', site));
+const { assenta } = await import(new URL('assenta.js', site));
 const THREE = await import(new URL('vendor/three.min.js', site));
 const { ferramentasFachada } = await import(new URL('fachadas.js', site));
 const ALVO = 9000;      // triângulos por zona
@@ -173,7 +174,7 @@ for (const z of validas) {
   const t0 = Date.now(), [nome, importa] = MODULOS[chave], mod = await importa(), colisao = [], firmes = [], vidas = []; let obras = [];
   const reg = (r, zt, zb) => { if (zt > -1e8) firmes.push({ r, zt, zb }); if (zt > -1e8) colisao.push([Math.round(zt * 10), zb === undefined ? null : Math.round(zb * 10), ...r.flatMap(q => [Math.round(q[0] * 10), Math.round(q[1] * 10)])]); };
   const cena = new THREE.Group(), k = {
-    obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (obras.push(O), O),
+    obra: (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; }, poe: O => (assenta(O, chao), obras.push(O), O),
     bate: (O, x0, x1, y0, y1, z) => reg([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z), bateP: reg, troca() {}, solta() {}, placas: [], cena, ...ferramentasFachada(cena, chao),
   };
   drena(mod['monta' + nome]({ chao, so: z.so })(k));

@@ -17,6 +17,16 @@ const rgbDoTom = tom => { const f = Math.pow(.86 + .28 * (tom * .0913 % 1), 1 / 
 const maisPerto = cor => { let m = 0, d = 1e18; for (let t = 0; t < 256; t++) { const c = rgbDoTom(t), q = (c[0] - cor[0]) ** 2 + (c[1] - cor[1]) ** 2 + (c[2] - cor[2]) ** 2; if (q < d) { d = q; m = t; } } return m; };
 const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
 
+/** o chão nas duas pontas da parede a-b (normal nx, ny), em 1/32 de andar a partir do 1º piso: a reta que melhor segue o terreno. Vai no 4º byte da normal */
+export function soloNaFace(chao, a, b, nx, ny, piso, fh) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.min(12, Math.max(2, Math.ceil(Math.hypot(dx, dy) / 8))); let s0 = 0, s1 = 0, tt = 0;
+  for (let i = 0; i <= n; i++) { const t = i / n, z = chao(a[0] + dx * t + nx * .3, a[1] + dy * t + ny * .3); s0 += z; s1 += z * (t - .5); tt += (t - .5) ** 2; }
+  const m = s0 / (n + 1), q = s1 / tt / 2, v = z => Math.max(-128, Math.min(127, Math.round((z - piso) / fh * 32)));
+  return [v(m - q), v(m + q)];
+}
+/** normal e chão no mesmo vetor de 4 bytes: sem memória a mais */
+export function normalESolo(g, N) { const v = new THREE.InterleavedBuffer(new Int8Array(N), 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(v, 3, 0, true)); g.setAttribute('aSolo', new THREE.InterleavedBufferAttribute(v, 1, 3, false)); }
+
 export function ferramentasFachada(cena, chao) {
   let P, N, U, I, X, ARV;
   const zera = () => { P = []; N = []; U = []; I = []; X = []; ARV = { perto: [], leve: [], mata: [] }; };
@@ -62,9 +72,9 @@ export function ferramentasFachada(cena, chao) {
       const nb = Math.max(1, Math.round(l / bw));
       for (const [de, ate, lisa] of [[z0, zc, 1], [zc, zt, 0]]) {
         if (ate - de < .01) continue;
-        const du = lisa || l < 1.6 ? .02 : nb, n0 = P.length / 3;
+        const du = lisa || l < 1.6 ? .02 : nb, n0 = P.length / 3, [sa, sb] = lisa || l < 1.6 ? [0, 0] : soloNaFace(chao, a, b, nx, ny, pf, hf);
         for (const [q, u, z] of [[a, vao, de], [b, vao + du, de], [b, vao + du, ate], [a, vao, ate]]) {
-          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, 0); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo, tom, lisa ? 0 : af);
+          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, q === a ? sa : sb); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo, tom, lisa ? 0 : af);
         }
         X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
       }
@@ -79,7 +89,7 @@ export function ferramentasFachada(cena, chao) {
   function acaba() {
     if (X.length) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 4, true));
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); normalESolo(g, N);
       g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(I), 4));
       g.setIndex(new THREE.BufferAttribute(new Uint32Array(X), 1));
       const malha = new THREE.Mesh(g, FAB ? FAB.parede() : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
