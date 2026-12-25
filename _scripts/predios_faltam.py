@@ -2,7 +2,7 @@
 acrescenta, no FIM do predios.bin, os contornos de predios_faltam.json (traçados sobre a ortofoto; altura do levantamento de 2012).
     python -X utf8 _scripts/predios_faltam.py       repetível; roda sozinho no fim do predios_ajustes.py
 Os índices anteriores não mudam. O json traz n0 (quantos o arquivo tinha antes) e, por construção, c (contorno em metros), h (altura acima do
-chão), tel (1 = duas águas, 0 = plano). O app.js junta os acrescentados à malha da quadra deles. Depois: _scripts/zonas.mjs."""
+chão), tel (1 = duas águas, 0 = plano) e, se for casa térrea, pav 1. O app.js junta os acrescentados à malha da quadra deles. Depois: _scripts/zonas.mjs."""
 import gzip, json
 from pathlib import Path
 import numpy as np
@@ -44,7 +44,9 @@ def grava():
         # o relevo do site é uma malha de 8 m: em barranco, o telhado sobe o bastante para o chão não engolir a casa no lado de cima
         alto = chao(np.concatenate([P + (np.roll(P, -1, 0) - P) * t for t in (0, .25, .5, .75)])).max()
         h = max(p["h"], alto - np.median(z) + 1.8)
-        zmin = z.min(); q.append((quad, len(P), p["tel"] | 4, 30, int(round((zmin - 1 + 50) * 50)), int(round((h + np.median(z) - zmin + 1) * 100)), P))
+        zmin = z.min(); parede = h + np.median(z) - zmin
+        andar = min(255, max(30, int(np.ceil(parede * 10)))) if p.get("pav") else 30      # altura do andar em dm: a casa térrea não ganha segundo andar nem vitrine
+        q.append((quad, len(P), p["tel"] | 4, andar, int(round((zmin - 1 + 50) * 50)), int(round((parede + 1) * 100)), P))
     q.sort(key=lambda t: t[0])                                  # quadra por quadra, como o resto do arquivo
     col = lambda i, a: np.r_[a, [t[i] for t in q]]
     pts = np.round(np.concatenate([t[6] for t in q]) * 5).astype(np.int64) + 32768
