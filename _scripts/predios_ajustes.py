@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 
 # índice no predios.bin: {vértice: (x, y)}
-AJUSTES = {12467: {0: (499.4, -978.2), 1: (500.6, -994.4), 2: (541.0, -992.0), 3: (540.4, -976.2)},      # avançava na Rua 15 de Abril; no telhado da ortofoto
+AJUSTES = {17241: {0: (966.4, 345.6), 1: (966.6, 354), 2: (952.4, 353.6), 3: (952.2, 345.2)},      # pegava a sombra e a rua; no telhado da ortofoto de 2012
+           12467: {0: (499.4, -978.2), 1: (500.6, -994.4), 2: (541.0, -992.0), 3: (540.4, -976.2)},      # avançava na Rua 15 de Abril; no telhado da ortofoto
            12468: {0: (502.8, -966.4), 1: (502.6, -962.4), 2: (499.2, -962.6), 3: (499.4, -966.6)},      # os oito seguintes: o mesmo contorno do z01.js, no telhado da ortofoto de 2022
            12469: {0: (491.6, -977.6), 1: (492.6, -994.8), 2: (499.8, -994.4), 3: (498.8, -977.2)},      # este é menor do que o levantamento diz
            12473: {0: (504.4, -951.4), 1: (493.2, -952.0), 2: (493.6, -957.8), 3: (500.4, -957.4), 4: (500.4, -962.4), 5: (504.8, -962.2)},
