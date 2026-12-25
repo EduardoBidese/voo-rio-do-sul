@@ -920,6 +920,7 @@ if "malha" in fazer:  # ruas e sinalização da cidade inteira, em blocos de 400
             if andou < d0 or resto < d0 + 5: continue
             if any(math.dist(pt, f[:2]) < 16 for f in faixas) or any(math.dist(pt, pos[c]) < meio + 1.5 for c in cruz if abs(pos[c][0] - pt[0]) < 12 and abs(pos[c][1] - pt[1]) < 12 and c != no): continue
             faixas.append((pt[0], pt[1], ang(u), w["w"] / 2, 0, 1))
+    faixas = [f for f in faixas if all(math.dist(f[:2], q) > 3 for q in COR.get("faixas_fora", []))]      # a ortofoto de 2022 mostra o asfalto sem pintura
     for p in sorted(nos, key=lambda p: p["t"].get("highway") != "bus_stop"):
         t = p["t"]
         if not (t.get("highway") == "bus_stop" or t.get("public_transport") == "platform"): continue

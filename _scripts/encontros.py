@@ -3,6 +3,7 @@
   python -X utf8 _scripts/encontros.py --check     só confere; sai com 1 se alguma está velha
   python -X utf8 _scripts/encontros.py --mede      mede as manchas de cada encontro, sem e com os remendos (conta feita na geometria, sem navegador)
 As faixas de pedestre (lista `f`) que caem em cima de outra rua andam pela própria rua até sair dela; a ilustrativa que não acha lugar em 8 m sai.
+A placa de pare (lista `s`) com a linha de retenção dentro de outra rua, ou em cima de uma faixa, recua do mesmo jeito; sem lugar em 20 m, sai.
 O exportar.py chama `grava()` no fim dos passos vias e malha. Não muda eixo nem largura: `r` só diz ao desenho (malha.js e centro.js) quem fica por cima.
 
 Quem é a principal: entre os braços do mesmo piso, o par que segue mais reto; se dois pisos passam, vale a classe da via, depois o piso (asfalto, pedra, terra) e a largura.
@@ -184,7 +185,8 @@ def le_malha():
             if fl & 1: continue      # ponte e túnel não são pintados
             p = [((i * LM * 10 + c[n]) / 10, (j * LM * 10 + c[n + 1]) / 10) for n in range(0, len(c), 2)]
             for a, q in zip(p, p[1:]):
-                if a != q: segs[min(a, q), max(a, q)] = Trecho(TIPOS[t], w / 10, piso, calcada(TIPOS[t], w / 10, piso, fl >> 1 & 1, (fl >> 2) / 5))
+                if a == q: continue
+                segs[min(a, q), max(a, q)] = Trecho(TIPOS[t], w / 10, piso, calcada(TIPOS[t], w / 10, piso, fl >> 1 & 1, (fl >> 2) / 5)); segs[min(a, q), max(a, q)].mao = mao
     return B, segs
 
 
@@ -219,8 +221,43 @@ def livra_faixas(B, segs):
     return fica
 
 
+def recua_retencoes(B, segs):
+    """linha de retenção (placa de pare) dentro de outra rua ou em cima de faixa de pedestre: placa e linha voltam pela própria rua até ficarem antes delas"""
+    K = [(a, b, uni(sem(b, a)), math.dist(a, b), t.w) for (a, b), t in segs.items()]; unica = {a + b for (a, b), t in segs.items() if t.mao}; F = []; muda = []; fica = []
+    for nome, b in B.items():
+        i, j = map(int, nome.split("_")); f = b["f"]
+        F += [(i * LM + f[n] / 10, j * LM + f[n + 1] / 10, math.radians(f[n + 2]), f[n + 3] / 10) for n in range(0, len(f), 6)]
+    def presa(x, y, u, m, viz, folga=-.2, pega=1):
+        pts = [(x - u[1] * c, y + u[0] * c) for c in (-m + .2 + (m - .35) * q / 4 for q in range(5))]
+        if sum(any(abs(cruz(v, sem(p, a))) < w / 2 + folga and 0 < esc(v, sem(p, a)) < l and abs(esc(u, v)) < .8 for a, b, v, l, w in viz) for p in pts) > pega: return True
+        return any(abs(esc(u, sem((x, y), f[:2]))) < 2.3 and abs(cruz(u, sem((x, y), f[:2]))) < f[3] and abs(math.cos(f[2]) * u[0] + math.sin(f[2]) * u[1]) > .8 for f in F if math.dist(f[:2], (x, y)) < 8)
+    for nome, b in B.items():
+        i, j = map(int, nome.split("_")); s = b["s"]; novo = []
+        for n in range(0, len(s), 5):
+            q = s[n:n + 5]; x, y = i * LM + q[0] / 10, j * LM + q[1] / 10; g = math.radians(q[2]); u = (math.cos(g), math.sin(g)); m = q[3] / 10
+            viz = [k for k in K if min(k[0][0], k[1][0]) - 30 < x < max(k[0][0], k[1][0]) + 30 and min(k[0][1], k[1][1]) - 30 < y < max(k[0][1], k[1][1]) + 30] if q[4] == 1 else []
+            if q[4] != 1 or not presa(x, y, u, m, viz): novo += q; continue
+            so = any(k[0] + k[1] in unica and abs(cruz(k[2], sem((x, y), k[0]))) < .5 and -.3 < esc(k[2], sem((x, y), k[0])) < k[3] + .3 for k in viz); op = []      # (x, y, sentido): no sentido lido no mapa; se por ele a placa atravessa o cruzamento, o mapa a deu virada e vale o contrário
+            for e, folga, ate in ((1, 2.5, 40), (-1, 2.5, 24), (1, .5, 40), (-1, .5, 24)):
+                if e < 0 and so: continue      # mão única não vira
+                a_, b_, v = x, y, (u[0] * e, u[1] * e)
+                for k in range(ate):      # meio metro por vez, sempre no eixo da rua
+                    a_, b_ = a_ - v[0] * .5, b_ - v[1] * .5
+                    p = min(((abs(cruz(w_, sem((a_, b_), a))), a, w_ if esc(v, w_) > 0 else (-w_[0], -w_[1])) for a, _, w_, l, w in viz if -.3 < esc(w_, sem((a_, b_), a)) < l + .3 and abs(esc(v, w_)) > .8), default=None)
+                    if not p or p[0] > 1.5: break
+                    d = cruz(p[2], sem((a_, b_), p[1])); v = p[2]; a_, b_ = a_ + v[1] * d, b_ - v[0] * d
+                    if not presa(a_, b_, v, m, viz, folga, 0): op.append((a_, b_, v)); break
+                if op: break
+            if not op: fica.append((round(x), round(y))); continue      # nenhum lugar serve: sai
+            x, y, u = op[0]; c = f"{int(x // LM)}_{int(y // LM)}"; muda.append((c if c in B else nome, x, y, round(math.degrees(math.atan2(u[1], u[0])) % 360), q[3:]))
+        b["s"] = novo
+    for c, x, y, g, q in muda:
+        i, j = map(int, c.split("_")); B[c]["s"] += [round((x - i * LM) * 10), round((y - j * LM) * 10), g, *q]
+    return muda, fica
+
+
 def da_malha():
-    B, segs = le_malha(); por = defaultdict(list); livra_faixas(B, segs)
+    B, segs = le_malha(); por = defaultdict(list); livra_faixas(B, segs); recua_retencoes(B, segs)
     for tipo, p in Rede(segs).remendos():
         X, Y = [q[0] for q in p], [q[1] for q in p]; m = 6 if tipo == 9 else 0      # o que apaga vale também na margem da textura do vizinho
         for i in range(int((min(X) - m) // LM), int((max(X) + m) // LM) + 1):
