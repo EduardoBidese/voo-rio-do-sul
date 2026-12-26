@@ -24,7 +24,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9]));
+const naPista = criaNaPista(RUAS); anotaCasas([...D.filter(p => p[1] !== 'z').map(p => p[9]), [[1245, -1274.6], [1221.2, -1273.4], [1220.6, -1285.4], [1244.4, -1286.8]]]);      /* o último é o vizinho da Z10 */
 
 // chão que não é rua: pátios, estacionamentos e terrenos vazios. a = asfalto, g = brita, d = terra, r = mato
 const PATIOS = [['a', [[1218.6, -804.4], [1237.6, -804.4], [1242.6, -866.4], [1230.6, -868.4]]], ['a', [[1256.8, -835.4], [1273.8, -835.4], [1274.8, -867.4], [1259.8, -868.4]]], ['c', [[1164, -757], [1200, -741], [1203, -750], [1170, -768]]], ['c', [[1091, -800], [1124, -783], [1129, -791], [1096, -809]]], ['a', [[1146, -735], [1163, -727], [1166, -741], [1151, -749]]], ['a', [[1240, -892], [1261, -890], [1266, -906], [1255, -908], [1255, -917], [1249, -918]]]];
