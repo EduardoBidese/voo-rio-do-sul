@@ -767,14 +767,17 @@ async function aquece() {
 let soLente = false;
 function ir(id) {
   if (!document.body.classList.contains('pronto') || !Object.hasOwn(LUGARES, id)) return;
-  som.abre(); voando = true; document.body.classList.add('voando'); $('lista').classList.remove('aberta'); $('abre').setAttribute('aria-expanded', 'false');
+  som.abre(); voando = true; document.body.classList.add('voando'); abreLista(false);
   const perto = !!LUGARES[id].perto; if (perto && terceira) { trocaCamera(); soLente = true; } else if (!perto && soLente) { if (!terceira) trocaCamera(); soLente = false; }   // estátua se vê pela lente, sem o drone na frente
   vaiPara(id); try { history.replaceState(null, '', '#' + id); } catch { } $('tela').focus();
 }
 const doEndereco = () => location.hash.slice(1);
 $('decolar').onclick = () => ir(Object.hasOwn(LUGARES, doEndereco()) ? doEndereco() : 'centro');
 addEventListener('hashchange', () => ir(doEndereco()));
-$('abre').onclick = () => $('abre').setAttribute('aria-expanded', $('lista').classList.toggle('aberta'));
+function abreLista(sim) { const l = $('lista'), b = $('abre'); if (l.classList.contains('aberta') === sim) return; l.classList.toggle('aberta', sim); b.setAttribute('aria-expanded', sim); b.textContent = sim ? 'Fechar' : 'Lugares'; if (sim) { cabeLista(); l.scrollTop = 0; } }
+const cabeLista = () => { $('lista').style.maxHeight = Math.max(120, innerHeight - $('lugares').getBoundingClientRect().bottom - 22) + 'px'; }; addEventListener('resize', cabeLista);
+$('abre').onclick = e => { abreLista(!$('lista').classList.contains('aberta')); e.target.blur(); };
+addEventListener('pointerdown', e => { if (!e.target.closest?.('#lista, #abre')) abreLista(false); }); addEventListener('keydown', e => { if (e.key === 'Escape') abreLista(false); });   // tocar fora fecha
 document.querySelectorAll('[data-quem]').forEach(b => b.onclick = () => { trocaPiloto(b.dataset.quem); fechaQuais(); b.blur(); });
 const fechaQuais = () => { $('quais').hidden = true; $('piloto').setAttribute('aria-expanded', 'false'); };
 $('piloto').onclick = e => { const q = $('quais'); if (!q.hidden) return fechaQuais(); q.hidden = false; e.target.setAttribute('aria-expanded', 'true'); const r = e.target.getBoundingClientRect(), cima = r.top > innerHeight / 2; q.style.left = clamp(r.left, 8, innerWidth - 176) + 'px'; q.style.top = cima ? 'auto' : r.bottom + 8 + 'px'; q.style.bottom = cima ? innerHeight - r.top + 8 + 'px' : 'auto'; };
