@@ -10,7 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
-import { anotaCasas, criaNaPista } from './pista.js';
+import { anotaCasas, anotaMuros, criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número do prédio]
@@ -34,7 +34,7 @@ function grade() { GRADE = new Map(); for (const s of RUAS) { const e = s[4] / 2
 const ruasPerto = (x, y) => (GRADE || grade()).get(chave(x, y)) || [];
 const naPista = (x, y, m = 0) => { const l = (GRADE || grade()).get(chave(x, y)); return !!l && l.some(s => dSeg(x, y, s[0], s[1], s[2], s[3]) < s[4] / 2 + m); };
 
-criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9]));                       // quem pergunta é portas.js
+criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9])); anotaMuros(MUROS.flatMap(([, , , l]) => l.slice(1).map((b, i) => [...l[i], ...b, .2])));                       // quem pergunta é portas.js
 const distVia = (x, y) => Math.min(...RUAS.map(s => dSeg(x, y, s[0], s[1], s[2], s[3]) - s[4] / 2));
 
 // -------- prédios --------

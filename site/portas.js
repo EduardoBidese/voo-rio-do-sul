@@ -4,7 +4,7 @@
 import { TINTA, VIDRO, TELHA, METAL } from './marcos.js';
 import { emCasa, emMuro, emPista } from './pista.js';
 
-const ALTO = 1.25, LARGA = 1.4, CALCADA = 2.3, ESP = .18, PISA = .28, MEIA = .7, PAT = .9, LAJE = [172, 168, 160];
+const ALTO = 1.9, LARGA = 1.4, CALCADA = 2.3, ESP = .18, PISA = .28, MEIA = .7, PAT = .9, LAJE = [172, 168, 160];
 
 export function* resolve(O, chao, ar, jan, grupo, fora, conta, registra) {
   const { p, n, k } = O, novos = [];
@@ -35,10 +35,10 @@ export function* resolve(O, chao, ar, jan, grupo, fora, conta, registra) {
     if (a.z0 - a.g > (a.larg > 1.6 ? LARGA : ALTO) + .001) return null; let m = null;
     for (const dir of [0, 1, -1]) {
       const at = i => dir ? [dir * (a.meio + (i + .5) * PISA), PAT / 2] : [0, PAT + (i + .5) * PISA], alt = a.z0 - solo(a, dir * a.meio, dir ? PAT / 2 : PAT); let q = Math.max(1, Math.ceil(alt / ESP)), z = [];
-      for (let i = 0; i < 11; i++) { const g = Math.min(...[-1, 1].map(s => solo(a, ...(dir ? [at(i)[0], PAT / 2 + s * PAT / 2] : [s * a.meio, at(i)[1]])))), t = a.z0 - (i + 1) * ESP; if (t - g < .06) break; z.push([t, g]); }
-      if (z.length > 10 || alt < 0) continue; const l = z.length * PISA, u0 = dir < 0 ? -a.meio - l : -a.meio, u1 = dir > 0 ? a.meio + l : a.meio, q1 = dir ? PAT : PAT + l, tira = new Set();
+      for (let i = 0; i < 15; i++) { const g = Math.min(...[-1, 1].map(s => solo(a, ...(dir ? [at(i)[0], PAT / 2 + s * PAT / 2] : [s * a.meio, at(i)[1]])))), t = a.z0 - (i + 1) * ESP; if (t - g < .06) break; z.push([t, g]); }
+      if (z.length > 14 || alt < 0) continue; const l = z.length * PISA, u0 = dir < 0 ? -a.meio - l : -a.meio, u1 = dir > 0 ? a.meio + l : a.meio, q1 = dir ? PAT : PAT + l, tira = new Set();
       if (m && m.z.length <= z.length + (dir ? 2 : 0)) continue;
-      if ([[u0, .3], [u1, .3], [u0, q1 / 2], [u1, q1 / 2], [u0, q1], [u1, q1], [0, q1]].some(e => naRua(a, ...e))) continue;
+      const nu = Math.ceil((u1 - u0) / .7), nq = Math.ceil(q1 / .7); let bate = false; for (let i = 0; i <= nu && !bate; i++) for (let j = 0; j <= nq && !bate; j++) bate = naRua(a, u0 + (u1 - u0) * i / nu, Math.max(.3, q1 * j / nq)); if (bate) continue;
       if (!cabe(a, -a.meio, a.meio, PAT, a.z0 + 2, tira) || z.length && !(dir ? cabe(a, dir > 0 ? a.meio : u0, dir > 0 ? u1 : -a.meio, PAT, a.z0 + 1.7, tira) : cabe(a, u0, u1, q1, a.z0 + 1.7, tira))) continue;
       // chão que sobe de lado não pode passar do degrau, e a ponta tem de encostar na parede do próprio prédio
       if (dir && !paredeAte(a, dir > 0 ? u1 : u0)) continue;
@@ -68,12 +68,13 @@ export function* resolve(O, chao, ar, jan, grupo, fora, conta, registra) {
   for (const a of ar) {
     yield;
     a.meio = a.larg > 1.6 ? a.larg / 2 + .25 : MEIA; if (feitas.some(b => Math.abs(b.z0 - a.z0) < .05 && Math.abs(b.d - a.d) < .1 && Math.abs(b.um - a.um) < .3)) continue;      // moldura e porta da mesma abertura
+    if (perto(a).filter(([, c]) => c[1] - c[0] < .12 && c[3] > 0 && c[3] < .15 && c[0] > -.6 && c[1] < .6 && c[4] < a.z0 + .35 && c[5] > a.z0 + .6 && c[5] < a.z0 + 1.4).length > 3) continue;      // guarda-corpo rente à parede: é sacada
     const ap = perto(a).find(([t, c]) => n[t * 12 + 1] > 90 && c[5] > a.z0 - .35 && c[5] < a.z0 + .15 && c[3] > .15 && c[2] < .4 && c[0] < .3 && c[1] > -.3);
     if (ap) { if (ap[1][3] < .35) { const m = Math.ceil((a.z0 - a.g) / .24) * .14; cerca(a, -a.meio, a.meio, 0, m, a.z0); cerca(a, -a.meio, a.meio, m, 2 * m, (a.z0 + a.g) / 2); } continue; }      // já tem varanda, sacada ou os degraus da própria zona (que ganham a colisão)
     a.pano = a.pano.filter(t => { const c = caixa(a, t); return c[5] > a.z0 - .06 && c[0] < -.4 && c[1] > .4; });
     const e = escada(a); if (e) { faz(a, e); feitas.push(a); continue; } if (a.larg > 1.6) continue;      // porta larga (igreja, salão) só ganha escada
     let m = null; const vis = irmas(a);
-    for (const j of vis) { const h = a.z0 - j.g; if (h < -.15 || h > ALTO) continue; const b = { ...j, z0: a.z0, meio: MEIA, larg: a.larg, perto: perto(j) }; if (!livre(b)) continue; const s = h > .35 ? escada(b) : null; if (h > .35 && !s) continue; const v = (s ? 40 + 3 * s.z.length : 0) + (b.nx * a.nx + b.nz * a.nz > .97 ? 0 : 12) + (livre(b, 3) ? 0 : 25) + Math.hypot(X(b, b.um, 0) - X(a, a.um, 0), Z(b, b.um, 0) - Z(a, a.um, 0)); if (!m || v < m.v) m = { v, j, b, s }; }
+    for (const j of vis) { const h = a.z0 - j.g; if (h < -.15 || h > ALTO) continue; const b = { ...j, z0: a.z0, meio: MEIA, larg: a.larg, perto: perto(j) }; if (!livre(b)) continue; const s = h > .35 ? escada(b) : null; if (h > .35 && !s) continue; const v = (s ? 40 + 3 * s.z.length : 0) + (b.nx * a.nx + b.nz * a.nz > .97 ? 0 : 100) + (livre(b, 3) ? 0 : 25) + Math.hypot(X(b, b.um, 0) - X(a, a.um, 0), Z(b, b.um, 0) - Z(a, a.um, 0)); if (!m || v < m.v) m = { v, j, b, s }; }
     const porta = a.pecas.filter(t => !fora.has(t) && !a.pano.includes(t) && Math.max(p[t * 9 + 1], p[t * 9 + 4], p[t * 9 + 7]) > a.z0 + .5); for (const t of a.pano) fora.add(t);
     if (m) { const J = grupo(m.j), h = m.s ? 0 : m.b.g + .02 - a.z0; m.j.usada = true; leva(J, m.j, a); leva(porta, a, m.b, h); if (m.s) faz(m.b, m.s); conta.muda = (conta.muda || 0) + 1; continue; }
     if (vis.length) { const j = vis.sort((x, y) => Math.abs(x.larg - 1.35) - Math.abs(y.larg - 1.35))[0], J = grupo(j), i0 = p.length / 9; for (const t of J) { for (let i = 0; i < 9; i++) p.push(p[t * 9 + i]); for (let i = 0; i < 12; i++) { n.push(n[t * 12 + i]); k.push(k[t * 12 + i]); } } leva(J.map((_, i) => i0 + i), j, a); for (const t of porta) fora.add(t); conta.janela = (conta.janela || 0) + 1; continue; }

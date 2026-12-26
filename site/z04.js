@@ -10,7 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { laje, carro, tubo } from './centro.js';
 import { naFoto } from './patio.js';
-import { anotaCasas, criaNaPista } from './pista.js';
+import { anotaCasas, anotaMuros, criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["g|570.0,-1640.0|4","t|555.0,-1672.0|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -28,7 +28,7 @@ const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < 
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 const areaDe = r => Math.abs(r.reduce((s, a, i) => s + a[0] * r[(i + 1) % r.length][1] - a[1] * r[(i + 1) % r.length][0], 0)) / 2;
-const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9]));
+const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9])); anotaMuros(MUROS.flatMap(([, , , l]) => l.slice(1).map((b, i) => [...l[i], ...b, .2])));
 function aparaRua(r, corta) {
   const m = r.reduce((m, q) => [m[0] + q[0] / r.length, m[1] + q[1] / r.length], [0, 0]);
   for (const R of RUAS) { if (Math.abs(R[0] - m[0]) > 120 || Math.abs(R[1] - m[1]) > 120) continue; const ux = R[2] - R[0], uy = R[3] - R[1], l = Math.hypot(ux, uy) || 1, k = ((m[0] - R[0]) * ux + (m[1] - R[1]) * uy) / (l * l), d = (ux * (m[1] - R[1]) - uy * (m[0] - R[0])) / l, lado = d < 0 ? -1 : 1, e = R[4] / 2 + .3; if (k < -.15 || k > 1.15 || Math.abs(d) > e + 4) continue;
@@ -576,7 +576,7 @@ function* cenario(G, chao, rn) {
     const cores = [[236, 238, 240], [34, 36, 40], [150, 154, 158], [168, 32, 34], [34, 66, 120], [208, 206, 196]], X = pol.map(q => q[0]), Y = pol.map(q => q[1]); let n = 0;
     for (let y = Math.min(...Y) + 3; y < Math.max(...Y); y += 7.5) for (let x = Math.min(...X) + 2.4; x < Math.max(...X); x += 2.8) {
       if (n >= 22 || rn() > .7 || ![[-.9, -2.2], [.9, -2.2], [.9, 2.2], [-.9, 2.2], [0, 0]].every(([s, q]) => den(pol, x + s, y + q) && !naPista(x + s, y + q, .5) && !dentroDeAlgum(x + s, y + q))) continue;
-      carro(G, x, y, Math.PI / 2, chao(x, y) + .15, 0, { tipo: rn() * 3 | 0, cor: cores[rn() * cores.length | 0] }); n++;
+      const op = { tipo: rn() * 3 | 0, cor: cores[rn() * cores.length | 0] }; n++; if (Math.hypot(x - 716, y + 1416.5) > 3.2) carro(G, x, y, Math.PI / 2, chao(x, y) + .15, 0, op);      // ali é a escada da casa 8723
       if (performance.now() - t > 5) { yield; t = performance.now(); }
     }
     yield;

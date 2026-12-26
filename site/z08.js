@@ -10,7 +10,7 @@ import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { carro } from './centro.js';
 import { naFoto } from './patio.js';
-import { anotaCasas, criaNaPista } from './pista.js';
+import { anotaCasas, anotaMuros, criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -473,6 +473,7 @@ const MUROS = [
   ['Z', [[1033, -1689], [1064.5, -1689]]], ['Z', [[1064.5, -1689], [1068, -1712], [1064, -1726], [1033, -1726]]], ['Z', [[1033, -1726], [1033, -1689]]],
   ['i', [[980, -1660], [980, -1692]]],
 ];
+anotaMuros(MUROS.flatMap(([, l]) => l.slice(1).map((b, i) => [...l[i], ...b, .2])));
 let TRECHOS = [];                      // muros já desenhados, para a colisão: [a, b, altura]
 const noMuro = (x, y) => MUROS.some(([, l]) => l.some((b, i) => i && dSeg(x, y, l[i - 1][0], l[i - 1][1], b[0], b[1]) < 3.6));
 const dRua = (x, y) => RUAS.reduce((m, s) => Math.abs(s[0] - x) > 120 || Math.abs(s[1] - y) > 120 ? m : Math.min(m, dSeg(x, y, s[0], s[1], s[2], s[3]) - s[4] / 2), 99);

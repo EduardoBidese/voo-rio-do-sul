@@ -8,7 +8,7 @@ import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { naFoto } from './patio.js';
-import { anotaCasas, criaNaPista } from './pista.js';
+import { anotaCasas, anotaMuros, criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, cerca]
@@ -26,7 +26,7 @@ const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168,
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
 const meio = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9]));
+const naPista = criaNaPista(RUAS); anotaCasas(D.filter(p => p[1] !== 'z').map(p => p[9])); anotaMuros(MUROS.flatMap(([, l]) => l.slice(1).map((b, i) => [...l[i], ...b, .2]))); anotaMuros(FRENTES.map(([, a, b]) => [...a, ...b, .2]));
 
 // -------- prédios --------
 let LISTA = null, TERRENOS = null;

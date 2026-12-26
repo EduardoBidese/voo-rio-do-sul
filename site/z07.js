@@ -10,7 +10,7 @@ import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
 import { tapaCegas } from './cegas.js';
 import { carro } from './centro.js';
 import { naFoto } from './patio.js';
-import { anotaCasas, criaNaPista } from './pista.js';
+import { anotaCasas, anotaMuros, criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // [índice no predios.bin, tipo, parede, telhado, altura, andares, marcas, letreiro, lado da frente, contorno anti-horário, número na zona]
@@ -319,6 +319,7 @@ const MUROS = [
   ['z', [[1177, -852], [1179.5, -879]]], ['m', [[1205, -743], [1250, -721]]], ['r', [[1183, -789], [1209, -774], [1230, -762]]], ['r', [[1243, -755], [1272, -740]]], ['r', [[1173, -795], [1198, -781]]], ['y', [[1238.0, -940.0], [1250.5, -979.0]]], ['c', [[1291.6, -1122], [1292.2, -1130]]], ['i', [[1292.2, -1130], [1292.7, -1134]]], ['c', [[1292.7, -1134], [1293.6, -1144]]],
   ['o', [[1214.5, -1190.2], [1238, -1185]]], ['u', [[1238.3, -1196.3], [1243.8, -1195.2]]], ['i', [[1243.8, -1195.2], [1248.3, -1194.3]]], ['u', [[1248.3, -1194.3], [1263.3, -1191.5]]], ['w', [[1103.4, -828.9], [1122.9, -818.8]]], ['e', [[1323.8, -811], [1323.3, -819.3]]], ['x', [[1202.2, -1139], [1202.9, -1145.5]]], ['m', [[1316, -746], [1322, -738], [1334, -740]]],
 ];
+anotaMuros(MUROS.flatMap(([, l]) => l.slice(1).map((b, i) => [...l[i], ...b, .2])));
 let TRECHOS = [];                      // muros já desenhados, para a colisão: [a, b, altura]
 const noMuro = (x, y) => MUROS.some(([, l]) => l.some((b, i) => i && dSeg(x, y, l[i - 1][0], l[i - 1][1], b[0], b[1]) < 3.6));
 function cerca(G, chao, a, b, est, casa) {
