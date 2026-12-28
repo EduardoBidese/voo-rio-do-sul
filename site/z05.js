@@ -154,6 +154,7 @@ function letreiro(L, f, z, h = .6, texto, cor, u) {
 function comum(G, p, chao, rn, L) {
   const { tipo, mc } = p, M = k => mc.includes(k);
   const plano = tipo === 'p' || tipo === 't' || tipo === 'v' || tipo === 'b';
+  p.sobe = chao;      // casa comum sobre arrimo: patamar e escada na porta (arrimo, abaixo)
   const K = corpo(G, p, chao, p.alt, p.cor, plano ? (p.tel[0] > 150 ? p.tel : LAJ) : null);
   const { faces, base, topo, frente } = K, H = topo - base, nf = Math.max(1, p.nf || Math.round((H - .2) / 3.05)), fh = (H - .15) / nf;
   if (plano) for (const f of faces) { if (f.L < .6) continue; f.w.caixa(0, f.L, topo, topo + .6, -.18, .02, p.cor); f.w.placa(0, f.L, topo + .6, topo + .68, .05, BR); }
@@ -235,16 +236,46 @@ function fach(K, dx, dy, min = 3) {
 const olha = (f, dx, dy) => ((f.b[1] - f.a[1]) * dx - (f.b[0] - f.a[0]) * dy) / f.L / Math.hypot(dx, dy);
 const enc = (r, k) => { const m = meio(r); return r.map(([x, y]) => [m[0] + (x - m[0]) * k, m[1] + (y - m[1]) * k]); };
 const sinal = (L, f, z, h, nome, u) => letreiro(L, f, z, h, NOMES.indexOf(nome), undefined, u);
+function garagem(w, L, ze) { w.placa(L * .12, L * .12 + 3, ze - .2, ze + 2.3, .05, [96, 98, 104]); for (let z = ze + .2; z < ze + 2.2; z += .4) w.placa(L * .12, L * .12 + 3, z, z + .04, .06, [66, 68, 74]); }
+// patamar na porta da casa que fica sobre o arrimo: laje na cota do piso, bloco cheio (ou pilares, se alto) por baixo, guarda-corpo e escada junto à parede para o lado
+// em que couber. livreDe: até onde vai o portão da garagem, que a escada não cobre. Devolve null se nem a laje cabe (pista ou vizinho na frente)
+function patamar(f, base, p, livreDe, cor) {
+  const { w, L, ze } = f, chao = p.sobe, n = Math.floor(L / 3.1), c = p.mc.includes('L') ? L / 2 : ((n >> 1) + .5) * L / Math.max(1, n), solo = (u, d) => chao(...mundo(w, u, d)), h = base - ze, PEDRA = [168, 164, 154], GRADE = [206, 206, 200];
+  const cabe = (u0, u1, sai, folga) => { for (let i = 0; i <= 6; i++) { const u = u0 + (u1 - u0) * i / 6; for (const d of [.4, sai]) { const [x, y] = mundo(w, u, d); if (naPista(x, y, folga) || dentroDeAlgum(x, y, -1e9, p) || base - solo(u, d) < -.1) return false; } } return true; };
+  const sai = [1.3, 1.1, .9].find(s => cabe(Math.max(0, c - 1.1), Math.min(L, c + 1.1), s, 1.6)), voa = !sai && h > 2.4 && cabe(Math.max(0, c - 1.1), Math.min(L, c + 1.1), .9, .1); if (!sai && !voa) return null;
+  const s = sai || .9; let u0 = Math.max(.05, c - 1.1), u1 = Math.min(L - .05, c + 1.1), esc = null;
+  if (sai) for (const l of solo(L - .5, .6) < solo(.5, .6) ? [1, -1] : [-1, 1]) {      // degraus de 17 a 20 cm, descendo pelo lado mais baixo
+    const u = l > 0 ? u1 : u0; let k = 0, z = base, q = u; const D = [];
+    while (k++ < 26) { const z1 = base - k * .185, a = u + l * (k - 1) * .27, b = a + l * .27, g = Math.min(solo((a + b) / 2, .2), solo((a + b) / 2, s)); if (z1 < g + .03) break; D.push([Math.min(a, b), Math.max(a, b), z1, g]); q = b; z = z1; }
+    if (D.length > 24 || q < .05 || q > L + 1 || l < 0 && q - .3 < livreDe || z - solo(q + l * .3, s / 2) > .3 || !cabe(Math.min(u, q + l * .5), Math.max(u, q + l * .5), s, 1.6)) continue; esc = { l, D, q, u }; break;
+  }
+  // a laje segue até a outra ponta da fachada, enquanto couber
+  if (esc?.l !== -1) for (let u = u0 - .5; u > .05; u -= .5) { if (!cabe(u, u0, s, sai ? 1.6 : .1)) break; u0 = u; } if (esc?.l !== 1) for (let u = u1 + .5; u < L - .05; u += .5) { if (!cabe(u1, u, s, sai ? 1.6 : .1)) break; u1 = u; }
+  const cheio = sai && h < 1.9, fundo = Math.min(solo(u0, s), solo(u1, s), solo((u0 + u1) / 2, s), ze) - .5, topo = base + .03; p.pisos ||= [];
+  const anel = (a, b) => [mundo(w, a, 0), mundo(w, b, 0), mundo(w, b, s), mundo(w, a, s)];
+  w.caixa(u0, u1, cheio ? fundo : base - .16, topo, 0, s, cheio ? cor : PEDRA); if (cheio) w.caixa(u0, u1, base - .08, topo + .01, 0, s + .05, PEDRA); if (cheio) p.pisos.push([anel(u0, u1), topo + .9]);
+  if (!cheio) { const m = Math.max(1, Math.ceil((u1 - u0) / 3)); for (let i = 0; i <= m; i++) { const u = u0 + .12 + (u1 - u0 - .24) * i / m; if (sai) { if (u > L * .12 - .1 && u < livreDe) continue; w.caixa(u - .11, u + .11, solo(u, s) - .5, base - .14, s - .25, s - .03, cor); } else w.caixa(u - .08, u + .08, base - .45, base - .14, 0, s * .8, cor); } }
+  const corre = (a, b, d) => { for (let u = a + .06; u < b; u += .3) w.placa(u - .02, u + .02, topo, topo + .92, d, GRADE); w.caixa(a, b, topo + .88, topo + .95, d - .03, d + .03, GRADE); };
+  corre(u0, u1, s - .05); for (const [u, l] of [[u0, -1], [u1, 1]]) if (esc?.l !== l) { const a = l < 0 ? u + .02 : u - .06; w.caixa(a, a + .04, topo + .88, topo + .95, 0, s, GRADE); for (let d = .2; d < s; d += .3) w.caixa(a, a + .04, topo, topo + .9, d - .02, d + .02, GRADE); }
+  if (esc) {
+    for (const [a, b, z1, g] of esc.D) w.caixa(a, b, g - .4, z1, 0, s, PEDRA);
+    const z0 = esc.D.at(-1)?.[2] ?? base; if (esc.D.length) { w.barra(esc.u, topo + .92, esc.q, z0 + .9, .06, s - .08, s - .03, GRADE); for (let i = 0; i < esc.D.length; i += 2) { const [a, b, z1] = esc.D[i]; w.caixa((a + b) / 2 - .02, (a + b) / 2 + .02, z1, z1 + 1, s - .07, s - .04, GRADE); }
+      for (let i = 0; i < esc.D.length; i += 3) { const P = esc.D.slice(i, i + 3); p.pisos.push([anel(Math.min(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))), P[0][2] + .9]); } }
+  }
+  (globalThis.__PAT ||= []).push([p.k, +h.toFixed(2), L, voa ? 'voa' : s, cheio ? 'cheio' : 'pilar', esc ? esc.D.length : -1, u0, u1]);
+  return { u0, u1 };
+}
 // muro de arrimo sob a casa: arenito ou concreto manchado, capa, gradil na rua e, se alto, portão de garagem
 function arrimo(f, zmin, base, p) {
   const { w, L, ze } = f, pedra = p.i % 3 > 0, cor = pedra ? [150, 128, 100] : [150, 148, 140];
   w.placa(0, L, zmin - 1, base, .022, cor);
   if (pedra) for (let z = Math.max(zmin, ze - .6) + .3; z < base - .15; z += .46) w.placa(0, L, z, z + .05, .032, [108, 94, 76]);
   for (let u = .3, k = 0; u < L - .3; u += 1.8, k++) { const e = Math.abs(Math.sin(u * 4.7 + p.i + k * 2.1)), z = ze - .2 + e * e * (base - ze - .5); mancha(w, u, Math.min(base - .4, z + .25), .2 + e * .28, .18 + e * .3, .04, e > .8 ? [108, 116, 86] : cor.map(v => v * (.86 + e * .24)), e); }
-  w.caixa(0, L, base - .08, base + .1, 0, .12, [176, 172, 162]);
-  if (!f.rua) return;
-  if (base - ze > 2.6 && L > 6) { w.placa(L * .12, L * .12 + 3, ze - .2, ze + 2.3, .05, [96, 98, 104]); for (let z = ze + .2; z < ze + 2.2; z += .4) w.placa(L * .12, L * .12 + 3, z, z + .04, .06, [66, 68, 74]); }
-  if (!f.frente) return;
+  const alto = f.rua && base - ze > 2.6 && L > 6, T = f.frente && p.sobe ? patamar(f, base, p, alto ? L * .12 + 3.1 : 0, cor) : null;
+  w.caixa(0, L, base - .08, base + (T ? .02 : .1), 0, .12, [176, 172, 162]);
+  if (!f.rua || T) { if (alto) garagem(w, L, ze); return; }
+  if (alto) garagem(w, L, ze);
+  if (!f.frente || p.sobe) return;      // sem lugar para o patamar: sem gradil, e a porta fica com portas.js
   for (let u = .15; u < L; u += .34) w.placa(u - .022, u + .022, base + .1, base + .95, .08, [206, 206, 200]); w.placa(0, L, base + .9, base + .98, .085, [206, 206, 200]);
 }
 // loja térrea de platibanda: vitrine, toldo e placa lisa
@@ -634,13 +665,14 @@ export const montaZ05 = ({ chao }) => function* ({ poe, assenta, bateP, troca, s
     for (const p of lista) {
       if (celula(p) !== c) continue;
       if (p.tipo === 'z') { bateP(p.r, -1e9); continue; }     // não existe mais: só tira o genérico
-      p.vazado = p.torres = p.torreAm = undefined;
+      p.vazado = p.torres = p.torreAm = p.sobe = p.pisos = undefined;
       const t0 = performance.now();
       const feito = (FORMA[p.i] || (p.tipo === 'g' || p.tipo === 'a' ? galpao : comum))(G, p, chao, rn, LETREIROS);
       if (feito?.next) yield* feito;      // as obras grandes são fatiadas
       conta.passo = Math.max(conta.passo, performance.now() - t0);
       // galpões abertos e coberturas ficam vazados por baixo: a colisão com o fundo entra em vidaZ05
       bateP(p.r, p.vazado ? -1e9 : p.zt);
+      if (p.pisos) for (const q of p.pisos) bateP(...q);
       if (p.torres) for (const q of p.torres) bateP(q.q, q.z);
       if (p.torreAm) bateP(p.torreAm.q, p.torreAm.z);
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }

@@ -28,6 +28,7 @@ const REIVINDICA = [[218.1,97.98],[676.95,127.2],[445.87,210.6],[415.55,-68.5]];
 const NOMES = ['HOTEL', 'MOTORHOMES', 'MATERIAIS ELÉTRICOS'];
 
 const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+const olhada = p => { if ([215, 349].includes(p.n)) p.emb = true; return p; };      // embasamento conferido um a um (fachadas.js, embasada)
 const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168, 166, 158], PORTA = [112, 76, 50], MADV = [112, 66, 42], PEDRA = [134, 126, 112], TIJ = [172, 88, 62], ALU = [190, 194, 196];
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
@@ -117,7 +118,7 @@ function corpo(G, p, chao, alt = p.alt) {
   const tom = tomDe(p), viz = vizinhos(p).map(q => ({ r: q.r, topo: (q.assento ??= assenta(G, q, chao).topo) }));
   const estilo = p.tipo === 's' ? 3 : p.tipo === 't' || p.nf >= 4 ? 1 : [0, 0, 2, 2, 0][p.n % 5], H = topo - base, fh = Math.max(2.5, H / Math.max(1, p.nf) > 3.8 ? H / Math.round(H / 3.2) : H / Math.max(1, p.nf));
   let F;
-  for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz, real: p }) || F;
+  for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz, real: olhada(p) }) || F;
   for (const f of faces) f.piso = Math.max(zmin - .3, Math.min(base, f.alto));      // cota do chão daquela face: letreiro e toldo
   p.cor = F.rgb;
   for (const f of faces) {
