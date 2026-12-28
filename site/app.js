@@ -315,7 +315,7 @@ function montaPredios(b, frentes) {
   };
   const caixa = (c, w, h, cx, cy, u, v, z0, z1, inf) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [cx + s * w * u[0] + t * h * v[0], cy + s * w * u[1] + t * h * v[1]]); for (let i = 0; i < 4; i++) { const a = q[i], d = q[(i + 1) % 4]; face([[...a, z0], [...d, z0], [...d, z1], [...a, z1]], inf); } face(q.map(p => [...p, z1]), inf); };
   const malhas = () => { if (!G) return; const faixas = []; let tudo = G.base; const fixos = tudo.length; if (G.k.size) { tudo = tudo.slice(); for (const [ds, x] of G.k) { faixas.push([ds, tudo.length, x.length]); for (const v of x) tudo.push(v); } } if (!tudo.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); normalESolo(g, G.n); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(tudo), 1));
-    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u, 1)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
+    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
   // os acrescentados no fim do arquivo (_scripts/predios_faltam.py) entram na malha da quadra deles, com sorteio próprio para não mudar os outros. A semente é o 1º vértice (em 0,2 m), não o índice: tirar ou pôr peça na lista não muda a cara das que ficam
   const ini = new Uint32Array(N + 1), grupos = new Map(); let qAtual = -1; const N0 = nLev ?? N;
   for (let k = 0; k < N; k++) { ini[k + 1] = ini[k] + nn[k]; let g = grupos.get(qd[k]); if (!g) grupos.set(qd[k], g = []); g.push(k); }
@@ -435,10 +435,10 @@ const BASE_GLSL = `
         }
         return c;
       }`;
-function matPredio(u, comum = 0) {      // comum: os genéricos; nas paredes das zonas a porta de cima pode ter sacada em geometria
-  return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM }, uComum: { value: comum } }, {
+function matPredio(u) {
+  return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
     vCab: 'attribute vec2 aUV; attribute vec4 aInf; attribute float aSolo; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf; vSolo = aSolo * .03125;',
-    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; uniform float uComum; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
+    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
       const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
       ${TELHA_GLSL}
       ${TETO_GLSL}
@@ -459,7 +459,7 @@ function matPredio(u, comum = 0) {      // comum: os genéricos; nas paredes das
           float linha = andar < .5 && ter > .5 && s < .36 && !alto ? 4. : est; float col = est == 1. && linha < 4. ? floor(fract(tom * .37) * 4.) : floor(h21(vec2(vao + tom * 3., linha * 7. + (est == 3. ? 0. : tom))) * 4.);
           float f = fract(vUVf.y); if (alto && linha == 2. && col == 1.) col = 0.;
           if (cod > 4.5 && cod < 6.5) col = mod(col, 2.);
-          if (uComum > .5 && linha == 2. && col == 1. && andar > .5 && s < -.2) col = 0.;      // porta no ar, sem sacada: janela
+          if (linha == 2. && col == 1. && andar > .5 && s < -.2) col = 0.;      // porta no ar, sem sacada: janela (nos genéricos e nas zonas)
           bool lisa = solta && andar < chaoV + .7 && andar + 1. > chaoV;
           if (!solta && aqui && andar < .5 && !alto && s < .3) { if (est == 3. || linha == 4. && col == 2.) { linha = 4.; col = 1.; } else if (linha == 4. || est == 1.) { linha = 4.; if (col != 1.) col = 3.; } else { linha = 2.; col = 1.; } }
           if (s > .06) {
