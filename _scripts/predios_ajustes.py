@@ -2,7 +2,7 @@
 repetível: grava coordenadas absolutas nos vértices do site/dados/predios.bin, sem mudar a ordem nem a quantidade. Também grava, nos 3 bits de cima
 do byte de marcas, o telhado pintado de quem a foto não mostra (telhados_pintados.json, feito por telhados_pintados.py; 0 = como antes).
   python -X utf8 _scripts/predios_ajustes.py"""
-import gzip, json
+import functools, gzip, json
 from pathlib import Path
 import numpy as np
 
@@ -506,10 +506,14 @@ def corrige(n, P, ordem):
     return P
 
 
+@functools.lru_cache(1)
+def relevo():
+    b = gzip.decompress((Path(__file__).resolve().parent.parent / "site/dados/relevo.bin").read_bytes()); m = 1301; a = np.frombuffer(b, np.uint8, 2 * m * m).reshape(2, m, m).astype(np.int64)
+    return (np.cumsum((a[0] << 8) | a[1], axis=1) & 65535) / 50 - 50
+
 def chao(P):
     """altura do relevo do site (dados/relevo.bin, malha de 8 m, linha 0 = sul)"""
-    b = gzip.decompress((Path(__file__).resolve().parent.parent / "site/dados/relevo.bin").read_bytes()); m = 1301; a = np.frombuffer(b, np.uint8, 2 * m * m).reshape(2, m, m).astype(np.int64)
-    Z = (np.cumsum((a[0] << 8) | a[1], axis=1) & 65535) / 50 - 50; x, y = (P[:, 0] + 5200) / 8, (P[:, 1] + 5200) / 8; i, j = np.clip(x.astype(int), 0, m - 2), np.clip(y.astype(int), 0, m - 2); u, v = x - i, y - j
+    m = 1301; Z = relevo(); x, y = (P[:, 0] + 5200) / 8, (P[:, 1] + 5200) / 8; i, j = np.clip(x.astype(int), 0, m - 2), np.clip(y.astype(int), 0, m - 2); u, v = x - i, y - j
     return (Z[j, i] * (1 - u) + Z[j, i + 1] * u) * (1 - v) + (Z[j + 1, i] * (1 - u) + Z[j + 1, i + 1] * u) * v
 
 def alturas():
@@ -541,7 +545,9 @@ def grava():
 
     assert len(b) == o + 4 * T, "formato do predios.bin mudou"
     px, py = le(o), le(o + 2 * T)
-    for k, vs in AJUSTES.items():
+    f_ = Path(__file__).with_name("predios_rua.json")      # contorno do cadastro que avançava sobre a pista recua até a beira dela; o exportar.py não lê esta tabela, senão a rua mudaria com ela
+    rua = {int(k): {int(v): q for v, q in vs.items()} for k, vs in json.loads(f_.read_text(encoding="utf8")).items()} if f_.exists() else {}
+    for k, vs in [*AJUSTES.items(), *rua.items()]:
         for v, (x, y) in vs.items(): px[off[k] + v] = round(x * 5) + 32768; py[off[k] + v] = round(y * 5) + 32768
     P = np.c_[px - 32768, py - 32768] / 5; antes = P.copy(); base, alt = le(8 + 4 * N, N), le(8 + 6 * N, N)
     if anda(n, P):
