@@ -262,7 +262,6 @@ function patamar(f, base, p, livreDe, cor) {
     const z0 = esc.D.at(-1)?.[2] ?? base; if (esc.D.length) { w.barra(esc.u, topo + .92, esc.q, z0 + .9, .06, s - .08, s - .03, GRADE); for (let i = 0; i < esc.D.length; i += 2) { const [a, b, z1] = esc.D[i]; w.caixa((a + b) / 2 - .02, (a + b) / 2 + .02, z1, z1 + 1, s - .07, s - .04, GRADE); }
       for (let i = 0; i < esc.D.length; i += 3) { const P = esc.D.slice(i, i + 3); p.pisos.push([anel(Math.min(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))), P[0][2] + .9]); } }
   }
-  (globalThis.__PAT ||= []).push([p.k, +h.toFixed(2), L, voa ? 'voa' : s, cheio ? 'cheio' : 'pilar', esc ? esc.D.length : -1, u0, u1]);
   return { u0, u1 };
 }
 // muro de arrimo sob a casa: arenito ou concreto manchado, capa, gradil na rua e, se alto, portão de garagem
