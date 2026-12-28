@@ -173,8 +173,9 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
     for (const [x, y, z] of extra.soltas) cabecas.poe(x, y, z, SODIO, 1.4);
     for (const [x, y, z] of extra.refletores) cabecas.poe(x, y, z, LED, 3.6);
     for (const [x, y, z] of extra.postes) cabecas.poe(x, y, z, SODIO, 1.7);
+    for (const [x, y, z] of extra.acesas) cabecas.poe(x, y, z - .12, SODIO, 2.1);
     for (const [x, y, z] of lampadas) cabecas.poe(x, y, z - .12, SODIO, 2.1);
-    cabecas.fecha(); for (const [x, y, z] of extra.postes) lampadas.push([x, y, z]);
+    cabecas.fecha(); for (const [x, y, z] of [...extra.postes, ...extra.acesas]) lampadas.push([x, y, z]);
   }
   function pinta() {
     ox = cam.position.x - LADO / 2; oz = cam.position.z - LADO / 2; const k = PX / LADO, r = 11 * k;

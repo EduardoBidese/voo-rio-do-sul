@@ -18,6 +18,11 @@ const REFLETORES = [
   [9, [1015, -428, 1048, -412, 1090, -387, 1127, -376, 1033, -461, 1070, -443, 1108, -424, 1077, -352]],   // quadras do clube
   [8, [484, -2607, 503, -2638]],   // quadra ao lado do parque do Sumaré
 ];
+// luminárias que o parque.js já desenha (as mesmas posições e alturas de lá; repetidas aqui para não envelhecer as versões leves)
+const DESENHADAS = [
+  [11, [343.5, -281, 366.5, -281, 343.5, -250, 388, -300, 404, -312, 356, -362, 330, -374, 372, -392, 309, -470]],   // mastros
+  [3.7, [331, -362, 326.6, -386, 323.6, -412, 391, -370.6, 360.5, -427, 347, -451.5, 318.5, -447, 285, -436]],   // globos
+];
 // claridade dos refletores no chão: [força 0..1, [x, y, ...] do contorno]
 export const AREAS = [
   [.75, [108, -722, 160, -716, 204, -738, 214, -765, 206, -872, 180, -888, 118, -882, 106, -852]],   // gramado e pista do estádio
@@ -39,5 +44,6 @@ export function lugares(chao) {
   const [a, b] = PENSIL, za = chao(...a), zb = chao(...b);
   for (let i = 1; i < 8; i++) { const t = i / 8; soltas.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 1.3, za + (zb - za) * t + 2.6]); }
   for (let x = 334; x <= 432; x += 16) for (const e of [-5, 5]) soltas.push([x, -1643.3 + e, 10]);
-  return { postes, refletores, soltas };
+  const acesas = []; for (const [h, p] of DESENHADAS) for (let i = 0; i < p.length; i += 2) acesas.push([p[i], p[i + 1], chao(p[i], p[i + 1]) + h]);
+  return { postes, refletores, soltas, acesas };
 }
