@@ -24,15 +24,21 @@ export function soloNaFace(chao, a, b, nx, ny, piso, fh) {
   const m = s0 / (n + 1), q = s1 / tt / 2, v = z => Math.max(-128, Math.min(127, Math.round((z - piso) / fh * 32)));
   return [v(m - q), v(m + q)];
 }
+/** loja em cima de embasamento: verdadeiro se a vitrine sairia no ar ou enterrada. O sombreador (app.js) já escolhe os vãos com loja; aqui, a mais de 0,55 m do chão na maioria deles.
+ *  Só vale na face com o meio a mais de 0,7 m do piso; no prédio olhado um a um (emb) isso basta */
+function lojaSolta(sa, sb, nb, hf) {
+  let tem = 0, bom = 0; for (let i = 0; i < nb; i++) { const s = (sa + (sb - sa) * (i + .5) / nb) / 32; if (s < -.24 || s >= .32) continue; tem++; if (Math.abs(s * hf) <= .55) bom++; }
+  return tem > 0 && bom * 2 < tem;
+}
 /** normal e chão no mesmo vetor de 4 bytes: sem memória a mais */
 export function normalESolo(g, N) { const v = new THREE.InterleavedBuffer(new Int8Array(N), 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(v, 3, 0, true)); g.setAttribute('aSolo', new THREE.InterleavedBufferAttribute(v, 1, 3, false)); }
 
 /** casa de zona em encosta: os andares são os declarados, contados do beiral para baixo, e o que sobra até o chão é embasamento (o mesmo dos genéricos: app.js).
  *  p: o prédio da zona ({ r, base, topo, alt, nf, mc, nome }), já com base (o piso real) e topo. Devolve { nf, fh, piso } ou null (nada muda):
- *  terreno plano (menos de 1,2 m do piso ao chão mais baixo), 12 m ou mais, prédio com letreiro, e o que a zona marcou à mão: loja ('L'), barranco ('Z'), hospital ('H') e escola ('E').
+ *  terreno plano (menos de 1,2 m do piso ao chão mais baixo), 12 m ou mais, prédio com letreiro, e o que a zona marcou à mão: loja ('L'), barranco ('Z'), hospital ('H') e escola ('E'). p.emb: olhada uma a uma, vale mesmo assim.
  *  fh: o andar que a zona pediu (a casa térrea fica com os 2,6 m dela); alto: galpão, um pavimento só */
 export function embasada(p, chao, fh = 0, alto = false) {
-  const H = p.topo - p.base; if (p.nome >= 0 || !(H < 12) || /[EHLZ]/.test(p.mc || '')) return null;
+  const H = p.topo - p.base; if (!p.emb && (p.nome >= 0 || !(H < 12) || /[EHLZ]/.test(p.mc || ''))) return null;
   if (p.baixo === undefined) {
     const r = p.r, m = r.length, s = r.reduce((t, a, i) => { const b = r[(i + 1) % m]; return t + a[0] * b[1] - a[1] * b[0]; }, 0) < 0 ? -.3 : .3; p.baixo = 1e9;
     r.forEach((a, i) => { const b = r[(i + 1) % m], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, n = Math.max(2, Math.ceil(l / 2)); for (let k = 0; k <= n; k++) p.baixo = Math.min(p.baixo, chao(a[0] + dx * k / n + dy / l * s, a[1] + dy * k / n - dx / l * s)); });
@@ -65,7 +71,7 @@ export function ferramentasFachada(cena, chao) {
     let piso = op.piso;
     if (piso === undefined) { const h = r.map((a, i) => { const b = r[(i + 1) % m]; return chao((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }).sort((a, b) => a - b); piso = h[h.length >> 1]; }
     piso = Math.max(z0, Math.min(piso, zt - 2.4));
-    const real = op.real && embasada(op.real, chao), emb = real ? 16 : op.emb | 0; if (real) piso = op.piso === op.real.base ? piso : op.real.base; else if (emb) piso = op.piso;
+    const real = op.real && embasada(op.real, chao), embP = real ? 16 : op.emb | 0; let emb = embP; if (real) piso = op.piso === op.real.base ? piso : op.real.base; else if (embP) piso = op.piso;
     const util = zt - piso, andares = Math.max(1, Math.round(real && op.piso !== piso ? real.nf : real && util / op.andares > 5 ? util / 4.3 : op.andares ?? util / 3)), fh = util / andares;      // galpão alto em encosta: nada de janela de 5 m
     const estilo = op.estilo ?? (andares >= 4 ? 1 : area > 1100 && andares <= 3 ? 3 : [0, 0, 2, 2, 0][rn() * 5 | 0]);
     const terreo = op.terreo ? 8 : 0, tom = op.cor ? maisPerto(op.cor) : op.tom ?? (rn() * 256 | 0), bw = 2.9 + 1.5 * rn();
@@ -75,11 +81,11 @@ export function ferramentasFachada(cena, chao) {
       const j = (i + 1) % m, a = r[virado ? j : i], b = r[virado ? i : j], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue;
       const nx = dy / l, ny = -dx / l;
       let pf = piso, af = andares, hf = fh;                                   // 1º andar, andares e pé-direito desta face
-      if (op.terreno && !emb) {
-        const solo = [.25, .5, .75].map(t => chao(a[0] + dx * t + nx * .4, a[1] + dy * t + ny * .4)).sort((p, q) => p - q)[1], serve = p => p - solo < 1.2 && solo - p < .9;
-        if (!serve(piso)) {
+      emb = embP; if (op.terreno && (!emb || op.real?.emb)) {
+        const solo = [.25, .5, .75].map(t => chao(a[0] + dx * t + nx * .4, a[1] + dy * t + ny * .4)).sort((p, q) => p - q)[1], serve = p => p - solo < 1.2 && solo - p < .9; if (emb && solo - piso > .7) emb = 0;      // lado alto da ladeira (olhada): a loja fica no chão da calçada
+        if (!emb && !serve(piso)) {
           const k = [1, 2, 3, 4, 5, -1, -2, -3, -4, -5].find(k => serve(piso - k * fh) && andares + k > 0);
-          if (k) { pf = piso - k * fh; af = andares + k; } else { pf = Math.min(solo, zt); af = Math.max(1, Math.round((zt - pf) / 3)); hf = Math.max(.1, zt - pf) / af; }
+          if (k) { pf = piso - k * fh; af = andares + k; } else { pf = Math.min(solo, zt); af = Math.max(1, Math.round((zt - pf) / (op.real?.emb ? 2.75 : 3))); hf = Math.max(.1, zt - pf) / af; }
         }
       }
       let zc = op.faces && !op.faces(i, anel[i], anel[j]) || zt - pf < 2 ? zt : pf > piso ? pf : z0;   // lisa de z0 a zc, com janelas de zc a zt
@@ -93,8 +99,9 @@ export function ferramentasFachada(cena, chao) {
       for (const [de, ate, lisa] of [[z0, zc, 1], [zc, zt, 0]]) {
         if (ate - de < .01) continue;
         const fina = l < 1.6 && !(emb && lisa), du = lisa && !emb || fina ? .02 : nb, n0 = P.length / 3, [sa, sb] = lisa && !emb || fina ? [0, 0] : soloNaFace(chao, a, b, nx, ny, pf, hf);
+        const semLoja = emb && terreo && !lisa && Math.abs(chao((a[0] + b[0]) / 2 + nx * .3, (a[1] + b[1]) / 2 + ny * .3) - pf) > .7 && (op.real?.emb || lojaSolta(sa, sb, nb, hf)) ? 8 : 0;
         for (const [q, u, z] of [[a, vao, de], [b, vao + du, de], [b, vao + du, ate], [a, vao, ate]]) {
-          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, q === a ? sa : sb); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo | emb | (emb && lisa ? 32 : 0), tom, lisa ? 0 : af);
+          P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, q === a ? sa : sb); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo - semLoja | emb | (emb && lisa ? 32 : 0), tom, lisa ? 0 : af);
         }
         X.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
       }

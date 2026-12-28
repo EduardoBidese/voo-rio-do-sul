@@ -31,6 +31,7 @@ const CAMINHOS_C = [[[2214.0,-390.0],[2235.5,-445.0],[2259.0,-492.5],[2270.5,-51
 const NOMES = ['IGREJA BATISTA', 'MERCADO', 'QUADRA DE ESPORTES', 'CEMITÉRIO MUNICIPAL'];
 
 const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+const olhada = p => { if ([131, 360].includes(p.n)) p.emb = true; return p; };      // embasamento conferido um a um (fachadas.js, embasada)
 const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168, 166, 158], PORTA = [112, 76, 50], MADV = [112, 66, 42], PEDRA = [134, 126, 112], TIJ = [172, 88, 62], ALU = [190, 194, 196];
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
@@ -134,7 +135,7 @@ function corpo(G, p, chao, alt = p.alt) {
     const { w, L } = f;
     let d = 99; if (L > 2.2) for (const k of p.mc.includes('L') ? [2, 5, 9, 14, 19, 25, 31] : [2, 5, 9, 14]) { const q = w.p(L / 2, 0, k); if (naPista(q[0], q[1], .5)) { d = k; break; } if (k > 4 && ocupado(q[0], q[1], p)) break; }
     f.rua = d < 99;
-    F = grade(G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz, fundo: p.mc.includes('Z') ? 3 : 0, real: p, cego: f.rua }) || F;
+    F = grade(G, chao, f.a, f.b, topo, fh, { estilo, loja: p.mc.includes('L'), tom, semente: p.n * 31 + f.i * 101 + 1, vizinhos: viz, fundo: p.mc.includes('Z') ? 3 : 0, real: olhada(p), cego: f.rua }) || F;
   }
   p.cor = F.rgb;
   for (const f of faces) {
