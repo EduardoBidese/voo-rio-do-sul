@@ -24,6 +24,12 @@ export function soloNaFace(chao, a, b, nx, ny, piso, fh) {
   const m = s0 / (n + 1), q = s1 / tt / 2, v = z => Math.max(-128, Math.min(127, Math.round((z - piso) / fh * 32)));
   return [v(m - q), v(m + q)];
 }
+/** loja em cima de embasamento: verdadeiro se a vitrine sairia no ar ou enterrada. O sombreador (app.js) já escolhe os vãos com loja; aqui, a mais de 0,55 m do chão na maioria deles.
+ *  Só vale na face com o meio a mais de 0,7 m do piso; no prédio olhado um a um (emb) isso basta */
+function lojaSolta(sa, sb, nb, hf) {
+  let tem = 0, bom = 0; for (let i = 0; i < nb; i++) { const s = (sa + (sb - sa) * (i + .5) / nb) / 32; if (s < -.24 || s >= .32) continue; tem++; if (Math.abs(s * hf) <= .55) bom++; }
+  return tem > 0 && bom * 2 < tem;
+}
 /** normal e chão no mesmo vetor de 4 bytes: sem memória a mais */
 export function normalESolo(g, N) { const v = new THREE.InterleavedBuffer(new Int8Array(N), 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(v, 3, 0, true)); g.setAttribute('aSolo', new THREE.InterleavedBufferAttribute(v, 1, 3, false)); }
 
@@ -92,8 +98,8 @@ export function ferramentasFachada(cena, chao) {
       if (emb && zc <= pf + .01) zc = l < 1.6 ? Math.max(z0, pf) : z0;            // o embasamento e as janelas vão no mesmo pano
       for (const [de, ate, lisa] of [[z0, zc, 1], [zc, zt, 0]]) {
         if (ate - de < .01) continue;
-        const semLoja = emb && terreo && Math.abs(chao((a[0] + b[0]) / 2 + nx * .3, (a[1] + b[1]) / 2 + ny * .3) - pf) > .7 ? 8 : 0;      // loja só onde o piso fica no chão da calçada
         const fina = l < 1.6 && !(emb && lisa), du = lisa && !emb || fina ? .02 : nb, n0 = P.length / 3, [sa, sb] = lisa && !emb || fina ? [0, 0] : soloNaFace(chao, a, b, nx, ny, pf, hf);
+        const semLoja = emb && terreo && !lisa && Math.abs(chao((a[0] + b[0]) / 2 + nx * .3, (a[1] + b[1]) / 2 + ny * .3) - pf) > .7 && (op.real?.emb || lojaSolta(sa, sb, nb, hf)) ? 8 : 0;
         for (const [q, u, z] of [[a, vao, de], [b, vao + du, de], [b, vao + du, ate], [a, vao, ate]]) {
           P.push(q[0], z, -q[1]); N.push(nx * 127, 0, -ny * 127, q === a ? sa : sb); U.push(u, (z - pf) / hf); I.push(0, estilo | terreo - semLoja | emb | (emb && lisa ? 32 : 0), tom, lisa ? 0 : af);
         }
