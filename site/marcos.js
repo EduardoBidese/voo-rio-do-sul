@@ -7,6 +7,14 @@ import * as THREE from './vendor/three.min.js';
 export const TINTA = 0, VIDRO = 1, TELHA = 2, SOLAR = 3, METAL = 4, PISO = 5, GRAMA = 6;
 export const BR = [238, 236, 229], BS = [214, 211, 203], ESC = [30, 35, 44], BARRO = [160, 94, 68], VERDE = [70, 160, 110], LIMA = [122, 186, 58], CINZA = [150, 152, 150], CHAPA = [206, 208, 205], PORTA = [74, 44, 28];
 
+// Peça mais fina que meio ponto da tela não aparece: só acende e apaga conforme a câmera anda. Eram dois terços dos triângulos das zonas detalhadas.
+// Cada malha guarda onde termina cada largura (m); vale a distância até a beira dela, então de perto nada sai. A sombra acompanha (um quadro depois).
+const LARGURAS = [.35, .28, .22, .17, .13, .1, .07, .045], cEsf = new THREE.Vector3();
+function semFiapo(render, cena, cam) {
+  const g = this.geometry; let f = LARGURAS.length;
+  if (cam.isPerspectiveCamera) { const s = g.boundingSphere, d = cEsf.copy(s.center).applyMatrix4(this.matrixWorld).distanceTo(cam.position) - s.radius, meio = d / (cam.projectionMatrix.elements[5] * render.domElement.height); while (f > 0 && LARGURAS[f - 1] < meio) f--; }
+  g.setDrawRange(0, this.fim[f] * 3);
+}
 export class Obra {
   constructor(ox, oy, ang, z0) { Object.assign(this, { ox, oy, c: Math.cos(ang), s: Math.sin(ang), z0, p: [], n: [], k: [] }); }
   mundo(x, y) { return [this.ox + x * this.c - y * this.s, this.oy + x * this.s + y * this.c]; }
@@ -40,9 +48,24 @@ export class Obra {
   junta(o) { for (const k of ['p', 'n', 'k']) for (const v of o[k]) this[k].push(v); }
   par(x, y, ux, uy) { return new Parede(this, x, y, ux, uy); }
   faces(x0, x1, y0, y1) { return [[this.par(x0, y1, 0, -1), y1 - y0], [this.par(x0, y0, 1, 0), x1 - x0], [this.par(x1, y0, 0, 1), y1 - y0], [this.par(x1, y1, -1, 0), x1 - x0]]; }   // frente, direita, fundo, esquerda
-  malha(mat) {
+  malha(mat, afina) {
+    if (afina) return this.malhaFina(mat);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.n), 4, true)); g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(this.k), 4)); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+  }
+  malhaFina(mat) {
+    // caixilho, friso, beirada e corrimão no fim da malha, do mais largo para o mais fino: de longe desenha-se só o começo (`semFiapo`)
+    const p = this.p, n = this.n, k = this.k, nt = p.length / 9, faixa = new Uint8Array(nt), fim = new Uint32Array(LARGURAS.length + 1);
+    for (let t = 0, i = 0; t < nt; t++, i += 9) {
+      const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2], cx = bx - ax, cy = by - ay, cz = bz - az, x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
+      const l2 = (x * x + y * y + z * z) / (Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, cx * cx + cy * cy + cz * cz) || 1);      // altura do triângulo sobre o lado maior, ao quadrado
+      let f = 0; if ((k[t * 12 + 3] & 127) !== GRAMA) while (f < LARGURAS.length && l2 < LARGURAS[f] * LARGURAS[f]) f++; faixa[t] = f; fim[f]++;
+    }
+    for (let f = 1; f < fim.length; f++) fim[f] += fim[f - 1];
+    const P = new Float32Array(p.length), N = new Int8Array(n.length), K = new Uint8Array(k.length), vai = [0, ...fim];
+    for (let t = 0; t < nt; t++) { const d = vai[faixa[t]]++, a = t * 9, b = d * 9, c = t * 12, e = d * 12; for (let i = 0; i < 9; i++) P[b + i] = p[a + i]; for (let i = 0; i < 12; i++) { N[e + i] = n[c + i]; K[e + i] = k[c + i]; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aCor', new THREE.BufferAttribute(K, 4)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; if (fim[0] < nt) { m.fim = fim; m.onBeforeRender = semFiapo; } return m;
   }
 }
 class Parede {                            // u = ao longo da parede, z = altura, d = para fora
@@ -220,7 +243,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
       }
       else if (vMat < .5) c *= .90 + .10 * ru3(vWP * vec3(.5, .16, .5)) + pt * .06 * (ru3(vWP * 5.) - .5);
       else if (vMat < 1.5) c *= .7 + .6 * h31(floor(vWP * .8));
-      else if (vMat < 2.5) { vec3 nn = normalize(cross(dFdx(vWP), dFdy(vWP))); vec2 q = abs(nn.x) > abs(nn.z) ? vWP.zx : vWP.xz; float r = fract(q.x * 3.6), l = fract(q.y * 2.4); c *= .74 + .34 * ru3(vWP * 1.1) + .18 * h21(floor(vec2(q.x * 3.6, q.y * 2.4))); c *= mix(1., (.62 + .55 * sin(r * 3.1416)) * (.72 + .36 * smoothstep(0., .22, l)), pt); }
+      else if (vMat < 2.5) { vec3 nn = normalize(cross(dFdx(vWP), dFdy(vWP))); vec2 q = abs(nn.x) > abs(nn.z) ? vWP.zx : vWP.xz, lq = fwidth(q) * vec2(3.6, 2.4); float r = fract(q.x * 3.6), l = fract(q.y * 2.4); c *= .74 + .34 * ru3(vWP * 1.1) + .18 * mix(h21(floor(vec2(q.x * 3.6, q.y * 2.4))), .5, smoothstep(.35, 1.2, max(lq.x, lq.y))); c *= mix(1., (.62 + .55 * sin(r * 3.1416)) * (.72 + .36 * smoothstep(0., .22, l)), pt); }
       else if (vMat < 3.5) { vec2 g = abs(fract(vWP.xz * vec2(.95, .55)) - .5) * 2.; c = mix(c, vec3(.42), step(.93, max(g.x, g.y)) * (1. - smoothstep(120., 500., dC)) * .8); }
       else if (vMat > 5.5) c *= .62 + .5 * ru3(vWP * 1.3) + pt * .5 * (h31(floor(vWP * 14.)) - .4);
       else if (vMat > 4.5) { vec2 g = vWP.xz * 1.6; g.x += .5 * mod(floor(g.y), 2.); vec2 f = abs(fract(g) - .5) * 2.; c *= .9 + .2 * h21(floor(g)); c *= 1. - .3 * pt * smoothstep(.88, .98, max(f.x, f.y)); }
@@ -247,14 +270,14 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
     return rt;
   };
   // ferramentas de construção: as da partida e, depois, um jogo por zona (zonas.js), que guarda os mapas de sombra para soltar
-  const kit = (cena, registra, placas = []) => {
+  const kit = (cena, registra, placas = [], marcos = false) => {      // marcos: a catedral e os outros da partida ficam inteiros de longe (o rendilhado dos sinos é todo de peça fina)
     let mat = material(), grupo = []; const sombras = [];
     const troca = () => { sombras.push(assa(mat, grupo)); mat = material(); grupo = []; };
-    const poe = O => { assenta(O, chao, registra); const m = O.malha(mat); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
+    const poe = O => { assenta(O, chao, registra); const m = O.malha(mat, !marcos); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
     const bate = (O, x0, x1, y0, y1, z) => registra([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z);
     return { obra, poe, assenta: O => assentando(O, chao, registra), bate, bateP: (r, zTopo, zBaixo) => registra(r, zTopo, zBaixo), troca, placas, cena, sombras, ...ferramentasFachada(cena, chao), solta: () => { mat = material(); grupo = []; } };
   };
-  const placas = [], K = kit(cena, registra, placas), { obra, poe, bate, troca } = K;
+  const placas = [], K = kit(cena, registra, placas, true), { obra, poe, bate, troca } = K;
 
   let O = obra(726.7, -879.8, Math.atan2(.4319, .9019), 25, 0); catedral(O); poe(O); bate(O, -3.4, 8.2, -14.3, 14.3, 20); bate(O, 8, 50, -7.6, 7.6, 21); bate(O, 8, 49, -14.3, 14.3, 15.5); bate(O, 49, 59.5, -9, 9, 10); bate(O, 49, 56, -6, 6, 20); for (const y of [-10.35, 10.35]) { bate(O, 1, 7.5, y - 3.2, y + 3.2, 28); bate(O, 1.7, 6.8, y - 2.5, y + 2.5, 40); bate(O, 3.3, 5.2, y - .9, y + .9, 50); } troca(46);
   O = obra(1077.7, -527.2, Math.atan2(.428, .904), 5, 0); urbana(O, placas); poe(O); bate(O, 0, 14.2, -12.6, 12.6, 19); bate(O, 21.4, 34.6, -11.8, 12.6, 19); bate(O, 14.2, 21.4, 8.6, 12.2, 14); bate(O, -7.4, .2, -4.3, 4.3, 23.8); bate(O, -12.2, 0, -11, 11, 4.9); troca(32);
