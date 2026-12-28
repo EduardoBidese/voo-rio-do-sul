@@ -646,7 +646,7 @@ export const montaZ06 = ({ chao }) => function* ({ poe, bateP, troca, solta, arv
     yield; yield* fecha(G); yield; if (G.p.length) troca(Math.min(70, Math.max(cx[1] - cx[0], cx[3] - cx[2]) / 2 * 1.2 + 6)); yield; marco = performance.now();
   }
   for (const [x, y] of REIVINDICA) bateP([[x - .05, y - .05], [x + .05, y - .05], [x + .05, y + .05], [x - .05, y + .05]], -1e9);
-  const P = new Obra(0, 0, 0, 0); yield* pontes(P, chao); yield; yield* fecha(P); solta(); yield;
+  const P = new Obra(0, 0, 0, 0); yield* pontes(P, chao); P.inteira(); yield; yield* fecha(P); solta(); yield;
   const E = new Obra(0, 0, 0, 0); yield* cenario(E, chao, rn); yield;
   marco = performance.now();
   for (const [h, , , pts] of MUROS) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (!muroVale(a, b)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * .15, ny = (b[0] - a[0]) / L * .15; bateP([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]], Math.max(chao(...a), chao(...b)) + h); if (performance.now() - marco > 5) { yield; marco = performance.now(); } }

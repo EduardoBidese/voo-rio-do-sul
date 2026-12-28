@@ -251,7 +251,7 @@ function* cenario(G, chao, fecha, rn) {
     if (tipo === 'p') { const [cx, cy] = meio(r); for (const e of [.82, .48]) { const q = r.map(([x, y]) => [cx + (x - cx) * e, cy + (y - cy) * e]); for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; risca(G, chao, a[0], a[1], b[0], b[1], .35, .25, [226, 196, 60]); } } }     // pista de treino pintada no pátio
     if (pausa()) { yield; t = performance.now(); }
   }
-  yield; fecha(G); G = new Obra(0, 0, 0, 0); yield* passarela(G, chao); yield; fecha(G); G = new Obra(0, 0, 0, 0); yield; t = performance.now();     // muros e veículos em malha própria (passo curto)
+  yield; fecha(G); G = new Obra(0, 0, 0, 0); yield* passarela(G, chao); G.inteira(); yield; fecha(G); G = new Obra(0, 0, 0, 0); yield; t = performance.now();     // muros e veículos em malha própria (passo curto)
   for (const [est, pts] of MUROS) for (let i = 1; i < pts.length; i++) { cerca(G, chao, pts[i - 1], pts[i], est); if (pausa()) { yield; t = performance.now(); } }
   const CORES = [[230, 232, 234], [178, 182, 188], [52, 54, 60], [150, 40, 36], [44, 74, 128], [236, 236, 232]];
   for (let i = 0; i < CARROS.length; i++) { const [x, y, g] = CARROS[i]; if (naPista(x, y, .7)) continue; auto(G, x, y, g * Math.PI / 180, chao(x, y) + .12, CORES[(i * 5 + 1) % 6]); if (pausa()) { yield; t = performance.now(); } }

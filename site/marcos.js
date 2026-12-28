@@ -46,6 +46,7 @@ export class Obra {
   }
   frio() { for (let i = 3; i < this.k.length; i += 4) if (this.k[i] === VIDRO) this.k[i] += 128; return this; }   // vidro que não é de parede de prédio: não acende de noite (noite.js)
   junta(o) { for (const k of ['p', 'n', 'k']) for (const v of o[k]) this[k].push(v); }
+  inteira() { for (let i = 3; i < this.n.length; i += 4) this.n[i] = 1; }      // ponte, cabo e treliça são só peça fina: o que já está na obra não some de longe (4º byte da normal, livre)
   par(x, y, ux, uy) { return new Parede(this, x, y, ux, uy); }
   faces(x0, x1, y0, y1) { return [[this.par(x0, y1, 0, -1), y1 - y0], [this.par(x0, y0, 1, 0), x1 - x0], [this.par(x1, y0, 0, 1), y1 - y0], [this.par(x1, y1, -1, 0), x1 - x0]]; }   // frente, direita, fundo, esquerda
   malha(mat, afina) {
@@ -59,7 +60,7 @@ export class Obra {
     for (let t = 0, i = 0; t < nt; t++, i += 9) {
       const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2], cx = bx - ax, cy = by - ay, cz = bz - az, x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
       const l2 = (x * x + y * y + z * z) / (Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, cx * cx + cy * cy + cz * cz) || 1);      // altura do triângulo sobre o lado maior, ao quadrado
-      let f = 0; if ((k[t * 12 + 3] & 127) !== GRAMA) while (f < LARGURAS.length && l2 < LARGURAS[f] * LARGURAS[f]) f++; faixa[t] = f; fim[f]++;
+      let f = 0; if ((k[t * 12 + 3] & 127) !== GRAMA && !n[t * 12 + 3]) while (f < LARGURAS.length && l2 < LARGURAS[f] * LARGURAS[f]) f++; faixa[t] = f; fim[f]++;
     }
     for (let f = 1; f < fim.length; f++) fim[f] += fim[f - 1];
     const P = new Float32Array(p.length), N = new Int8Array(n.length), K = new Uint8Array(k.length), vai = [0, ...fim];

@@ -423,7 +423,7 @@ function antena(G, chao, x, y) {
     barra([ax * r0, ay * r0, h], [ax * r1, ay * r1, h + 3], .09, c(h)); barra([ax * r0, ay * r0, h], [bx * r1, by * r1, h + 3], .045, c(h)); barra([ax * r1, ay * r1, h + 3], [bx * r1, by * r1, h + 3], .045, c(h));
   }
   for (const h of [H - 5, H - 1.5]) for (const [ax, ay] of Q) O.caixa(ax * 1.05 - .16, ax * 1.05 + .16, ay * 1.05 - .16, ay * 1.05 + .16, h, h + 1.9, [214, 216, 218]);
-  O.tronco(0, 0, .06, .03, H, H + 3, 5, [180, 40, 30]); G.junta(O);
+  O.tronco(0, 0, .06, .03, H, H + 3, 5, [180, 40, 30]); O.inteira(); G.junta(O);
 }
 // depósito de recicláveis: fardos brancos, contêiner, cobertura sobre esteios e empilhadeira
 function deposito(G, chao) {
