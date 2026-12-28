@@ -4,7 +4,7 @@
 // poças no chão vêm de uma textura em volta da câmera. Este módulo não toca na página ao ser importado (zonas.mjs roda no node).
 import * as THREE from './vendor/three.min.js';
 import { lampadas as fixas } from './lampadas.js';
-import { lugares, AREAS } from './luzes_lugares.js';
+import { lugares, AREAS, COBERTOS } from './luzes_lugares.js';
 
 const vazia = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); vazia.needsUpdate = true;
 export const uNoite = { uNoite: { value: 0 }, uJanelas: { value: 0 }, uPocas: { value: vazia }, uPocasR: { value: new THREE.Vector3(0, 0, 1) } };
@@ -111,10 +111,11 @@ export function extraNoite(chave, luz, pos) {
 
 // ---------- pontos de luz ----------
 function matPontos(u, extra) {
-  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uAlt: u.uAlt, uForca: u.uForca, uPerto: { value: new THREE.Vector2(...extra.perto || [0, 0]) }, uTam: { value: new THREE.Vector2(...extra.tam) } },
-    vertexShader: `attribute vec3 aCor; attribute float aTam; uniform float uAlt, uForca; uniform vec2 uPerto, uTam; varying vec3 vC;
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uAlt: u.uAlt, uForca: u.uForca, uPerto: { value: new THREE.Vector2(...extra.perto || [0, 0]) }, uSome: { value: new THREE.Vector2(...extra.some || [0, 0]) }, uTam: { value: new THREE.Vector2(...extra.tam) } },
+    vertexShader: `attribute vec3 aCor; attribute float aTam; uniform float uAlt, uForca; uniform vec2 uPerto, uSome, uTam; varying vec3 vC;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; float d = max(-mv.z, 1.), px = aTam * projectionMatrix[1][1] * uAlt * .5 / d;
         float a = uForca * exp(-d * 1.3e-4) * clamp(px / uTam.x, .45, 1.); if (uPerto.y > 0.) a *= smoothstep(uPerto.x, uPerto.y, d);
+        if (uSome.y > 0.) a *= 1. - smoothstep(uSome.x, uSome.y, d);
         vC = aCor * a; gl_PointSize = clamp(px, uTam.x, uTam.y); }`,
     fragmentShader: `varying vec3 vC; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(vC * (exp(-r * 9.) + .28 * (1. - r) * (1. - r)), 1.); }` });
 }
@@ -163,7 +164,12 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
   const lampadas = [];                  // [x, y, z] de todas as que valem agora
   // os lugares sem cadastro (luzes_lugares.js): mastros finos num desenho só, que de dia não existe
   const extra = lugares(chao), comMastro = [...extra.postes, ...extra.refletores];
-  const mastros = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .11, 1, 5, 1, true).translate(0, -.5, 0), new THREE.MeshBasicMaterial({ color: 0x1b1e26 }), comMastro.length);
+  const escuro = new THREE.MeshBasicMaterial({ color: 0x1b1e26 });
+  // de longe o mastro engrossa para não sumir antes da cabeça; o do refletor some junto com ela (cabeça solta no ar não)
+  escuro.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float d = distance((modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz, cameraPosition); transformed.xz *= clamp(d / 110., 1., 3.); if (instanceMatrix[1][1] > 7. && d > 320.) transformed = vec3(0.); }'); };
+  const mastros = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .11, 1, 5, 1, true).translate(0, -.5, 0), escuro, comMastro.length);
+  const dosRefletores = pontos(extra.refletores.length, matPontos(u, { tam: [2, 56], some: [230, 320] })); cena.add(dosRefletores.m);
+  { for (const [x, y, z] of extra.refletores) dosRefletores.poe(x, y, z, LED, 3.6); dosRefletores.fecha(); }
   { const m = new THREE.Matrix4(); comMastro.forEach(([x, y, z, h], i) => mastros.setMatrixAt(i, m.makeScale(1, h, 1).setPosition(x, z, -y))); mastros.visible = false; mastros.computeBoundingSphere(); cena.add(mastros); }
   function junta() {
     lampadas.length = 0; for (const f of fixas) lampadas.push(f);
@@ -171,20 +177,21 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
       const x = a[k] * 2.02 + a[k + 4] * 6.84 + a[k + 12], y = a[k + 1] * 2.02 + a[k + 5] * 6.84 + a[k + 13], z = a[k + 2] * 2.02 + a[k + 6] * 6.84 + a[k + 14]; if (a[k + 5]) lampadas.push([x, -z, y]); } }
     cabecas.zera();      // as ilustrativas primeiro: as demais podem passar do limite
     for (const [x, y, z] of extra.soltas) cabecas.poe(x, y, z, SODIO, 1.4);
-    for (const [x, y, z] of extra.refletores) cabecas.poe(x, y, z, LED, 3.6);
     for (const [x, y, z] of extra.postes) cabecas.poe(x, y, z, SODIO, 1.7);
     for (const [x, y, z] of extra.acesas) cabecas.poe(x, y, z - .12, SODIO, 2.1);
     for (const [x, y, z] of lampadas) cabecas.poe(x, y, z - .12, SODIO, 2.1);
-    cabecas.fecha(); for (const [x, y, z] of [...extra.postes, ...extra.acesas]) lampadas.push([x, y, z]);
+    cabecas.fecha(); for (const [x, y, z, , forca] of extra.postes) lampadas.push([x, y, z, forca]); for (const q of extra.acesas) lampadas.push(q);
   }
   function pinta() {
     ox = cam.position.x - LADO / 2; oz = cam.position.z - LADO / 2; const k = PX / LADO, r = 11 * k;
     g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, PX, PX); g.globalCompositeOperation = 'lighten';      // postes juntos não somam e onde são muitos cada um rende menos: a praça estourava
     const casa = ([x, y]) => Math.floor(x / 12) * 4096 + Math.floor(y / 12), juntos = new Map(); for (const l of lampadas) juntos.set(casa(l), (juntos.get(casa(l)) || 0) + 1);
-    for (const l of lampadas) { const [x, y, z] = l, px = (x - ox) * k, py = (-y - oz) * k; g.globalAlpha = Math.max(.45, 1 / (.55 + .45 * juntos.get(casa(l)))); if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(z - chao(x, y) > 11 ? alta : bola, px - r, py - r, 2 * r, 2 * r); }
+    for (const l of lampadas) { const [x, y, z] = l, px = (x - ox) * k, py = (-y - oz) * k; g.globalAlpha = (l[3] || 1) * Math.max(.45, 1 / (.55 + .45 * juntos.get(casa(l)))); if (px > r && py > r && px < PX - r && py < PX - r) g.drawImage(z - chao(x, y) > 11 ? alta : bola, px - r, py - r, 2 * r, 2 * r); }
     g.globalAlpha = 1; g.lineJoin = 'round';        // áreas de refletor, só no canal b, com a borda em três degraus
     for (const [f, p] of AREAS) { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo((p[i] - ox) * k, (-p[i + 1] - oz) * k); g.closePath();
       for (const [larg, v] of [[18, .3], [9, .65], [0, 1]]) { const cor = `rgb(0,0,${Math.round(255 * f * v)})`; if (larg) { g.strokeStyle = cor; g.lineWidth = larg * k; g.stroke(); } else { g.fillStyle = cor; g.fill(); } } }
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ff0';        // coberturas dentro das áreas: tira só o canal b
+    for (const p of COBERTOS) { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo((p[i] - ox) * k, (-p[i + 1] - oz) * k); g.closePath(); g.fill(); }
     tx.needsUpdate = true; uNoite.uPocasR.value.set(ox, oz, 1 / LADO);
   }
   function postesNovos() {
@@ -208,7 +215,7 @@ export function criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes, al
     for (const [o, dia, rosa, nt] of forca) o.intensity = mistura(t, dia, rosa, nt);
     sol.shadow.intensity = 1 - suave(t / .8); render.shadowMap.autoUpdate = t < 1;
     u.uForca.value = suave((t - .5) / .45);
-    cabecas.m.visible = longe.m.visible = torres.m.visible = doDrone.m.visible = mastros.visible = t > .5;
+    cabecas.m.visible = longe.m.visible = torres.m.visible = doDrone.m.visible = mastros.visible = dosRefletores.m.visible = t > .5;
   }
   function troca(vai = !noite) {
     noite = vai; botao.textContent = noite ? 'Dia' : 'Noite'; botao.setAttribute('aria-label', noite ? 'Dia: voltar para o dia' : 'Noite: mudar para a noite');

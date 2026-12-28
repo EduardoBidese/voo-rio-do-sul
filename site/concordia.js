@@ -426,8 +426,16 @@ function* gente(cena, chao, zp, zi) {
   return { passo(dt, x, y) { const d = Math.hypot(x - 1060, y + 390); R.visible = B.visible = d < 500; if (d > 150) return; t += dt; poe(); } };
 }
 
+// o saibro entra no modo noite (noite.js, pelo remendo); a névoa do remendo só vale de noite, para o dia ficar como era
+function acende(m, remendo) {
+  remendo(m, 'quadras-fosco', {}, { fCor: '#include <map_fragment>' });
+  const antes = m.onBeforeCompile, id = m.customProgramCacheKey() + '|saibro';
+  m.onBeforeCompile = s => { antes(s); s.fragmentShader = s.fragmentShader.replace('gl_FragColor.rgb = nevoa(gl_FragColor.rgb, vWP);', 'if (uNoite > 0.) gl_FragColor.rgb = nevoa(gl_FragColor.rgb, vWP);'); };
+  m.customProgramCacheKey = () => id;
+}
+
 export function* vidaConcordia({ cena, chao, remendo, toque }) {   // piso, água, letreiros e pessoas
-  const t0 = performance.now(), a = agua(chao, remendo); yield; cena.add(yield* piso(chao, toque)); yield; cena.add(a.m, yield* letreiros(chao)); yield; const v = yield* gente(cena, chao, a.zp, a.zi);
+  const t0 = performance.now(), a = agua(chao, remendo); yield; const p = yield* piso(chao, toque); acende(p.material, remendo); cena.add(p); yield; cena.add(a.m, yield* letreiros(chao)); yield; const v = yield* gente(cena, chao, a.zp, a.zi);
   if (window.concordia3d) { window.concordia3d.msVida = Math.round(performance.now() - t0); window.concordia3d.malhas += 5; }
   return v;
 }
