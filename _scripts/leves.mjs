@@ -160,6 +160,33 @@ function juntaFaces(F) {
   return saida;
 }
 
+// superfícies coladas (muro de arrimo a 2 cm da parede, laje sob laje): com a posição em 5 cm as duas caem no mesmo plano e cintilam de longe.
+// A da frente vai para 12 cm à frente da de trás, na ordem em que a completa as empilha; a toda escondida atrás de outra sai do arquivo.
+const FOLGA = .12;
+function descola(l) {
+  const G = l.map((p, i) => { const { n, area } = medidas(p.w); return { p, i, n, area, off: 0, cor: p.f ? 'f' + p.f.tom + '/' + p.f.est + '/' + p.f.an : p.cor.join() + '/' + (p.estilo || p.m) }; }).filter(g => g.area >= .3).sort((a, b) => b.area - a.area || a.i - b.i), cel = new Map(), sai = new Set(), pares = [];
+  const area2 = P => { let s = 0; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; s += a[0] * b[1] - a[1] * b[0]; }); return s / 2; }, lado = (a, b, q) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+  const corta = (P, a, b) => P.flatMap((p, i) => { const q = P[(i + 1) % P.length], s = lado(a, b, p), t = lado(a, b, q), k = s / (s - t), r = s >= 0 ? [p] : []; if (s * t < 0) r.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); return r; });
+  for (const g of G) {
+    const xs = g.p.w.map(q => q[0]), zs = g.p.w.map(q => q[2]), viz = new Set(), ks = [];
+    for (let i = Math.floor((Math.min(...xs) - .2) / 8); i <= Math.floor((Math.max(...xs) + .2) / 8); i++) for (let j = Math.floor((Math.min(...zs) - .2) / 8); j <= Math.floor((Math.max(...zs) + .2) / 8); j++) { const k = i + ',' + j; ks.push(k); for (const a of cel.get(k) || []) viz.add(a); }
+    for (const a of [...viz].sort((a, b) => a.i - b.i)) {
+      if (a.cor === g.cor || ponto(a.n, g.n) < .998) continue;
+      const D = g.p.w.map(q => ponto(sub(q, a.p.w[0]), a.n)), d = D.reduce((s, v) => s + v, 0) / D.length; if (Math.max(...D) - Math.min(...D) > .06 || Math.abs(d) > FOLGA - .02) continue;
+      const r = Math.abs(a.n[1]) > .9 ? [1, 0, 0] : [0, 1, 0], c = ponto(r, a.n), u0 = r.map((v, i) => v - a.n[i] * c), m = Math.hypot(...u0), u = u0.map(v => v / m), v = [a.n[1] * u[2] - a.n[2] * u[1], a.n[2] * u[0] - a.n[0] * u[2], a.n[0] * u[1] - a.n[1] * u[0]];
+      const plano = w => { const P = w.map(q => [ponto(q, u), ponto(q, v)]); return area2(P) < 0 ? P.reverse() : P; }, A = plano(a.p.w), convexa = A.every((q, i) => lado(q, A[(i + 1) % A.length], A[(i + 2) % A.length]) > -1e-3);
+      let P = plano(g.p.w); const cobre = Q => { let r = P; for (let i = 0; i < Q.length && r.length; i++) r = corta(r, Q[i], Q[(i + 1) % Q.length]); return r.length > 2 ? Math.abs(area2(r)) : 0; };
+      const s = convexa ? cobre(A) : A.slice(2).reduce((t, q, i) => { const T = [A[0], A[i + 1], q]; return t + (area2(T) > 0 ? cobre(T) : 0); }, 0); if (s < .2) continue;
+      if (d < -.004 && convexa && s > g.area * .98 && !(g.p.f?.est > 15)) { sai.add(g.p); break; }
+      pares.push(d < -.004 ? [g, a, -d] : [a, g, d]);      // [de trás, da frente, distância]
+    }
+    if (sai.has(g.p)) continue; for (const k of ks) (cel.get(k) || cel.set(k, []).get(k)).push(g);
+  }
+  for (let v = 0, mexeu = true; mexeu && v < 6; v++) { mexeu = false; for (const [t, f, d] of pares) { const o = Math.min(.45, t.off + FOLGA - d); if (!sai.has(t.p) && o > f.off + .001) { f.off = o; mexeu = true; } } }
+  let moveu = 0; for (const g of G) if (g.off && !sai.has(g.p)) { moveu++; const e = g.n.map(v => v * g.off), f = g.p.f; if (f) { f.ax += e[0]; f.bx += e[0]; f.az += e[2]; f.bz += e[2]; } else g.p.w = g.p.w.map(q => q.map((v, i) => v + e[i])); }
+  return [l.filter(p => !sai.has(p)), moveu, sai.size];
+}
+
 const drena = r => { if (typeof r?.next !== 'function') return r; for (;;) { const v = r.next(); if (v.done) return v.value; } };
 const sha = (...b) => { const h = createHash('sha1'); for (const x of b) h.update(x).update('|'); return h.digest('hex').slice(0, 16); };
 const familia = (n, v = new Map()) => { if (v.has(n)) return v; const b = readFileSync(new URL(n, site), 'utf8').replace(/\r\n/g, '\n'); v.set(n, b); for (const m of b.matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)) familia(m[1], v); return v; };
@@ -218,6 +245,7 @@ for (const z of validas) {
   const comoPol = f => ({ f, m: TINTA, w: [[f.ax, f.zb, f.az], [f.bx, f.zb, f.bz], [f.bx, f.zt, f.bz], [f.ax, f.zt, f.az]] }); todos = todos.concat(faces.map(comoPol));
   let corte = { alto: 2.3, area: 3, fino: .7, telhado: .8 }, l = todos.filter(p => fica(p, corte));
   while (tris(l) > ALVO && corte.area < 16) { corte = { alto: corte.alto, area: corte.area * 1.2, fino: corte.fino * 1.05, telhado: corte.telhado * 1.25 }; l = todos.filter(p => fica(p, corte)); }
+  let moveu, tapadas; [l, moveu, tapadas] = descola(l);
   // cobertura à mostra sem colisão da monta: leva a da vida
   const daVida = new Set(); for (const p of l) if (!p.f && medidas(p.w).n[1] > .35 && !cobre(firmes, p.w)) { const q = cobre(vidas, p.w); if (q) daVida.add(q); }
   for (const q of daVida) reg(q.r, q.zt, q.zb);
@@ -241,7 +269,7 @@ for (const z of validas) {
   writeFileSync(new URL(id + '.bin', pasta), gz);
   const cheio = obras.reduce((n, O) => n + O.p.length / 9, 0) + nf * 2;
   indice[id] = { h: hash, t: nt, b: gz.length };
-  console.log(id.padEnd(15), 'tri', Math.round(cheio), '->', nt, '| paredes com padrão', pol.filter(p => p.estilo).length, 'cegas', pol.filter(p => !p.estilo && p.m === TINTA && Math.abs(medidas(p.w).n[1]) < .2).length, 'vidraças', vidraca.length, 'estilos', T.length, sobra ? '(+' + sobra + ')' : '', '| faces', nf, '->', par.length, '| vértices', nv + par.length * 4, '| cru', cru.length, 'gzip', gz.length, '| colisão', colisao.length, '(da vida', daVida.size + ')', '| corte área', corte.area.toFixed(1), '|', Date.now() - t0, 'ms');
+  console.log(id.padEnd(15), 'tri', Math.round(cheio), '->', nt, '| paredes com padrão', pol.filter(p => p.estilo).length, 'cegas', pol.filter(p => !p.estilo && p.m === TINTA && Math.abs(medidas(p.w).n[1]) < .2).length, 'vidraças', vidraca.length, 'estilos', T.length, sobra ? '(+' + sobra + ')' : '', '| faces', nf, '->', par.length, '| vértices', nv + par.length * 4, '| cru', cru.length, 'gzip', gz.length, '| colisão', colisao.length, '(da vida', daVida.size + ')', '| corte área', corte.area.toFixed(1), '| descoladas', moveu, 'tapadas', tapadas, '|', Date.now() - t0, 'ms');
 }
 if (check) { console.log(velhas ? `${velhas} leve(s) desatualizada(s): rode node _scripts/leves.mjs` : 'leves em dia'); process.exit(velhas ? 1 : 0); }
 writeFileSync(arqIndice, JSON.stringify(Object.fromEntries(validas.filter(z => indice[z.id]).map(z => [z.id, indice[z.id]]))));

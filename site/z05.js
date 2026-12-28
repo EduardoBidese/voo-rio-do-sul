@@ -246,10 +246,14 @@ function patamar(f, base, p, livreDe, cor) {
   const cabe = (u0, u1, sai, folga) => { for (let i = 0; i <= 6; i++) { const u = u0 + (u1 - u0) * i / 6; for (const d of [.4, sai]) { const [x, y] = mundo(w, u, d); if (naPista(x, y, folga) || dentroDeAlgum(x, y, -1e9, p) || base - solo(u, d) < -.1) return false; } } return true; };
   const sai = [1.3, 1.1, .9].find(s => cabe(Math.max(0, c - 1.1), Math.min(L, c + 1.1), s, 1.6)), voa = !sai && h > 2.4 && cabe(Math.max(0, c - 1.1), Math.min(L, c + 1.1), .9, .1); if (!sai && !voa) return null;
   const s = sai || .9; let u0 = Math.max(.05, c - 1.1), u1 = Math.min(L - .05, c + 1.1), esc = null;
-  if (sai) for (const l of solo(L - .5, .6) < solo(.5, .6) ? [1, -1] : [-1, 1]) {      // degraus de 17 a 20 cm, descendo pelo lado mais baixo
+  if (sai) for (const [l, alem] of (solo(L - .5, .6) < solo(.5, .6) ? [1, -1] : [-1, 1]).flatMap((l, i, d) => i ? [[l, 1], [0, 0], [d[0], 2.4], [l, 2.4]] : [[l, 1]])) {      // de lado; se não couber, para a frente; por fim de lado, passando mais do canto      // degraus de 17 a 20 cm, descendo pelo lado mais baixo
+    if (!l) {      // para a frente, na largura da porta
+      const D = []; for (let k = 1; k <= 12; k++) { const z1 = base - k * .185, d = s + (k - 1) * .27, g = Math.min(solo(c - .65, d + .14), solo(c + .65, d + .14)); if (z1 < g + .03) break; D.push([d, d + .27, z1, g]); }
+      const q = D.at(-1)?.[1]; if (!q || D.length > 11 || D.at(-1)[2] - solo(c, q + .2) > .3 || !cabe(c - .75, c + .75, q + .4, 1.6) || !cabe(c - .75, c + .75, (s + q) / 2, 1.6)) continue; esc = { l, D }; break;
+    }
     const u = l > 0 ? u1 : u0; let k = 0, z = base, q = u; const D = [];
-    while (k++ < 26) { const z1 = base - k * .185, a = u + l * (k - 1) * .27, b = a + l * .27, g = Math.min(solo((a + b) / 2, .2), solo((a + b) / 2, s)); if (z1 < g + .03) break; D.push([Math.min(a, b), Math.max(a, b), z1, g]); q = b; z = z1; }
-    if (D.length > 24 || q < .05 || q > L + 1 || l < 0 && q - .3 < livreDe || z - solo(q + l * .3, s / 2) > .3 || !cabe(Math.min(u, q + l * .5), Math.max(u, q + l * .5), s, 1.6)) continue; esc = { l, D, q, u }; break;
+    while (k++ < 28) { const z1 = base - k * .185, a = u + l * (k - 1) * .27, b = a + l * .27, g = Math.min(solo((a + b) / 2, .2), solo((a + b) / 2, s)); if (z1 < g + .03) break; D.push([Math.min(a, b), Math.max(a, b), z1, g]); q = b; z = z1; }
+    if (D.length > (alem > 1 ? 27 : 24) || q < (alem > 1 ? -alem : .05) || q > L + alem || l < 0 && q - .3 < livreDe || z - solo(q + l * .3, s / 2) > .3 || !cabe(Math.min(u, q + l * .5), Math.max(u, q + l * .5), s, 1.6)) continue; esc = { l, D, q, u }; break;
   }
   // a laje segue até a outra ponta da fachada, enquanto couber (na 13141 pararia dentro do vizinho, que é da zona 01)
   if (esc?.l !== -1 && p.k !== 13141) for (let u = u0 - .5; u > .05; u -= .5) { if (!cabe(u, u0, s, sai ? 1.6 : .1)) break; u0 = u; } if (esc?.l !== 1) for (let u = u1 + .5; u < L - .05; u += .5) { if (!cabe(u1, u, s, sai ? 1.6 : .1)) break; u1 = u; }
@@ -258,8 +262,12 @@ function patamar(f, base, p, livreDe, cor) {
   w.caixa(u0, u1, cheio ? fundo : base - .16, topo, 0, s, cheio ? cor : PEDRA); if (cheio) w.caixa(u0, u1, base - .08, topo + .01, 0, s + .05, PEDRA); p.pisos.push([anel(u0, u1), topo + .9, cheio ? undefined : base - .16]); (p.semLeve ||= []).push([w, u0, u1, topo + 1]);
   if (!cheio) { const m = Math.max(1, Math.ceil((u1 - u0) / 3)); for (let i = 0; i <= m; i++) { const u = u0 + .12 + (u1 - u0 - .24) * i / m; if (sai) { if (u > L * .12 - .1 && u < livreDe) continue; w.caixa(u - .11, u + .11, solo(u, s) - .5, base - .14, s - .25, s - .03, cor); p.pisos.push([[[u - .11, s - .25], [u + .11, s - .25], [u + .11, s - .03], [u - .11, s - .03]].map(q => mundo(w, ...q)), base - .16]); } else w.caixa(u - .08, u + .08, base - .45, base - .14, 0, s * .8, cor); } }
   const corre = (a, b, d) => { for (let u = a + .06; u < b; u += .3) w.placa(u - .02, u + .02, topo, topo + .92, d, GRADE); w.caixa(a, b, topo + .88, topo + .95, d - .03, d + .03, GRADE); };
-  corre(u0, u1, s - .05); for (const [u, l] of [[u0, -1], [u1, 1]]) if (esc?.l !== l) { const a = l < 0 ? u + .02 : u - .06; w.caixa(a, a + .04, topo + .88, topo + .95, 0, s, GRADE); for (let d = .2; d < s; d += .3) w.caixa(a, a + .04, topo, topo + .9, d - .02, d + .02, GRADE); }
-  if (esc) {
+  if (esc && !esc.l) { corre(u0, c - .65, s - .05); corre(c + .65, u1, s - .05); } else corre(u0, u1, s - .05); for (const [u, l] of [[u0, -1], [u1, 1]]) if (esc?.l !== l) { const a = l < 0 ? u + .02 : u - .06; w.caixa(a, a + .04, topo + .88, topo + .95, 0, s, GRADE); for (let d = .2; d < s; d += .3) w.caixa(a, a + .04, topo, topo + .9, d - .02, d + .02, GRADE); }
+  if (esc && !esc.l) {
+    const D = esc.D, f = D.at(-1)[1], z0 = D.at(-1)[2]; for (const [a, b, z1, g] of D) w.caixa(c - .65, c + .65, g - .4, z1, a, b, PEDRA);
+    for (const e of [-.62, .62]) { for (const m of [0, .04]) { const t = topo + .88 + m; w.o.pol([[c + e - .02, t, s], [c + e + .02, t, s], [c + e + .02, z0 + .86 + m, f], [c + e - .02, z0 + .86 + m, f]].map(q => w.p(q[0], q[1], q[2])), GRADE); } for (const m of [-.02, .02]) for (const v of [1, -1]) { const P = [[s, topo + .88], [f, z0 + .86], [f, z0 + .9], [s, topo + .92]].map(q => w.p(c + e + m, q[1], q[0])); w.o.pol(v > 0 ? P : P.reverse(), GRADE); } for (let i = 0; i < D.length; i += 2) { const [a, , z1] = D[i]; w.caixa(c + e - .02, c + e + .02, z1, z1 + .98, a + .11, a + .15, GRADE); } }
+    for (let i = 0; i < D.length; i += 3) { const Q = D.slice(i, i + 3); p.pisos.push([[[c - .65, Q[0][0]], [c + .65, Q[0][0]], [c + .65, Q.at(-1)[1]], [c - .65, Q.at(-1)[1]]].map(q => mundo(w, ...q)), Q[0][2] + .9]); }
+  } else if (esc) {
     for (const [a, b, z1, g] of esc.D) w.caixa(a, b, g - .4, z1, 0, s, PEDRA);
     p.semLeve.push([w, Math.min(esc.u, esc.q), Math.max(esc.u, esc.q), topo + 1]);
     const z0 = esc.D.at(-1)?.[2] ?? base; if (esc.D.length) { w.barra(esc.u, topo + .92, esc.q, z0 + .9, .06, s - .08, s - .03, GRADE); for (let i = 0; i < esc.D.length; i += 2) { const [a, b, z1] = esc.D[i]; w.caixa((a + b) / 2 - .02, (a + b) / 2 + .02, z1, z1 + 1, s - .07, s - .04, GRADE); }

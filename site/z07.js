@@ -403,8 +403,8 @@ function* cenario(G, chao, rn) {
   piso(G, chao, [[1313, -757], [1317, -748], [1327, -744], [1336, -747], [1334, -757], [1322, -760]], [168, 156, 140], PISO, .09);
   for (const [x, y, a] of [[1340.5, -779.5, .5], [1324, -757, 1.4], [1330, -752, 2.6]]) if (!naPista(x, y, 1) && !ocupado(x, y)) { const O = new Obra(x, y, a, chao(x, y)); O.caixa(-.9, .9, -.22, .22, .4, .5, MADV); O.caixa(-.9, .9, .18, .26, .6, .95, MADV); for (const s of [-.75, .75]) O.caixa(s - .06, s + .06, -.2, .2, -.1, .4, ESC); G.junta(O); }
   for (const [x, y, c] of [[1320, -752.5, [222, 176, 40]], [1322.5, -751, [40, 80, 170]], [1319, -755, [222, 176, 40]], [1323, -754.5, [40, 80, 170]]]) if (!naPista(x, y, 1) && !ocupado(x, y)) { const O = new Obra(x, y, x * 3, chao(x, y)); O.caixa(-.06, .06, -.06, .06, -.1, 1.5, c); O.caixa(-.7, .7, -.05, .05, 1.1, 1.2, c); O.caixa(-.75, -.55, -.3, .3, .35, .45, c); O.caixa(.55, .75, -.3, .3, .35, .45, c); G.junta(O); }
-  // lote elevado atrás do muro branco da Rua Monte Castelo: gramado em cima e escada até a casa
-  { const z = chao(1323.6, -815) + 1.75; G.pol([[1316.2, -812.4, z], [1323.4, -811.5, z], [1323.1, -819.3, z], [1316.2, -819.6, z]], [96, 124, 62], GRAMA);
+  // lote elevado atrás do muro branco da Rua Monte Castelo: gramado em cima, na soleira da casa 276, e escada até ele
+  { const z = chao(1315.73, -817.75) + .56; G.pol([[1315, -812.4, z], [1323.4, -811.5, z], [1323.1, -819.3, z], [1315.5, -819.6, z], [1314.97, -813.2, z]], [96, 124, 62], GRAMA);
     const z0 = chao(1324, -820.3) - .1; for (let i = 0; i < 8; i++) { const x = 1323.6 - i * .55; if (!naPista(x, -820.4, .9)) { const O = new Obra(x, -820.4, 0, z0); O.caixa(-.28, .28, -.8, .8, -.6, (i + 1) * (z - z0) / 8, CONC); G.junta(O); } } }
   yield; t = performance.now();
   for (const [est, pts] of MUROS) for (let i = 1; i < pts.length; i++) { cerca(G, chao, pts[i - 1], pts[i], est); if (pausa()) { yield; t = performance.now(); } }
