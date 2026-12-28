@@ -293,26 +293,14 @@ const pesoGenerico = () => { const n = {}; for (const Qd of quadras) for (const 
 const meio = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
 const pertoDeRua = (r, d) => { const P = r.flatMap((p, i) => { const c = r[(i + 1) % r.length]; return [p, [(p[0] + c[0]) / 2, (p[1] + c[1]) / 2]]; }), [cx, cy] = meio(r), g = d + Math.max(...r.map(p => Math.hypot(p[0] - cx, p[1] - cy)));   // do contorno ao eixo da rua
   return ruas.some(({ b, l }) => cx > b[0] - g && cx < b[2] + g && cy > b[1] - g && cy < b[3] + g && l.some(q => { for (let i = 0; i + 3 < q.length; i += 2) { const ax = q[i], ay = q[i + 1], bx = q[i + 2] - ax, by = q[i + 3] - ay; if (P.some(([x, y]) => { const t = clamp(((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1), 0, 1); return Math.hypot(x - ax - bx * t, y - ay - by * t) < d; })) return true; } return false; })); };
-// Frente dos genéricos: a parede de cada um que dá para a rua sai pronta de _scripts/frentes.mjs (dados/frentes.bin; os códigos estão lá). Aqui ela vira o recado `cod` do
-// sombreador, nos bits 4, 64 e 128 do estilo (as paredes das zonas não os usam): 0 nada; 1 a 4 porta no vão de resto cod - 1 na divisão por 4; 5 galpão todo de chapa; 6 idem,
-// com portão no vão de resto 0; 7 parede sem rua. Garagem no embasamento só com 0
+// Frente dos genéricos (dados/frentes.bin, feito por _scripts/frentes.mjs): um byte por parede. Bits 3 e 4: 1 e 2 dá para a rua, 3 porta de casa de fundos, 0 nada. Bits 0 a 2: o recado
+// `cod` do sombreador, que vai nos bits 4, 64 e 128 do estilo (as paredes das zonas não os usam): 0 nada; 1 a 4 porta no vão de resto cod - 1 na divisão por 4; 5 galpão todo de
+// chapa; 6 idem, com portão no vão de resto 0; 7 parede sem rua. Garagem no embasamento só com 0
 const COD = [0, 4, 64, 68, 128, 132, 192, 196];
-const INDUSTRIAIS = [[-3368.8, -3890.3]];      // estrutura de pátio industrial, alta e pequena: galpão de chapa, não prédio
-const resto = v => v - Math.floor(v), sorteio = (x, y) => { let a = resto(x * .1031), b = resto(y * .1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return resto((a + b) * c); };      // o h21 do sombreador
 function leFrentes(f, px, py) {
   let h = px.length; for (let i = 0; i < px.length; i++) h = Math.imul(h ^ px[i] ^ py[i] << 16, 16777619) ^ h >>> 15;
   if (f && f.length === px.length + 8 && new DataView(f.buffer, f.byteOffset).getUint32(0, true) === h >>> 0) return f.subarray(8);
   console.warn('dados/frentes.bin desatualizado: rode node _scripts/frentes.mjs'); return null;
-}
-/** a parede (vãos v0 a v0 + nb, chão de sa a sc em 1/32 de andar) já mostra porta com o sorteio do sombreador? Senão, o vão em que cabe uma: [vão ou -1, folga]; de 2 para
- *  cima, o chão está longe do piso e a porta é desenhada à parte, da altura do chão */
-function portaNaFrente(v0, nb, sa, sc, est, ter, emb, tom, na, fundos) {
-  let vao = -1, folga = 9; for (let j = 0; j < nb; j++) {
-    const base = (sa + (sc - sa) * (j + .5) / nb) / 32, s = base + .04, x = v0 + j + tom * 3; let d = Math.abs(base) + Math.abs((j + .5) / nb - .5) * .02;
-    if (emb && s < -.2) { if (!fundos && base * -3 >= 2.6 && tom * .271 % 1 < .35 && sorteio(x, 5) < .3) return null; }
-    else if (s <= .3) { const linha = ter ? 4 : est; if (linha === 4 || linha === 2) { const c = Math.floor(sorteio(x, linha * 7 + (est === 3 ? 0 : tom)) * 4); if (c === 1 || linha === 4 && c === 3) return null; } }
-    if (s < -.2 || s >= .3) d = base + .72 > na ? 9 : d + 2; if (d < folga) { folga = d; vao = v0 + j; } }
-  return [vao, folga];
 }
 function montaPredios(b, frentes) {
   const [N, T] = new Uint32Array(b.slice(0, 8).buffer); let o = 8; const u8 = n => { const a = b.subarray(o, o + n); o += n; return a; }; const u16 = n => { const a = planos(b, o, 1, n); o += 2 * n; return a; };
@@ -349,21 +337,16 @@ function montaPredios(b, frentes) {
       if (k >= N0 && h > 3) { let alto = -1e9; r.forEach((p, i) => { const c = r[(i + 1) % m]; for (let t = 0; t < 1; t += .25) alto = Math.max(alto, chao(p[0] + (c[0] - p[0]) * t, p[1] + (c[1] - p[1]) * t)); }); if (Math.abs(zt - alto - 1.8) < .06) h = 3; }   // telhado erguido pelo predios_faltam.py: casa térrea
       if (Ht - h >= 2.2 && h < 12) { piso = Ht - h; na = Math.max(1, Math.round(h / fh_)); fa = Math.max(1.8, h / na); emb = 16; if (na < 2 && ar <= 220) ter = 0; if (est === 1 && uni < 0) est = 0; }
       if (k >= N0 && na === 1 && !ter && fa > 4) fa = Math.max(3.2, fa * .75); }   // térrea de pé-direito alto: janela de altura comum e uma faixa lisa de parede acima dela
-    const chapa = k >= N0 && INDUSTRIAIS.some(p => dentro(r, p[0], p[1])); if (chapa) { est = 3; ter = 0; na = 2; fa = (Ht - piso) / 2; }
+    const c0 = fren ? fren[ini[k]] & 7 : 0, chapa = c0 === 5 || c0 === 6; if (chapa) { est = 3; ter = 0; na = 2; fa = (Ht - piso) / 2; }      // estrutura de pátio industrial, alta e pequena: galpão de chapa
     // retângulo envolvente (para telhado de duas ou quatro águas)
     let ret = null; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < .5) continue; const u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; let p0 = 1e9, p1 = -1e9, q0 = 1e9, q1 = -1e9; for (const p of r) { const s = p[0] * u[0] + p[1] * u[1], t = -p[0] * u[1] + p[1] * u[0]; p0 = Math.min(p0, s); p1 = Math.max(p1, s); q0 = Math.min(q0, t); q1 = Math.max(q1, t); } const A = (p1 - p0) * (q1 - q0); if (!ret || A < ret.A) ret = { A, u, w: [-u[1], u[0]], p0, p1, q0, q1 }; }
     if (!ret) continue; if (ret.p1 - ret.p0 < ret.q1 - ret.q0) { const { u, w, p0, p1, q0, q1 } = ret; ret = { A: ret.A, u: w, w: [-u[0], -u[1]], p0: q0, p1: q1, q0: -p1, q1: -p0 }; }
     const larg = ret.q1 - ret.q0, comp = ret.p1 - ret.p0, aguas = tel === 1 && Ht < 12 && ar / ret.A > .7 && larg < 26, telha = teto > 0 && teto < 4, mureta = !aguas && !telha && tel !== 2 && ar > 30 && Ht > 3.2 ? .55 : 0;
     const topoT = teto ? [0, 3, 7, 5, 2, 1][teto] : ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
-    // paredes: garagem, portão e vitrine (o térreo `ter`) só na da rua; uma porta garantida na principal ou, se o terreno não deixa, na outra que dá para a rua
-    let bay = 0; const faces = []; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), [sa, sc] = l < 1.6 ? [0, 0] : soloNaFace(chao, a, c, nx, ny, z0 + piso, fa);
-      faces.push({ a, c, l, nx, ny, nb, sa, sc, bay, f: fren ? fren[ini[k] + (vira ? (2 * m - 2 - i) % m : i)] : 1, cod: 0 }); bay += nb; }
-    if (fren) { let alvo = null, falta = true; for (const q of faces) { if (q.f !== 1 && q.f !== 2) q.cod = 7; if (chapa) q.cod = 5; }
-      if (chapa) { alvo = faces.find(q => q.f > 1); if (alvo) { alvo.cod = 6; let v = 4; for (const q of faces) if (q !== alvo) { q.bay = v; v += q.nb; } alvo.bay = v + 3 - ((v + 3 + (alvo.nb >> 1)) & 3); } }
-      else { for (const q of faces) if (q.f && falta && q.l >= 1.6) { const p = portaNaFrente(q.bay, q.nb, q.sa, q.sc, est, q.f < 3 && ter, emb, tom, na, q.f === 3); if (!p) falta = false; else if (p[0] >= 0) { const n = p[1] + (q.f === 1 ? .5 : 0) + (q.l < 2.4 ? 1 : 0); if (!alvo || n < alvo.n) alvo = { q, n, v: p[0] }; } }
-        if (falta && alvo) alvo.q.cod = 1 + (alvo.v & 3); for (const q of faces) if (q.f === 3 && !q.cod) q.cod = 7; } }
-    for (const { a, c, l, nx, ny, nb, sa, sc, bay, f, cod } of faces) { const inf = [0, est | (f === 1 || f === 2 ? ter : 0) | emb | COD[cod], tom, na], v0 = -piso / fa, v1 = (Ht - piso + mureta) / fa, U = l < 1.6 ? .02 : nb;
-      quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf, sa), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf, sc), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf, sc), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf, sa)); }
+    // garagem, portão e vitrine (o térreo `ter`) só na parede da rua
+    const inf = [0, 0, tom, na]; let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -piso / fa, v1 = (Ht - piso + mureta) / fa; const U = l < 1.6 ? .02 : nb, [sa, sc] = l < 1.6 ? [0, 0] : soloNaFace(chao, a, c, nx, ny, z0 + piso, fa);
+      const F = fren ? fren[ini[k] + (vira ? (2 * m - 2 - i) % m : i)] : 8; inf[1] = est | (F + 8 & 16 ? ter : 0) | emb | COD[F & 7]; if (chapa) bay = bay + 3 - ((bay + 3 + ((F & 7) === 6 ? nb >> 1 : 0)) & 3);
+      quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf, sa), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf, sc), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf, sc), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf, sa)); bay += nb; }
     // telhado pintado: rumo da queda no byte 3; na tampa plana, também a largura de cada par de águas (byte 1) e a posição no telhado (aUV), para o sombreador desenhar a queda
     const rumo = Math.round(Math.atan2(ret.w[1], ret.w[0]) / 6.283185 * 256) & 255, vaos = Math.max(1, Math.round(larg / 24)), queda = telha && !aguas && larg > 3 && ar / ret.A > .6, it = [topoT, 0, tom, rumo], itp = queda ? [topoT, Math.min(255, Math.round(larg / vaos * 4)), tom, rumo] : it;
     const tri = m === 3 ? [[0, 1, 2]] : THREE.ShapeUtils.triangulateShape(r.map(p => new THREE.Vector2(p[0], p[1])), []); const vt = r.map(p => queda ? vert(p[0], p[1], zt, 0, 0, 1, (p[1] * ret.w[1] + p[0] * ret.w[0] - ret.q0) / larg * vaos, p[0] * ret.u[0] + p[1] * ret.u[1] - ret.p0 + 1 + 1000 * Math.round(comp), itp) : vert(p[0], p[1], zt, 0, 0, 1, 0, 0, it)); for (const t of tri) G.x.push(vt[t[0]], vt[t[1]], vt[t[2]]);

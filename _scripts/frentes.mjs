@@ -1,11 +1,12 @@
 // Para onde cada prédio genérico dá frente: grava site/dados/frentes.bin, que o montaPredios (app.js) lê para pôr garagem, portão e vitrine só na parede da rua.
-//   node _scripts/frentes.mjs            grava
-//   node _scripts/frentes.mjs --check    não grava; sai com 1 se o arquivo estiver velho
-// Rodar de novo sempre que mudar dados/predios.bin ou a malha de ruas (exportar.py malha). Sem isso o app avisa no console e volta ao sorteio sem rua.
+//   node _scripts/frentes.mjs                      grava (abre o site uma vez no Chrome: a porta depende do terreno, do estilo e dos vãos que o app dá a cada parede)
+//   node _scripts/frentes.mjs --check              não grava nem abre navegador; sai com 1 se os contornos ou as frentes mudaram
+//   node _scripts/frentes.mjs --check --portas     confere também o vão da porta, no Chrome
+// Rodar de novo sempre que mudar dados/predios.bin, o relevo, a malha de ruas (exportar.py malha) ou o sorteio do montaPredios. Contorno mudado, o app avisa no console e volta ao sorteio sem rua.
 // Parede de rua: olha para uma pista a até ALCANCE metros do meio-fio, sem outro prédio no caminho. Vale a rua mais próxima e, na esquina, também a outra (FOLGA).
 // Estacionamento, acesso interno e estrada de terra só contam quando não há rua. Sem parede de rua é casa de fundos: marca só a que mais se volta para a rua mais próxima.
-// Formato (gzip): resumo dos contornos u32 (resumoPredios), T u32, T bytes na ordem dos vértices do predios.bin; o byte é o da parede que sai do vértice:
-// 0 fundo ou lado, 1 rua, 2 rua principal, 3 parede da porta de uma casa de fundos.
+// Formato (gzip): resumo dos contornos u32 (resumoPredios), T u32, T bytes na ordem dos vértices do predios.bin; o byte é o da parede que sai do vértice.
+// Bits 3 e 4: 0 fundo ou lado, 1 rua, 2 rua principal, 3 parede da porta de uma casa de fundos. Bits 0 a 2: o `cod` do sombreador, descrito no app.js.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { gunzipSync, gzipSync } from 'node:zlib';
 const DADOS = new URL('../site/dados/', import.meta.url), ALCANCE = 30, ALCANCE_GALPAO = 70, FOLGA = 6, LONGE = 150;
 export function planos(b, o, n) { const a = new Uint16Array(n); for (let i = 0, v = 0; i < n; i++) a[i] = v = (v + ((b[o + i] << 8) | b[o + n + i])) & 65535; return a; }
@@ -47,10 +48,47 @@ export function frentes({ N, T, P, ini }, ruas) {
     if (!l.length) l = olha(LONGE); const v = l.sort((a, b) => a.sec - b.sec || a.d - b.d + (a.f.l < 2.4) * 20 - (b.f.l < 2.4) * 20)[0], f = v?.f || faces.reduce((a, c) => c.l > a.l ? c : a); conta.fundos++; if (!v) conta.isolado++; sai[ini[k] + f.i] = 3;
   } return { sai, conta };
 }
-if (process.argv[1]?.endsWith("frentes.mjs")) {
-  const D = lePredios(), { sai, conta } = frentes(D, leRuas()), b = new Uint8Array(8 + D.T); new DataView(b.buffer).setUint32(0, resumoPredios(D.px, D.py), true); new DataView(b.buffer).setUint32(4, D.T, true); b.set(sai, 8);
+const INDUSTRIAIS = [[-3368.8, -3890.3]];      // estrutura de pátio industrial que o contorno desenharia como prédio: galpão de chapa com um portão
+const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+function semPortas({ T, P, ini }, sai) {      // o byte sem o vão da porta: 7 onde não há rua, chapa nas industriais
+  const b = new Uint8Array(T); for (let i = 0; i < T; i++) b[i] = sai[i] << 3 | (sai[i] === 1 || sai[i] === 2 ? 0 : 7);
+  P.forEach((r, k) => { if (!INDUSTRIAIS.some(p => dentro(r, p[0], p[1]))) return; let falta = true; for (let i = ini[k]; i < ini[k + 1]; i++) { const porta = falta && sai[i] > 1; if (porta) falta = false; b[i] = sai[i] << 3 | (porta ? 6 : 5); } }); return b;
+}
+// as paredes como o app as montou, uma por linha: ax ay cx cy vão0 vão1 v0 v1 chão0 chão1 estilo tom andares
+async function paredes(arq) {
+  const { createRequire } = await import('node:module'), { spawn } = await import('node:child_process'), { fileURLToPath } = await import('node:url');
+  const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'C:/Users/epuhl/source/repos/ferramentas/navegador/node_modules/playwright'), porta = process.env.PORTA || '18590';
+  const srv = spawn('python', ['-m', 'http.server', porta, '--bind', '127.0.0.1', '--directory', fileURLToPath(new URL('../site', import.meta.url))], { stdio: 'ignore' }); let nav;
+  try { await new Promise(r => setTimeout(r, 1500)); nav = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); const p = await nav.newPage({ viewport: { width: 400, height: 300 } });
+    await p.route('**/frentes.bin*', r => r.fulfill({ body: Buffer.from(gzipSync(arq)), contentType: 'application/octet-stream' })); await p.goto(`http://127.0.0.1:${porta}/`, { waitUntil: 'commit', timeout: 60000 }); await p.waitForSelector('body.pronto', { timeout: 180000 });
+    return JSON.parse(await p.evaluate(() => { const L = []; for (const q of voo.quadras) { const g = q.predios?.geometry; if (!g) continue; const P = g.attributes.position.array, U = g.attributes.aUV.array, I = g.attributes.aInf.array, S = g.attributes.aSolo, n = P.length / 3, d = v => Math.round(v * 10) / 10;
+      for (let v = 0; v < n;) { if (I[v * 4]) { v++; continue; } L.push([d(P[v * 3]), d(-P[v * 3 + 2]), d(P[v * 3 + 3]), d(-P[v * 3 + 5]), U[v * 2], U[v * 2 + 2], U[v * 2 + 1], U[v * 2 + 5], S.getX(v), S.getX(v + 1), I[v * 4 + 1], I[v * 4 + 2], I[v * 4 + 3]]); v += 4; } } return JSON.stringify(L); }));
+  } finally { await nav?.close(); srv.kill(); }
+}
+const resto = v => v - Math.floor(v), sorteio = (x, y) => { let a = resto(x * .1031), b = resto(y * .1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return resto((a + b) * c); };      // o h21 do sombreador
+/** a parede (vãos v0 a v0 + nb, chão de sa a sc em 1/32 de andar) já mostra porta com o sorteio do sombreador? null. Senão, o vão em que cabe uma: [vão ou -1, folga]; de 2 para
+ *  cima, o chão está longe do piso e a porta é desenhada à parte, da altura do chão */
+function portaNaFrente(v0, nb, sa, sc, est, ter, emb, tom, na, fundos) {
+  let vao = -1, folga = 9; for (let j = 0; j < nb; j++) {
+    const base = (sa + (sc - sa) * (j + .5) / nb) / 32, s = base + .04, x = v0 + j + tom * 3; let d = Math.abs(base) + Math.abs((j + .5) / nb - .5) * .02;
+    if (emb && s < -.2) { if (!fundos && base * -3 >= 2.6 && tom * .271 % 1 < .35 && sorteio(x, 5) < .3) return null; }
+    else if (s <= .3) { const linha = ter ? 4 : est; if (linha === 4 || linha === 2) { const c = Math.floor(sorteio(x, linha * 7 + (est === 3 ? 0 : tom)) * 4); if (c === 1 || linha === 4 && c === 3) return null; } }
+    if (s < -.2 || s >= .3) d = base + .72 > na ? 9 : d + 2; if (d < folga) { folga = d; vao = v0 + j; } }
+  return [vao, folga];
+}
+function poePortas({ P, ini }, sai, b, L) {      // uma porta garantida na principal ou, se o terreno não deixa, na outra que dá para a rua; na casa de fundos, na parede marcada
+  const par = new Map(), chave = (a, c) => [...a, ...c].map(v => v.toFixed(1)).join(); for (const w of L) { const c = chave([w[0], w[1]], [w[2], w[3]]); if (!par.has(c)) par.set(c, w); }
+  P.forEach((r, k) => { const m = r.length, i0 = ini[k]; if ([5, 6].includes(b[i0] & 7)) return; const vira = r.reduce((t, a, i) => { const c = r[(i + 1) % m]; return t + a[0] * c[1] - a[1] * c[0]; }, 0) < 0; let alvo = null;
+    for (let n = 0; n < m; n++) { const i = vira ? (2 * m - 2 - n) % m : n, f = sai[i0 + i]; if (!f) continue; const a = r[i], c = r[(i + 1) % m], l = Math.hypot(c[0] - a[0], c[1] - a[1]), w = l < 1.6 ? null : par.get(vira ? chave(c, a) : chave(a, c)); if (!w) continue;      // sem par: o app não desenha esse
+      const [, , , , u0, u1, , , sa, sc, e, tom, na] = w, p = portaNaFrente(Math.round(u0), Math.round(u1 - u0), sa, sc, e & 3, e & 8, e & 16, tom, na, f === 3); if (!p) return; const d = p[1] + (f === 1 ? .5 : 0) + (l < 2.4 ? 1 : 0); if (p[0] >= 0 && (!alvo || d < alvo.d)) alvo = { i: i0 + i, d, v: p[0] }; }
+    if (alvo) b[alvo.i] = sai[alvo.i] << 3 | 1 + (alvo.v & 3); });
+}
+if (process.argv[1]?.endsWith('frentes.mjs')) {
+  const checa = process.argv.includes('--check'), tudo = !checa || process.argv.includes('--portas'), D = lePredios(), { sai, conta } = frentes(D, leRuas()), b = new Uint8Array(8 + D.T), v = new DataView(b.buffer); v.setUint32(0, resumoPredios(D.px, D.py), true); v.setUint32(4, D.T, true); const corpo = b.subarray(8); corpo.set(semPortas(D, sai));
+  console.log(`${D.N} prédios: ${conta.rua} de frente para a rua (${conta.esquina} de esquina), ${conta.fundos} de fundos (${conta.isolado} sem rua a ${LONGE} m)`);
+  if (tudo) { poePortas(D, sai, corpo, await paredes(b)); console.log(corpo.reduce((t, x) => t + ((x & 7) > 0 && (x & 7) < 5), 0), 'portas postas'); }
   const alvo = new URL('frentes.bin', DADOS); let atual = null; try { atual = gunzipSync(readFileSync(alvo)); } catch {}
-  const igual = atual && Buffer.compare(atual, Buffer.from(b)) === 0; console.log(`${D.N} prédios: ${conta.rua} de frente para a rua (${conta.esquina} de esquina), ${conta.fundos} de fundos (${conta.isolado} sem rua a ${LONGE} m)`);
-  if (process.argv.includes('--check')) { console.log(igual ? 'frentes.bin em dia' : 'frentes.bin VELHO: rode node _scripts/frentes.mjs'); process.exit(igual ? 0 : 1); }
+  const porta = x => (x & 7) > 0 && (x & 7) < 5, igual = atual?.length === b.length && b.every((x, i) => x === atual[i] || !tudo && i > 7 && porta(atual[i]) && x >> 3 === atual[i] >> 3);
+  if (checa) { console.log(igual ? 'frentes.bin em dia' + (tudo ? '' : ' (as portas não foram conferidas: --portas)') : 'frentes.bin VELHO: rode node _scripts/frentes.mjs'); process.exit(igual ? 0 : 1); }
   if (!igual) { const z = gzipSync(b, { level: 9 }); writeFileSync(alvo, z); console.log('frentes.bin gravado,', z.length, 'bytes'); } else console.log('frentes.bin já estava em dia');
 }
