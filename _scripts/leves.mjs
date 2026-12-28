@@ -198,7 +198,9 @@ for (const z of validas) {
     if (vao < 60 || firme > tot * .05) return true;      // prédio com marquise vazada continua: quase tudo nele tem colisão da monta
     console.log(id, 'ponte fora da leve:', Math.round(vao), 'de', Math.round(tot), 'm2 com vão embaixo, em', meio(poligonos(O).flatMap(p => p.w)).map(Math.round).join()); return false;
   });
-  let todos = obras.flatMap(O => portoes(poligonos(O))); if (doca.length) { const n = todos.length; todos = todos.filter(p => !doca.some(q => naPonte(p.w, q))); if (todos.length < n) console.log(id, 'no corredor de ponte da malha:', n - todos.length, 'polígonos fora'); }
+  // o que a zona não quer na leve (patamar com escada: o corte deixaria uma tira de laje solta): peça toda dentro do trecho e afastada da parede
+  const fora = mod.semLeve?.() || [], solta = p => fora.some(([w, u0, u1, z]) => { let d = 0; for (const q of p.w) { const x = q[0] - w.x, y = -q[2] - w.y, u = x * w.ux + y * w.uy, e = x * w.uy - y * w.ux; if (u < u0 - .15 || u > u1 + .15 || q[1] > z || e < -.1 || e > 1.5) return false; d = Math.max(d, e); } return d > .13; });
+  let todos = obras.flatMap(O => portoes(poligonos(O).filter(p => !solta(p)))); if (doca.length) { const n = todos.length; todos = todos.filter(p => !doca.some(q => naPonte(p.w, q))); if (todos.length < n) console.log(id, 'no corredor de ponte da malha:', n - todos.length, 'polígonos fora'); }
   // paredes de k.parede (fachadas.js): quatro vértices por face (a e b embaixo, b e a em cima)
   let outros = 0, faces = [];
   cena.traverse(m => {

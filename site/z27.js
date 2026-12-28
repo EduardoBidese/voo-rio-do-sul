@@ -27,6 +27,7 @@ const REIVINDICA = [[-461.0,-666.4],[-459.8,-651.0],[-473.7,-660.4],[-488.4,-662
 const NOMES = ['GINÁSIO DE ESPORTES ARY FONTANIVE', 'CENTRO EDUCACIONAL ROBERTO MACHADO'];
 
 const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+const olhada = p => { if ([172, 173].includes(p.n)) p.emb = true; return p; };      // embasamento conferido um a um (fachadas.js, embasada)
 const BR = [236, 235, 229], VID = [52, 68, 82], ESC = [44, 46, 52], CONC = [168, 166, 158], PORTA = [112, 76, 50], MADV = [112, 66, 42], PEDRA = [134, 126, 112], TIJ = [172, 88, 62], ALU = [190, 194, 196];
 const den = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
 const dSeg = (x, y, ax, ay, bx, by) => { const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
@@ -115,7 +116,7 @@ function corpo(G, p, chao, alt = p.alt, parede = p.cor) {
     // casa térrea: andar de 2,6 m, para a fileira junto ao beiral caber também no lado alto do terreno
     const fh = p.tipo === 's' ? Math.max(3.4, topo - piso) : p.nf < 2 ? 2.6 : (topo - piso) / andares;
     const estilo = p.tipo === 's' ? 3 : p.nf >= 3 || andares >= 4 ? 1 : [0, 0, 2, 2, 0][(p.n + 1) % 5];
-    const op = { estilo, real: p, junta: true, rente: true, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
+    const op = { estilo, real: olhada(p), junta: true, rente: true, loja: p.mc.includes('L'), tom: TONS[(h >>> 8) % TONS.length] + 12 * ((h >>> 20) % 21), lisa: p.tipo === 's' && p.mc.includes('O'),
       vizinhos: vizinhos(p).map(q => ({ r: q.r, topo: q.topo ?? chao(...q.m) + q.alt })) };
     let F;
     for (const f of faces) F = paredeEmGrade(PAREDE, G, chao, f.a, f.b, topo, fh, { ...op, semente: p.n * 31 + f.i * 101 + 1, porao: naRua(p, f) }) || F;

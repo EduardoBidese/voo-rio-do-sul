@@ -293,9 +293,18 @@ const pesoGenerico = () => { const n = {}; for (const Qd of quadras) for (const 
 const meio = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
 const pertoDeRua = (r, d) => { const P = r.flatMap((p, i) => { const c = r[(i + 1) % r.length]; return [p, [(p[0] + c[0]) / 2, (p[1] + c[1]) / 2]]; }), [cx, cy] = meio(r), g = d + Math.max(...r.map(p => Math.hypot(p[0] - cx, p[1] - cy)));   // do contorno ao eixo da rua
   return ruas.some(({ b, l }) => cx > b[0] - g && cx < b[2] + g && cy > b[1] - g && cy < b[3] + g && l.some(q => { for (let i = 0; i + 3 < q.length; i += 2) { const ax = q[i], ay = q[i + 1], bx = q[i + 2] - ax, by = q[i + 3] - ay; if (P.some(([x, y]) => { const t = clamp(((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1), 0, 1); return Math.hypot(x - ax - bx * t, y - ay - by * t) < d; })) return true; } return false; })); };
-function montaPredios(b) {
+// Frente dos genéricos (dados/frentes.bin, feito por _scripts/frentes.mjs): um byte por parede. Bits 3 e 4: 1 e 2 dá para a rua, 3 porta de casa de fundos, 0 nada. Bits 0 a 2: o recado
+// `cod` do sombreador, que vai nos bits 4, 64 e 128 do estilo (as paredes das zonas não os usam): 0 nada; 1 a 4 porta no vão de resto cod - 1 na divisão por 4; 5 galpão todo de
+// chapa; 6 idem, com portão no vão de resto 0; 7 parede sem rua. Garagem no embasamento só com 0
+const COD = [0, 4, 64, 68, 128, 132, 192, 196];
+function leFrentes(f, px, py) {
+  let h = px.length; for (let i = 0; i < px.length; i++) h = Math.imul(h ^ px[i] ^ py[i] << 16, 16777619) ^ h >>> 15;
+  if (f && f.length === px.length + 8 && new DataView(f.buffer, f.byteOffset).getUint32(0, true) === h >>> 0) return f.subarray(8);
+  console.warn('dados/frentes.bin desatualizado: rode node _scripts/frentes.mjs'); return null;
+}
+function montaPredios(b, frentes) {
   const [N, T] = new Uint32Array(b.slice(0, 8).buffer); let o = 8; const u8 = n => { const a = b.subarray(o, o + n); o += n; return a; }; const u16 = n => { const a = planos(b, o, 1, n); o += 2 * n; return a; };
-  const qd = u8(N), nn = u8(N), fl = u8(N), an = u8(N), bs = u16(N), al = u16(N), px = u16(T), py = u16(T);
+  const qd = u8(N), nn = u8(N), fl = u8(N), an = u8(N), bs = u16(N), al = u16(N), px = u16(T), py = u16(T), fren = leFrentes(frentes, px, py);
   let sem = 7; const rnd = () => ((sem = (sem * 1664525 + 1013904223) >>> 0) / 4294967296), entre = (a, c) => a + (c - a) * rnd();
   let G; const nova = () => { const base = []; return { p: [], n: [], u: [], i: [], x: base, base, k: new Map() }; };
   const vert = (x, y, z, nx, ny, nz, u, v, inf, solo = 0) => { G.p.push(x, z, -y); G.n.push(nx * 127, nz * 127, -ny * 127, solo); G.u.push(u, v); G.i.push(inf[0], inf[1], inf[2], inf[3]); return G.p.length / 3 - 1; };
@@ -306,14 +315,14 @@ function montaPredios(b) {
   };
   const caixa = (c, w, h, cx, cy, u, v, z0, z1, inf) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [cx + s * w * u[0] + t * h * v[0], cy + s * w * u[1] + t * h * v[1]]); for (let i = 0; i < 4; i++) { const a = q[i], d = q[(i + 1) % 4]; face([[...a, z0], [...d, z0], [...d, z1], [...a, z1]], inf); } face(q.map(p => [...p, z1]), inf); };
   const malhas = () => { if (!G) return; const faixas = []; let tudo = G.base; const fixos = tudo.length; if (G.k.size) { tudo = tudo.slice(); for (const [ds, x] of G.k) { faixas.push([ds, tudo.length, x.length]); for (const v of x) tudo.push(v); } } if (!tudo.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); normalESolo(g, G.n); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(tudo), 1));
-    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
+    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u, 1)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
   // os acrescentados no fim do arquivo (_scripts/predios_faltam.py) entram na malha da quadra deles, com sorteio próprio para não mudar os outros. A semente é o 1º vértice (em 0,2 m), não o índice: tirar ou pôr peça na lista não muda a cara das que ficam
   const ini = new Uint32Array(N + 1), grupos = new Map(); let qAtual = -1; const N0 = nLev ?? N;
   for (let k = 0; k < N; k++) { ini[k + 1] = ini[k] + nn[k]; let g = grupos.get(qd[k]); if (!g) grupos.set(qd[k], g = []); g.push(k); }
   for (const k of [...grupos.values()].flat()) {
     if (qd[k] !== qAtual) { malhas(); qAtual = qd[k]; G = nova(); }
     const m = nn[k]; let r = []; for (let i = 0, ip = ini[k]; i < m; i++, ip++) r.push([(px[ip] - 32768) / 5, (py[ip] - 32768) / 5]);
-    let ar = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m]; ar += a[0] * c[1] - a[1] * c[0]; } if (ar < 0) { r.reverse(); ar = -ar; } ar /= 2; if (ar < 3) continue;
+    let ar = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m]; ar += a[0] * c[1] - a[1] * c[0]; } const vira = ar < 0; if (vira) { r.reverse(); ar = -ar; } ar /= 2; if (ar < 3) continue;
     { const [a, c] = meio(r); if (dentro(VAZIO, a, c) || livreParque(a, c) || naSede(a, c) || k < N0 && feitos.some(f => dentro(f.r, a, c) || dentro(r, f.m[0], f.m[1])) || SAI.some(f => dentro(r, f[0], f[1]))) continue; }   // já tem modelo detalhado
     // os de zona ficam à parte e com sorteio próprio, para não mudar a aparência dos outros
     const dono = DONOS.get(k), guardado = sem; if (k >= N0) sem = Math.imul(px[ini[k]], 73856093) ^ Math.imul(py[ini[k]], 19349663); else if (dono) sem = k * 7919 + 1; if (dono) { let x = G.k.get(dono); if (!x) G.k.set(dono, x = []); G.x = x; } else G.x = G.base;
@@ -328,12 +337,15 @@ function montaPredios(b) {
       if (k >= N0 && h > 3) { let alto = -1e9; r.forEach((p, i) => { const c = r[(i + 1) % m]; for (let t = 0; t < 1; t += .25) alto = Math.max(alto, chao(p[0] + (c[0] - p[0]) * t, p[1] + (c[1] - p[1]) * t)); }); if (Math.abs(zt - alto - 1.8) < .06) h = 3; }   // telhado erguido pelo predios_faltam.py: casa térrea
       if (Ht - h >= 2.2 && h < 12) { piso = Ht - h; na = Math.max(1, Math.round(h / fh_)); fa = Math.max(1.8, h / na); emb = 16; if (na < 2 && ar <= 220) ter = 0; if (est === 1 && uni < 0) est = 0; }
       if (k >= N0 && na === 1 && !ter && fa > 4) fa = Math.max(3.2, fa * .75); }   // térrea de pé-direito alto: janela de altura comum e uma faixa lisa de parede acima dela
+    const c0 = fren ? fren[ini[k]] & 7 : 0, chapa = c0 === 5 || c0 === 6; if (chapa) { est = 3; ter = 0; na = 2; fa = (Ht - piso) / 2; }      // estrutura de pátio industrial, alta e pequena: galpão de chapa
     // retângulo envolvente (para telhado de duas ou quatro águas)
     let ret = null; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < .5) continue; const u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; let p0 = 1e9, p1 = -1e9, q0 = 1e9, q1 = -1e9; for (const p of r) { const s = p[0] * u[0] + p[1] * u[1], t = -p[0] * u[1] + p[1] * u[0]; p0 = Math.min(p0, s); p1 = Math.max(p1, s); q0 = Math.min(q0, t); q1 = Math.max(q1, t); } const A = (p1 - p0) * (q1 - q0); if (!ret || A < ret.A) ret = { A, u, w: [-u[1], u[0]], p0, p1, q0, q1 }; }
     if (!ret) continue; if (ret.p1 - ret.p0 < ret.q1 - ret.q0) { const { u, w, p0, p1, q0, q1 } = ret; ret = { A: ret.A, u: w, w: [-u[0], -u[1]], p0: q0, p1: q1, q0: -p1, q1: -p0 }; }
     const larg = ret.q1 - ret.q0, comp = ret.p1 - ret.p0, aguas = tel === 1 && Ht < 12 && ar / ret.A > .7 && larg < 26, telha = teto > 0 && teto < 4, mureta = !aguas && !telha && tel !== 2 && ar > 30 && Ht > 3.2 ? .55 : 0;
-    const inf = [0, est | ter | emb, tom, na], topoT = teto ? [0, 3, 7, 5, 2, 1][teto] : ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
-    let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -piso / fa, v1 = (Ht - piso + mureta) / fa; const U = l < 1.6 ? .02 : nb, [sa, sc] = l < 1.6 ? [0, 0] : soloNaFace(chao, a, c, nx, ny, z0 + piso, fa);
+    const topoT = teto ? [0, 3, 7, 5, 2, 1][teto] : ex ? 1 : tel === 1 ? 3 : tel === 2 ? 4 : tel === 3 ? 5 : 2;
+    // garagem, portão e vitrine (o térreo `ter`) só na parede da rua
+    const inf = [0, 0, tom, na]; let bay = 0; for (let i = 0; i < m; i++) { const a = r[i], c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue; const nx = dy / l, ny = -dx / l, nb = Math.max(1, Math.round(l / bw)), v0 = -piso / fa, v1 = (Ht - piso + mureta) / fa; const U = l < 1.6 ? .02 : nb, [sa, sc] = l < 1.6 ? [0, 0] : soloNaFace(chao, a, c, nx, ny, z0 + piso, fa);
+      const F = fren ? fren[ini[k] + (vira ? (2 * m - 2 - i) % m : i)] : 8; inf[1] = est | (F + 8 & 16 ? ter : 0) | emb | COD[F & 7]; if (chapa) bay = bay + 3 - ((bay + 3 + ((F & 7) === 6 ? nb >> 1 : 0)) & 3);
       quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf, sa), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf, sc), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf, sc), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf, sa)); bay += nb; }
     // telhado pintado: rumo da queda no byte 3; na tampa plana, também a largura de cada par de águas (byte 1) e a posição no telhado (aUV), para o sombreador desenhar a queda
     const rumo = Math.round(Math.atan2(ret.w[1], ret.w[0]) / 6.283185 * 256) & 255, vaos = Math.max(1, Math.round(larg / 24)), queda = telha && !aguas && larg > 3 && ar / ret.A > .6, it = [topoT, 0, tom, rumo], itp = queda ? [topoT, Math.min(255, Math.round(larg / vaos * 4)), tom, rumo] : it;
@@ -407,7 +419,7 @@ vec3 teto(float tipo, float tom, vec2 p, vec4 i, vec3 w, float dC){
 // ou bloco, com cinta no piso e, no muro alto, pilares e uma cinta por andar; numa parte dos vãos altos, garagem no chão ou janelinha de porão
 // (bit 32: sem elas, em lado encostado no vizinho ou onde a zona já põe as suas). Não é vidro: não acende
 const BASE_GLSL = `
-      vec3 embasamento(vec2 uv, float s, float tom, vec3 tinta, vec2 gx, vec2 gy, bool vaos) {
+      vec3 embasamento(vec2 uv, float s, float tom, vec3 tinta, vec2 gx, vec2 gy, bool vaos, bool garagem) {
         float y = -uv.y * 3., hb = -s * 3., x = fract(uv.x), px = max(length(vec2(gx.x, gy.x)), 1e-4), py = max(length(vec2(gx.y, gy.y)) * 3., 1e-4), q = fract(tom * .618), nivel = floor(-uv.y), yn = y - nivel * 3.;
         float cinta = 1. - smoothstep(.2 - py, .2 + py, yn), sombra = (1. - smoothstep(.26, .26 + max(py, .16), yn)) * (1. - cinta), h = h21(vec2(floor(uv.x) + tom * 3., 5.));
         vec3 cinza = vec3(.33, .32, .30), muro = tinta * .62;
@@ -418,15 +430,15 @@ const BASE_GLSL = `
         c = mix(c * (1. - .35 * sombra), mix(cinza * 1.25, tinta * .85, step(q, .45)), cinta * (nivel < .5 ? 1. : step(nivel * 3. + 1., hb)));
         if (alto > .5 && vaos) {
           float f = uv.y - s + .03, tipo = fract(tom * .271);
-          if (h < .3 && tipo < .6) { if (f < .84) { vec3 k = vec3(x, max(f, .05), 4. * 4. + (tipo < .35 ? 1. : 2.)); vec3 t = pow(textureGrad(uF, k, gx, gy).rgb, vec3(2.2)), mm = textureGrad(uFM, k, gx, gy).rgb; c = mix(t * .9, muro, mm.g); } }
+          if (garagem && h < .3 && tipo < .6) { if (f < .84) { vec3 k = vec3(x, max(f, .05), 4. * 4. + (tipo < .35 ? 1. : 2.)); vec3 t = pow(textureGrad(uF, k, gx, gy).rgb, vec3(2.2)), mm = textureGrad(uFM, k, gx, gy).rgb; c = mix(t * .9, muro, mm.g); } }
           else if (h21(vec2(floor(uv.x) + tom * 3., 9. + nivel)) > .5 + .25 * nivel && nivel * 3. + 1.9 < hb) { vec2 d = abs(vec2(x - .5, yn - .95)) - vec2(.15, .27); float a = max(d.x * 3.6, d.y); c = mix(c, cinza * 1.5, 1. - smoothstep(.0, .02 + py, a - .06)); c = mix(c, vec3(.03, .035, .04), 1. - smoothstep(.0, .02 + py, a)); }
         }
         return c;
       }`;
-function matPredio(u) {
-  return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
+function matPredio(u, comum = 0) {      // comum: os genéricos; nas paredes das zonas a porta de cima pode ter sacada em geometria
+  return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM }, uComum: { value: comum } }, {
     vCab: 'attribute vec2 aUV; attribute vec4 aInf; attribute float aSolo; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf; vSolo = aSolo * .03125;',
-    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
+    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; uniform float uComum; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
       const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
       ${TELHA_GLSL}
       ${TETO_GLSL}
@@ -435,25 +447,36 @@ function matPredio(u) {
       gVidro = 0.; gFoto = 0.; gQueda = vec2(0.); float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
       float suj = ru2(vWP.xz * .35 + vWP.y * .4) * .16 + .92; float dC = distance(vWP, cameraPosition);
       if (tipo < .5) {
-        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf), gs = vec2(dFdx(vSolo), dFdy(vSolo)), gu = vec2(gx.x, gy.x); float est = mod(vInf.y, 8.), ter = step(7.5, mod(vInf.y, 16.)), emb = step(15.5, vInf.y);
+        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf), hx = gx, hy = gy, gs = vec2(dFdx(vSolo), dFdy(vSolo)), gu = vec2(gx.x, gy.x); float est = mod(vInf.y, 4.), ter = step(7.5, mod(vInf.y, 16.)), emb = step(15.5, mod(vInf.y, 64.)), cod = step(3.5, mod(vInf.y, 8.)) + 2. * step(63.5, mod(vInf.y, 128.)) + 4. * step(127.5, vInf.y);      // cod: COD, no montaPredios
+        bool aqui = cod > .5 && cod < 4.5 && mod(vao, 4.) == cod - 1. || cod == 6. && mod(vao, 4.) < .5;   // vão da porta garantida
+        float chaoV = vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x), yp = (vUVf.y - chaoV) / .7;      // chão no meio do vão; yp, a altura acima dele em portas
+        bool solta = aqui && (chaoV < -.24 || chaoV >= .26) && chaoV + .74 < vInf.w;      // chão longe do piso: a porta sai dele, num vão só dela (sem janela nos andares que ela toca)
         if (andar >= 0. && vUVf.y < vInf.w) {
           // janela e barranco (site/assenta.js faz o mesmo na geometria): s = o chão no meio do vão, em fração do andar. A porta sobe até ele; a janela
           // fica com o peitoril logo acima, mais baixa; sem altura para ela, a parede fica lisa
-          float s = vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x) - andar + .04;
+          float s = chaoV - andar + .04;
           bool alto = emb > .5 && andar < .5 && s < -.2;   // em cima do embasamento não há porta para a rua
           float linha = andar < .5 && ter > .5 && s < .36 && !alto ? 4. : est; float col = est == 1. && linha < 4. ? floor(fract(tom * .37) * 4.) : floor(h21(vec2(vao + tom * 3., linha * 7. + (est == 3. ? 0. : tom))) * 4.);
           float f = fract(vUVf.y); if (alto && linha == 2. && col == 1.) col = 0.;
+          if (cod > 4.5 && cod < 6.5) col = mod(col, 2.);
+          if (uComum > .5 && linha == 2. && col == 1. && andar > .5 && s < -.2) col = 0.;      // porta no ar, sem sacada: janela
+          bool lisa = solta && andar < chaoV + .7 && andar + 1. > chaoV;
+          if (!solta && aqui && andar < .5 && !alto && s < .3) { if (est == 3. || linha == 4. && col == 2.) { linha = 4.; col = 1.; } else if (linha == 4. || est == 1.) { linha = 4.; if (col != 1.) col = 3.; } else { linha = 2.; col = 1.; } }
           if (s > .06) {
             if (linha == 0. && col == 2. || linha == 2. && col == 1. && s > .3) col = 0.;
             float pe = linha == 0. ? .25 : linha == 1. ? .31 : linha == 2. ? .35 : col < 1.5 ? .62 : .24, k = 1.;
             if (linha == 4. || linha == 2. && col == 1.) { k = max(1., (linha == 2. ? .72 : col == 0. ? .90 : .79) / (1. - s)); f = .03 + (f - s + .03) * k; } else if (s > pe) { k = (1. - pe) / (1. - s); f = 1. - (1. - f) * k; }
             f = max(f, .06); gx.y *= k; gy.y *= k;
           }
-          if (s < .74) {
+          if (lisa) {      // o trecho sem janela da mesma parede
+            vec3 k = est == 1. || est == 3. ? vec3(1., .15, .05) : vec3(.24, 1., 0.), uv = vec3(fract(vUVf.x) * k.x + (k.x < 1. ? .02 : 0.), fract(vUVf.y) * k.y + k.z, est == 1. ? 4. + floor(fract(tom * .37) * 4.) : est == 3. ? 12. + col : 8.);
+            vec3 t = pow(textureGrad(uF, uv, hx * k.xy, hy * k.xy).rgb, vec3(2.2)); c = mix(t, t * tinta * 1.28, textureGrad(uFM, uv, hx * k.xy, hy * k.xy).g);
+          } else if (s < .74) {
           vec3 uv = vec3(fract(vUVf.x), f, linha * 4. + col); vec3 t = pow(textureGrad(uF, uv, gx, gy).rgb, vec3(2.2)); vec3 mm = textureGrad(uFM, uv, gx, gy).rgb;
           c = mix(t, t * tinta * 1.28, mm.g); gVidro = mm.r;
           }
-        } else if (emb > .5 && vUVf.y < 0.) c = embasamento(vUVf, vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x), tom, tinta, gx, gy, vInf.y < 47.5);
+        } else if (emb > .5 && vUVf.y < 0.) c = embasamento(vUVf, chaoV, tom, tinta, gx, gy, mod(vInf.y, 64.) < 47.5 && !solta, cod < .5);
+        if (solta && yp < 1.) { float xp = (fract(vUVf.x) - .68) / .26; if (xp > 0. && xp < 1.) { c = pow(textureGrad(uF, vec3(mix(.612, .886, xp), max(yp, .03) * .68, 9.), gx, gy).rgb, vec3(2.2)); gVidro = 0.; } }
         c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y - emb * min(vSolo, 0.)));
       } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
       else if (tipo < 2.5) c = vec3(.40,.40,.385) * suj * (.8 + .4 * fract(tom * .173));
@@ -735,7 +758,7 @@ async function carregaLotes() {
   const t = uLotes.value = textura(im); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = TOQUE ? 1 : 2; lotes = JSON.parse(j);
 }
 async function inicio() {
-  progresso(); tem22 = await chao22.carrega(); const [im, ag, fc, fm, zz, pr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap(tem22.base ? 'fotos22/base.webp' : 'fotos/base.webp'), bitmap(tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), chaoAntigo ? 0 : carregaLotes().catch(() => 0), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
+  progresso(); tem22 = await chao22.carrega(); const [im, ag, fc, fm, zz, pr, fr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap(tem22.base ? 'fotos22/base.webp' : 'fotos/base.webp'), bitmap(tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('frentes.bin').catch(() => null), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), chaoAntigo ? 0 : carregaLotes().catch(() => 0), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
   defineFachadas({ pal: PAL, parede: () => matPredio({ uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2() }, uMix: { value: 0 }, ...uChao22 }), copa: () => copaZona() });
   imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); fc.close?.(); fm.close?.(); Z = planos(zz, 0, 1301, 1301);
@@ -745,7 +768,7 @@ async function inicio() {
   marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
   { const L = LUGARES.musico, z = chao(L.x, L.y) + (L.piso || 0), t = L.az * Math.PI / 180; musico = criaMusico(remendo, L.x, L.y, z, L.az); cena.add(musico.G); registra([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [L.x + a * Math.cos(t) + b * Math.sin(t), L.y - a * Math.sin(t) + b * Math.cos(t)]), z + 1.3); }
   ruas = JSON.parse(ru).map(([n, l]) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) for (let i = 0; i < s.length; i += 2) { b[0] = Math.min(b[0], s[i]); b[1] = Math.min(b[1], s[i + 1]); b[2] = Math.max(b[2], s[i]); b[3] = Math.max(b[3], s[i + 1]); } return { n, l, b }; });
-  montaPredios(pr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 1664, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); try { const l = JSON.parse(sa); for (let i = 0; i < l.length; i += 2) for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) foraPista.add((Math.round(l[i] * 10) + a) * 200003 + Math.round(l[i + 1] * 10) + c); } catch { } montaArvores(ar, JSON.parse(mt)); generico();
+  montaPredios(pr, fr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 1664, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); try { const l = JSON.parse(sa); for (let i = 0; i < l.length; i += 2) for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) foraPista.add((Math.round(l[i] * 10) + a) * 200003 + Math.round(l[i + 1] * 10) + c); } catch { } montaArvores(ar, JSON.parse(mt)); generico();
   zonas = criaZonas({ lista: zonasLista, cena, cam, render, chao, remendo, kit, registra, retira, topoCom, montadas, generico, pesoGenerico, toque: TOQUE, marcas: () => marcasP, resolucao: () => dpr, confere: confereZonas(JSON.parse(zo).h, pr, vi), mudou: () => { alvosP = null; } });
   for (const L of Object.values(LUGARES)) if (L.pino) {
     const el = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'); el.className = L.ifc ? 'marca ifc' : 'marca'; el.hidden = true; b.append(L.nome); if (L.ifc) b.prepend(document.createElement('i')); b.append(d); el.append(b); $('marcas').append(el);

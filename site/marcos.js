@@ -252,7 +252,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
     const troca = () => { sombras.push(assa(mat, grupo)); mat = material(); grupo = []; };
     const poe = O => { assenta(O, chao, registra); const m = O.malha(mat); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
     const bate = (O, x0, x1, y0, y1, z) => registra([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z);
-    return { obra, poe, assenta: O => assentando(O, chao, registra), bate, bateP: (r, zTopo) => registra(r, zTopo), troca, placas, cena, sombras, ...ferramentasFachada(cena, chao), solta: () => { mat = material(); grupo = []; } };
+    return { obra, poe, assenta: O => assentando(O, chao, registra), bate, bateP: (r, zTopo, zBaixo) => registra(r, zTopo, zBaixo), troca, placas, cena, sombras, ...ferramentasFachada(cena, chao), solta: () => { mat = material(); grupo = []; } };
   };
   const placas = [], K = kit(cena, registra, placas), { obra, poe, bate, troca } = K;
 
