@@ -59,12 +59,12 @@ export function extraNoite(chave, luz, pos) {
   const poca = canal => `float p = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).${canal}; outgoingLight += (diffuseColor.rgb * 2.4 / (1. + 2.4 * max(0., dot(diffuseColor.rgb, vec3(.33)) - .12)) + .012) * vec3(1., .62, .26) * p * ${LUZ}`;   // piso claro rende menos: senão estoura
   // gramados e pistas das zonas são 'marco' (como as paredes): só a face de cima, e só dentro das áreas iluminadas (canal b)
   if (chave === 'marco') fLuz += `
-    { vec3 s = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).rgb;
-      if (s.b > 0. && abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)) > .6) outgoingLight += (diffuseColor.rgb * (1.5 * s.b + 2.4 * s.r) / (1. + 2.4 * max(0., dot(diffuseColor.rgb, vec3(.33)) - .12)) + .06 * sqrt(diffuseColor.rgb) * s.b) * mix(vec3(1., .62, .26), vec3(.82, .90, 1.), s.b / (s.b + s.r)) * ${LUZ}; }`;
+    if (abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)) > .6) { vec3 s = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).rgb;
+      if (s.b > 0.) outgoingLight += (diffuseColor.rgb * (1.5 * s.b + 2.4 * s.r) / (1. + 2.4 * max(0., dot(diffuseColor.rgb, vec3(.33)) - .12)) + .06 * sqrt(diffuseColor.rgb) * s.b) * mix(vec3(1., .62, .26), vec3(.82, .90, 1.), s.b / (s.b + s.r)) * ${LUZ}; }`;
   if (COM_POCA.has(chave)) { const resto = (chave === 'chao' ? ' * (1. - gAgua)' : '') + (chave === 'rua3d' ? DEITADA : '');
     fLuz += `
-    { ${poca(COM_CHAO.has(chave) ? 'g' : 'r')}${resto};
-      outgoingLight += (diffuseColor.rgb * 1.5 / (1. + 2.4 * max(0., dot(diffuseColor.rgb, vec3(.33)) - .12)) + .06 * sqrt(diffuseColor.rgb)) * vec3(.82, .90, 1.) * texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).b * ${LUZ}${resto}; }`; }
+    { vec3 s = texture2D(uPocas, (vWP.xz - uPocasR.xy) * uPocasR.z).rgb; float m = max(0., dot(diffuseColor.rgb, vec3(.33)) - .12);      // uma leitura só: postes (r, g) e refletores (b)
+      outgoingLight += ((diffuseColor.rgb * 2.4 / (1. + 2.4 * m) + .012) * vec3(1., .62, .26) * s.${COM_CHAO.has(chave) ? 'g' : 'r'} + (diffuseColor.rgb * 1.5 / (1. + 2.4 * m) + .06 * sqrt(diffuseColor.rgb)) * vec3(.82, .90, 1.) * s.b) * ${LUZ}${resto}; }`; }
   if (chave === 'marco') fLuz += `       // fachadas (só face em pé)
     { float f = 0.; ${FACHADAS.map(([x, y, r]) => `f = max(f, smoothstep(${r}., ${(r * .8).toFixed(1)}, distance(vWP.xz, vec2(${x}., ${-y}.))));`).join(' ')}
       if (f > 0. && abs(dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)) < .5) outgoingLight += diffuseColor.rgb * vec3(1., .7, .4) * .32 * f * ${LUZ}; }`;
