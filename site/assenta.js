@@ -21,7 +21,7 @@ export function* assentando(O, chao, registra) {
       if (dentro) s.push(a);
     } return s;
   };
-  const conta = { subiu: 0, saiu: 0, portas: 0, desceu: 0 }, feito = new Set(), fora = new Set(), ar = [], jan = [];
+  const conta = { subiu: 0, saiu: 0, portas: 0, desceu: 0 }, feito = new Set(), fora = new Set(), ar = [], jan = [], portas = [];
   for (let t = 0; t < nt; t++) {
     const c = t * 12, vidro = k[c + 3] === VIDRO;
     if (!vidro && !(k[c + 3] === TINTA && PORTAS.some(q => k[c] === q[0] && k[c + 1] === q[1] && k[c + 2] === q[2]))) continue;
@@ -46,7 +46,7 @@ export function* assentando(O, chao, registra) {
       for (const [i, z] of novo) p[i] = z; conta.subiu++;
     } else {
       if (alto > 2.75 && larg > 1 && larg < 1.2 && z1 - 2.3 - g > .7) { for (let i = primeiro * 9; i < e * 9; i += 3) if (p[i + 1] < z0 + .03) p[i + 1] = z1 - 2.3; vao.z0 = z0 = z1 - 2.3; }      // ia do chão da encosta até a verga
-      const sobe = g - z0; if (larg < .7 || larg > 3.2 || alto < 1.8 || sobe > 1.3 || sobe > -.35 && sobe < .15) continue;
+      const sobe = g - z0; if (larg < .7 || larg > 3.21 || alto < 1.8 || sobe > 1.3) continue; portas.push(vao); if (sobe > -.25 && sobe < .15) continue;
       if (sobe < 0) { ar.push({ ...vao, meia: larg / 2, pecas: grupo(.22, .2, .35), pano: [], livre: sobe >= -1 && larg <= 1.6 }); continue; }
       const enc = 1 - Math.min(.35, Math.max(0, sobe - .4)) / alto;        // subiu muito: um pouco mais baixa, para não passar do beiral
       for (const a of grupo(.22, .2, .35)) {
@@ -55,7 +55,7 @@ export function* assentando(O, chao, registra) {
       } conta.portas++;
     }
   }
-  yield; if (ar.length) { desce(O, ar, feito, fora, conta); yield; yield* resolve(O, chao, ar.filter(a => !a.livre), jan, j => pecas(j, .62, .3, .25), fora, conta, registra); }
+  yield; if (ar.length) { desce(O, ar, feito, fora, conta); yield; yield* resolve(O, chao, ar.filter(a => !a.livre), jan, portas, j => pecas(j, .62, .3, .25), fora, conta, registra); }
   yield; if (fora.size) {
     const nt = p.length / 9; let w = 0; for (let t = 0; t < nt; t++) { if (fora.has(t)) continue; if (w !== t) { for (let j = 0; j < 9; j++) p[w * 9 + j] = p[t * 9 + j]; for (let j = 0; j < 12; j++) { n[w * 12 + j] = n[t * 12 + j]; k[w * 12 + j] = k[t * 12 + j]; } } w++; }
     p.length = w * 9; n.length = k.length = w * 12;
