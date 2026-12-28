@@ -503,12 +503,82 @@ def ajusta(P, saida, tipos):
         saida.append(({"type": "way", "id": -1 - k, "tags": {"highway": h}, "nodes": nos}, nos, larg, 0))
     return P, saida
 
+def fixa(P, saida):
+    """avenidas cujo eixo ruas_cru calcula pela parede mais próxima: qualquer prédio mexido as deslocava. COR["fixas"] guarda o traçado conferido: {via: [[largura, calçada, [[nó ou 0, x, y]...]]...]}"""
+    fx = COR.get("fixas", {}); novo = -2 * 10 ** 9; feito = set(); fim = []
+    for v in saida:
+        k = str(v[0]["id"])
+        if k not in fx: fim.append(v); continue
+        if k in feito: continue
+        feito.add(k); ant = None
+        for w, cal, pts in fx[k]:
+            nos = []
+            for i, (n, x, y) in enumerate(pts):
+                if not n and not i and ant: n = ant      # o ponto novo em que um pedaço acaba é o mesmo em que o outro começa
+                elif not n: n = novo; novo -= 1
+                P[n] = (x, y); nos.append(n)
+            ant = nos[-1]; fim.append((v[0], nos, w, cal))
+    return P, fim
+
+def foto22(P, saida):
+    """desvio medido contra a ortofoto de 2022, por último: COR["foto22"] = {via: [[x, y, desvio para a esquerda, largura ou null]...]}, pontos na ordem da via; entre eles o desvio e a largura variam em linha reta, fora deles não muda nada.
+    O nó comum anda uma vez só, para onde satisfaz as duas ruas; a que cruza apenas estica ou encurta no próprio rumo."""
+    tab = COR.get("foto22", {}); novo = -3 * 10 ** 9; pede = defaultdict(list); fim = []; viz = defaultdict(list)
+    por = defaultdict(list)
+    for v in saida: por[v[0]["id"]].append(v)
+    for wid, l in por.items():
+        T = tab.get(str(wid))
+        if not T:
+            fim += l
+            for _, nos, *_ in l:
+                for a, b in zip(nos, nos[1:]): viz[a].append((a, b)); viz[b].append((a, b))
+            continue
+        S = [(a, b) for _, nos, *_ in l for a, b in zip(nos, nos[1:])]; ac = [0]
+        for a, b in S: ac.append(ac[-1] + math.dist(P[a], P[b]))
+        def onde(q):
+            m = min(range(len(S)), key=lambda i: math.dist(q, perto_seg(q, P[S[i][0]], P[S[i][1]]))); return ac[m] + math.dist(P[S[m][0]], perto_seg(q, P[S[m][0]], P[S[m][1]]))
+        C = sorted((onde((x, y)), d, w) for x, y, d, w in T)
+        def vale(s, k):
+            c = [(q[0], q[k]) for q in C if q[k] is not None]
+            return None if not c or s < c[0][0] - .01 or s > c[-1][0] + .01 else next((a[1] + (b[1] - a[1]) * (s - a[0]) / max(b[0] - a[0], .01) for a, b in zip(c, c[1:]) if s <= b[0] + .01), c[-1][1])
+        i = 0
+        for e, nos, w, cal in l:
+            ped = []; w = larg_de(e, w)
+            for a, b in zip(nos, nos[1:]):
+                s0, s1 = ac[i], ac[i + 1]; i += 1; L = s1 - s0; k = max(1, math.ceil(L / 5)) if s1 > C[0][0] - 5 and s0 < C[-1][0] + 5 else 1; ant = a
+                n_ = (-(P[b][1] - P[a][1]) / (L or 1), (P[b][0] - P[a][0]) / (L or 1)); A, B = P[a], P[b]
+                for j in range(1, k + 1):
+                    n = b if j == k else novo
+                    if j < k: P[n] = (A[0] + (B[0] - A[0]) * j / k, A[1] + (B[1] - A[1]) * j / k); novo -= 1
+                    for no, s in ((ant, s0 + L * (j - 1) / k), (n, s0 + L * j / k)): pede[no].append((n_, vale(s, 1) or 0))
+                    nw = vale(s0 + L * (j - .5) / k, 2); nw = w if nw is None else math.floor(nw * 2 + .5) / 2
+                    if ped and ped[-1][1] == nw: ped[-1][0].append(n)
+                    else: ped.append([[ant, n], nw])
+                    ant = n
+            fim += [(e, n, v, cal) for n, v in ped]
+    anda = {}
+    for no, l in pede.items():
+        if not any(d for _, d in l): continue
+        for a, b in viz.get(no, ()):      # a rua fora da tabela segura o nó de lado
+            L = math.dist(P[a], P[b])
+            if L > .05: l.append(((-(P[b][1] - P[a][1]) / L, (P[b][0] - P[a][0]) / L), 0))
+        M = np.eye(2) * .02; v = np.zeros(2)
+        for n_, d in l: M += np.outer(n_, n_); v += np.array(n_) * d
+        anda[no] = np.linalg.solve(M, v)
+    for no, t in anda.items(): P[no] = (P[no][0] + float(t[0]), P[no][1] + float(t[1]))
+    def enxuga(nos):
+        if len(nos) < 3: return nos
+        a, b = P[nos[0]], P[nos[-1]]; i = next((i for i in range(1, len(nos) - 1) if nos[i] > -3 * 10 ** 9), None) or max(range(1, len(nos) - 1), key=lambda i: math.dist(P[nos[i]], perto_seg(P[nos[i]], a, b)))
+        if nos[i] <= -3 * 10 ** 9 and math.dist(P[nos[i]], perto_seg(P[nos[i]], a, b)) < .06: return [nos[0], nos[-1]]
+        return enxuga(nos[:i + 1])[:-1] + enxuga(nos[i:])
+    return P, [(e, enxuga(nos), w, cal) if str(e["id"]) in tab else (e, nos, w, cal) for e, nos, w, cal in fim]
+
 FEITO = []
 def ruas_osm(tipos):
     if not COR.get("tracado"): return ajusta(*ruas_cru(tipos), tipos)
     if not FEITO: FEITO.append(regras())
     Q, saida = FEITO[0]
-    return ajusta(dict(Q), [v for v in saida if v[0]["tags"]["highway"] in tipos], tipos)
+    return foto22(*fixa(*ajusta(dict(Q), [v for v in saida if v[0]["tags"]["highway"] in tipos], tipos)))
 
 def ruas_cru(tipos):
     """vias do OSM com as correções: ({nó: (x, y)}, [(elemento, [nós], largura medida ou None)]).
