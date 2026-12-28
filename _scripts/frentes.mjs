@@ -4,7 +4,7 @@
 //   node _scripts/frentes.mjs --check --portas     confere também o vão da porta, no Chrome
 // Rodar de novo sempre que mudar dados/predios.bin, o relevo, a malha de ruas (exportar.py malha) ou o sorteio do montaPredios. Contorno mudado, o app avisa no console e volta ao sorteio sem rua.
 // Parede de rua: olha para uma pista a até ALCANCE metros do meio-fio, sem outro prédio no caminho. Vale a rua mais próxima e, na esquina, também a outra (FOLGA).
-// Estacionamento, acesso interno e estrada de terra só contam quando não há rua. Sem parede de rua é casa de fundos: marca só a que mais se volta para a rua mais próxima.
+// Estacionamento, acesso interno e estrada de terra só contam quando não há rua. Sem parede de rua é casa de fundos: marca só a que mais se volta para a rua mais próxima, entre as que não estão encostadas no vizinho.
 // Formato (gzip): resumo dos contornos u32 (resumoPredios), T u32, T bytes na ordem dos vértices do predios.bin; o byte é o da parede que sai do vértice.
 // Bits 3 e 4: 0 fundo ou lado, 1 rua, 2 rua principal, 3 parede da porta de uma casa de fundos. Bits 0 a 2: o `cod` do sombreador, descrito no app.js.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { gunzipSync, gzipSync } from 'node:zlib';
@@ -26,11 +26,16 @@ export function leRuas(pasta = DADOS) {      // malha que a página desenha: [ax
 function grade(L, lado, caixa) { const G = new Map(); for (const s of L) { const [x0, y0, x1, y1] = caixa(s); for (let i = Math.floor(x0 / lado); i <= Math.floor(x1 / lado); i++) for (let j = Math.floor(y0 / lado); j <= Math.floor(y1 / lado); j++) { const c = i * 4096 + j; (G.get(c) || G.set(c, []).get(c)).push(s); } } return G; }
 const caixaSeg = s => [Math.min(s[0], s[2]), Math.min(s[1], s[3]), Math.max(s[0], s[2]), Math.max(s[1], s[3])];
 const cruza = (a, b, s) => { const f = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), c = [s[0], s[1]], d = [s[2], s[3]]; return f(a, b, c) * f(a, b, d) < 0 && f(c, d, a) * f(c, d, b) < 0; };
-export function frentes({ N, T, P, ini }, ruas) {
-  const area2 = r => r.reduce((t, a, i) => { const c = r[(i + 1) % r.length]; return t + a[0] * c[1] - a[1] * c[0]; }, 0), sai = new Uint8Array(T), conta = { rua: 0, fundos: 0, esquina: 0, isolado: 0 };
+const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+/** (k, x, y) => o ponto cai dentro de outro prédio? */
+function vizinho(P) { const cx = r => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; }, G = grade(P.map((_, k) => k), 20, k => cx(P[k]));
+  return (k, x, y) => (G.get(Math.floor(x / 20) * 4096 + Math.floor(y / 20)) || []).some(j => j !== k && dentro(P[j], x, y)); }
+const coberto = (viz, k, x, y, nx, ny) => viz(k, x + nx * .6, y + ny * .6) || viz(k, x + nx * .25, y + ny * .25);      // sem 60 cm livres, a porta não se vê
+export function frentes({ N, T, P, ini }, ruas, de0 = 0, ate = N) {
+  const area2 = r => r.reduce((t, a, i) => { const c = r[(i + 1) % r.length]; return t + a[0] * c[1] - a[1] * c[0]; }, 0), sai = new Uint8Array(T), conta = { rua: 0, fundos: 0, esquina: 0, isolado: 0, presa: 0 }, viz = vizinho(P);
   const GR = grade(ruas, 50, caixaSeg), par = []; P.forEach((r, k) => { if (Math.abs(area2(r)) > 24) r.forEach((a, i) => { const c = r[(i + 1) % r.length]; par.push([a[0], a[1], c[0], c[1], k]); }); }); const GP = grade(par, 15, caixaSeg);
   const tampado = (k, a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), vistos = new Set(); for (let t = 0; t <= l; t += 7) { const x = Math.floor((a[0] + (b[0] - a[0]) * t / l) / 15), y = Math.floor((a[1] + (b[1] - a[1]) * t / l) / 15); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) vistos.add((x + i) * 4096 + y + j); } for (const c of vistos) for (const s of GP.get(c) || []) if (s[4] !== k && cruza(a, b, s)) return true; return false; };
-  for (let k = 0; k < N; k++) {
+  for (let k = de0; k < ate; k++) {
     const r = P[k], m = r.length, A = area2(r); if (Math.abs(A) < 6) continue; const vira = Math.sign(A), alcance = Math.abs(A) / 2 >= 300 ? ALCANCE_GALPAO : ALCANCE;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const faces = r.map((a, i) => { const c = r[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); return { i, a, dx, dy, l, nx: dy / l * vira, ny: -dx / l * vira }; }).filter(f => f.l >= 1.6); if (!faces.length) continue;
@@ -45,11 +50,12 @@ export function frentes({ N, T, P, ini }, ruas) {
     let de = l.filter(v => v.livre && !v.sec); if (!de.length) de = l.filter(v => v.livre && v.sec);
     if (de.length) { const d0 = Math.min(...de.map(v => v.d)); de = de.filter(v => v.d <= d0 + FOLGA).sort((a, b) => a.d + 40 / Math.min(a.f.l, 12) - b.d - 40 / Math.min(b.f.l, 12));      // a principal: perto da rua e larga
       de.forEach((v, n) => { sai[ini[k] + v.f.i] = n ? 1 : 2; }); conta.rua++; if (de.some(v => Math.abs(v.f.nx * de[0].f.nx + v.f.ny * de[0].f.ny) < .5)) conta.esquina++; continue; }
-    if (!l.length) l = olha(LONGE); const v = l.sort((a, b) => a.sec - b.sec || a.d - b.d + (a.f.l < 2.4) * 20 - (b.f.l < 2.4) * 20)[0], f = v?.f || faces.reduce((a, c) => c.l > a.l ? c : a); conta.fundos++; if (!v) conta.isolado++; sai[ini[k] + f.i] = 3;
+    if (!l.length) l = olha(LONGE); conta.fundos++; if (!l.length) conta.isolado++;
+    for (const f of faces) f.tapa = [.2, .35, .5, .65, .8].filter(t => coberto(viz, k, f.a[0] + f.dx * t, f.a[1] + f.dy * t, f.nx, f.ny)).length;      // 4 ou 5: encostada no vizinho
+    const nota = v => v.sec * 1e4 + v.d + (v.f.l < 2.4) * 20 + (v.f.tapa > 1) * 1e3, v = l.filter(v => v.f.tapa < 4).sort((a, b) => nota(a) - nota(b))[0], f = v?.f || faces.filter(f => f.tapa < 4).sort((a, b) => (a.tapa > 1) - (b.tapa > 1) || b.l - a.l)[0]; if (f) sai[ini[k] + f.i] = 3; else conta.presa++;
   } return { sai, conta };
 }
 const INDUSTRIAIS = [[-3368.8, -3890.3]];      // estrutura de pátio industrial que o contorno desenharia como prédio: galpão de chapa com um portão
-const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
 function semPortas({ T, P, ini }, sai) {      // o byte sem o vão da porta: 7 onde não há rua, chapa nas industriais
   const b = new Uint8Array(T); for (let i = 0; i < T; i++) b[i] = sai[i] << 3 | (sai[i] === 1 || sai[i] === 2 ? 0 : 7);
   P.forEach((r, k) => { if (!INDUSTRIAIS.some(p => dentro(r, p[0], p[1]))) return; let falta = true; for (let i = ini[k]; i < ini[k + 1]; i++) { const porta = falta && sai[i] > 1; if (porta) falta = false; b[i] = sai[i] << 3 | (porta ? 6 : 5); } }); return b;
@@ -66,26 +72,29 @@ async function paredes(arq) {
   } finally { await nav?.close(); srv.kill(); }
 }
 const resto = v => v - Math.floor(v), sorteio = (x, y) => { let a = resto(x * .1031), b = resto(y * .1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return resto((a + b) * c); };      // o h21 do sombreador
-/** a parede (vãos v0 a v0 + nb, chão de sa a sc em 1/32 de andar) já mostra porta com o sorteio do sombreador? null. Senão, o vão em que cabe uma: [vão ou -1, folga]; de 2 para
+/** topo: o alto da parede, em andares; tapada(j, x): o ponto x (0 a 1) do vão j está encostado no vizinho.
+ *  a parede (vãos v0 a v0 + nb, chão de sa a sc em 1/32 de andar) já mostra porta com o sorteio do sombreador? null. Senão, o vão em que cabe uma: [vão ou -1, folga]; de 2 para
  *  cima, o chão está longe do piso e a porta é desenhada à parte, da altura do chão */
-function portaNaFrente(v0, nb, sa, sc, est, ter, emb, tom, na, fundos) {
+function portaNaFrente(v0, nb, sa, sc, est, ter, emb, tom, na, fundos, topo, tapada) {
   let vao = -1, folga = 9; for (let j = 0; j < nb; j++) {
     const base = (sa + (sc - sa) * (j + .5) / nb) / 32, s = base + .04, x = v0 + j + tom * 3; let d = Math.abs(base) + Math.abs((j + .5) / nb - .5) * .02;
+    if (tapada(j, .81) || ter && tapada(j, .26)) continue;      // onde o atlas põe a porta
     if (emb && s < -.2) { if (!fundos && base * -3 >= 2.6 && tom * .271 % 1 < .35 && sorteio(x, 5) < .3) return null; }
     else if (s <= .3) { const linha = ter ? 4 : est; if (linha === 4 || linha === 2) { const c = Math.floor(sorteio(x, linha * 7 + (est === 3 ? 0 : tom)) * 4); if (c === 1 || linha === 4 && c === 3) return null; } }
-    if (s < -.2 || s >= .3) d = base + .72 > na ? 9 : d + 2; if (d < folga) { folga = d; vao = v0 + j; } }
+    if (s < -.2 || s >= .3) d = base + .75 > Math.min(na, topo) ? 9 : d + 2; if (d < folga) { folga = d; vao = v0 + j; } }
   return [vao, folga];
 }
-function poePortas({ P, ini }, sai, b, L) {      // uma porta garantida na principal ou, se o terreno não deixa, na outra que dá para a rua; na casa de fundos, na parede marcada
+function poePortas({ P, ini }, sai, b, L) {
+  const viz = vizinho(P);      // uma porta garantida na principal ou, se o terreno não deixa, na outra que dá para a rua; na casa de fundos, na parede marcada
   const par = new Map(), chave = (a, c) => [...a, ...c].map(v => v.toFixed(1)).join(); for (const w of L) { const c = chave([w[0], w[1]], [w[2], w[3]]); if (!par.has(c)) par.set(c, w); }
   P.forEach((r, k) => { const m = r.length, i0 = ini[k]; if ([5, 6].includes(b[i0] & 7)) return; const vira = r.reduce((t, a, i) => { const c = r[(i + 1) % m]; return t + a[0] * c[1] - a[1] * c[0]; }, 0) < 0; let alvo = null;
     for (let n = 0; n < m; n++) { const i = vira ? (2 * m - 2 - n) % m : n, f = sai[i0 + i]; if (!f) continue; const a = r[i], c = r[(i + 1) % m], l = Math.hypot(c[0] - a[0], c[1] - a[1]), w = l < 1.6 ? null : par.get(vira ? chave(c, a) : chave(a, c)); if (!w) continue;      // sem par: o app não desenha esse
-      const [, , , , u0, u1, , , sa, sc, e, tom, na] = w, p = portaNaFrente(Math.round(u0), Math.round(u1 - u0), sa, sc, e & 3, e & 8, e & 16, tom, na, f === 3); if (!p) return; const d = p[1] + (f === 1 ? .5 : 0) + (l < 2.4 ? 1 : 0); if (p[0] >= 0 && (!alvo || d < alvo.d)) alvo = { i: i0 + i, d, v: p[0] }; }
+      const [, , , , u0, u1, , v1, sa, sc, e, tom, na] = w, nb = Math.round(u1 - u0), dx = (w[2] - w[0]) / l, dy = (w[3] - w[1]) / l, p = portaNaFrente(Math.round(u0), nb, sa, sc, e & 3, e & 8, e & 16, tom, na, f === 3, v1, (j, x) => { const q = (j + x) / nb * l; return coberto(viz, k, w[0] + dx * q, w[1] + dy * q, dy, -dx); }); if (!p) return; const d = p[1] + (f === 1 ? .5 : 0) + (l < 2.4 ? 1 : 0); if (p[0] >= 0 && (!alvo || d < alvo.d)) alvo = { i: i0 + i, d, v: p[0] }; }
     if (alvo) b[alvo.i] = sai[alvo.i] << 3 | 1 + (alvo.v & 3); });
 }
 if (process.argv[1]?.endsWith('frentes.mjs')) {
   const checa = process.argv.includes('--check'), tudo = !checa || process.argv.includes('--portas'), D = lePredios(), { sai, conta } = frentes(D, leRuas()), b = new Uint8Array(8 + D.T), v = new DataView(b.buffer); v.setUint32(0, resumoPredios(D.px, D.py), true); v.setUint32(4, D.T, true); const corpo = b.subarray(8); corpo.set(semPortas(D, sai));
-  console.log(`${D.N} prédios: ${conta.rua} de frente para a rua (${conta.esquina} de esquina), ${conta.fundos} de fundos (${conta.isolado} sem rua a ${LONGE} m)`);
+  console.log(`${D.N} prédios: ${conta.rua} de frente para a rua (${conta.esquina} de esquina), ${conta.fundos} de fundos (${conta.isolado} sem rua a ${LONGE} m, ${conta.presa} sem parede livre)`);
   if (tudo) { poePortas(D, sai, corpo, await paredes(b)); console.log(corpo.reduce((t, x) => t + ((x & 7) > 0 && (x & 7) < 5), 0), 'portas postas'); }
   const alvo = new URL('frentes.bin', DADOS); let atual = null; try { atual = gunzipSync(readFileSync(alvo)); } catch {}
   const porta = x => (x & 7) > 0 && (x & 7) < 5, igual = atual?.length === b.length && b.every((x, i) => x === atual[i] || !tudo && i > 7 && porta(atual[i]) && x >> 3 === atual[i] >> 3);

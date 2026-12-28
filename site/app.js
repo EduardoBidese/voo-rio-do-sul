@@ -315,7 +315,7 @@ function montaPredios(b, frentes) {
   };
   const caixa = (c, w, h, cx, cy, u, v, z0, z1, inf) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [cx + s * w * u[0] + t * h * v[0], cy + s * w * u[1] + t * h * v[1]]); for (let i = 0; i < 4; i++) { const a = q[i], d = q[(i + 1) % 4]; face([[...a, z0], [...d, z0], [...d, z1], [...a, z1]], inf); } face(q.map(p => [...p, z1]), inf); };
   const malhas = () => { if (!G) return; const faixas = []; let tudo = G.base; const fixos = tudo.length; if (G.k.size) { tudo = tudo.slice(); for (const [ds, x] of G.k) { faixas.push([ds, tudo.length, x.length]); for (const v of x) tudo.push(v); } } if (!tudo.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); normalESolo(g, G.n); g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(G.u), 2)); g.setAttribute('aInf', new THREE.BufferAttribute(new Uint8Array(G.i), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(tudo), 1));
-    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
+    const Qd = quadras[qAtual], m = new THREE.Mesh(g, matPredio(Qd.u, 1)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); Qd.predios = m; if (faixas.length) { g.index.setUsage(THREE.DynamicDrawUsage); Qd.troca = { fixos, faixas, ix: g.index, tudo: Uint32Array.from(tudo) }; } };
   // os acrescentados no fim do arquivo (_scripts/predios_faltam.py) entram na malha da quadra deles, com sorteio próprio para não mudar os outros. A semente é o 1º vértice (em 0,2 m), não o índice: tirar ou pôr peça na lista não muda a cara das que ficam
   const ini = new Uint32Array(N + 1), grupos = new Map(); let qAtual = -1; const N0 = nLev ?? N;
   for (let k = 0; k < N; k++) { ini[k + 1] = ini[k] + nn[k]; let g = grupos.get(qd[k]); if (!g) grupos.set(qd[k], g = []); g.push(k); }
@@ -435,10 +435,10 @@ const BASE_GLSL = `
         }
         return c;
       }`;
-function matPredio(u) {
-  return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM } }, {
+function matPredio(u, comum = 0) {      // comum: os genéricos; nas paredes das zonas a porta de cima pode ter sacada em geometria
+  return remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'predio', { ...u, uF: { value: texFach }, uFM: { value: texFachM }, uComum: { value: comum } }, {
     vCab: 'attribute vec2 aUV; attribute vec4 aInf; attribute float aSolo; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf;', vPos: 'vUVf = aUV; vInf = aInf; vSolo = aSolo * .03125;',
-    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
+    fCab: FOTO_GLSL + `precision highp sampler2DArray; uniform sampler2DArray uF, uFM; uniform float uComum; varying vec2 vUVf; varying float vSolo; flat varying vec4 vInf; float gVidro; float gFoto;
       const vec3 PAL[12] = vec3[12](${PAL.map(c => `vec3(${c.map(v => (v ** 2.2).toFixed(4))})`)});
       ${TELHA_GLSL}
       ${TETO_GLSL}
@@ -447,10 +447,10 @@ function matPredio(u) {
       gVidro = 0.; gFoto = 0.; gQueda = vec2(0.); float tipo = vInf.x, tom = vInf.z; vec3 tinta = PAL[int(mod(tom, 12.))] * (.86 + .28 * fract(tom * .0913)); vec3 c = tinta;
       float suj = ru2(vWP.xz * .35 + vWP.y * .4) * .16 + .92; float dC = distance(vWP, cameraPosition);
       if (tipo < .5) {
-        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf), gs = vec2(dFdx(vSolo), dFdy(vSolo)), gu = vec2(gx.x, gy.x); float est = mod(vInf.y, 4.), ter = step(7.5, mod(vInf.y, 16.)), emb = step(15.5, mod(vInf.y, 64.)), cod = step(3.5, mod(vInf.y, 8.)) + 2. * step(63.5, mod(vInf.y, 128.)) + 4. * step(127.5, vInf.y);      // cod: COD, no montaPredios
+        float andar = floor(vUVf.y), vao = floor(vUVf.x); vec2 gx = dFdx(vUVf), gy = dFdy(vUVf), hx = gx, hy = gy, gs = vec2(dFdx(vSolo), dFdy(vSolo)), gu = vec2(gx.x, gy.x); float est = mod(vInf.y, 4.), ter = step(7.5, mod(vInf.y, 16.)), emb = step(15.5, mod(vInf.y, 64.)), cod = step(3.5, mod(vInf.y, 8.)) + 2. * step(63.5, mod(vInf.y, 128.)) + 4. * step(127.5, vInf.y);      // cod: COD, no montaPredios
         bool aqui = cod > .5 && cod < 4.5 && mod(vao, 4.) == cod - 1. || cod == 6. && mod(vao, 4.) < .5;   // vão da porta garantida
         float chaoV = vSolo + dot(gs, gu) / max(dot(gu, gu), 1e-14) * (vao + .5 - vUVf.x), yp = (vUVf.y - chaoV) / .7;      // chão no meio do vão; yp, a altura acima dele em portas
-        bool solta = aqui && (chaoV < -.24 || chaoV >= .26);      // chão longe do piso: a porta sai dele, por cima da parede
+        bool solta = aqui && (chaoV < -.24 || chaoV >= .26) && chaoV + .74 < vInf.w;      // chão longe do piso: a porta sai dele, num vão só dela (sem janela nos andares que ela toca)
         if (andar >= 0. && vUVf.y < vInf.w) {
           // janela e barranco (site/assenta.js faz o mesmo na geometria): s = o chão no meio do vão, em fração do andar. A porta sobe até ele; a janela
           // fica com o peitoril logo acima, mais baixa; sem altura para ela, a parede fica lisa
@@ -459,19 +459,23 @@ function matPredio(u) {
           float linha = andar < .5 && ter > .5 && s < .36 && !alto ? 4. : est; float col = est == 1. && linha < 4. ? floor(fract(tom * .37) * 4.) : floor(h21(vec2(vao + tom * 3., linha * 7. + (est == 3. ? 0. : tom))) * 4.);
           float f = fract(vUVf.y); if (alto && linha == 2. && col == 1.) col = 0.;
           if (cod > 4.5 && cod < 6.5) col = mod(col, 2.);
-          if (solta) { if (est != 1. && est != 3. && yp > -1.4 && yp < 1.) { linha = 2.; col = 0.; } }
-          else if (aqui && andar < .5 && !alto && s < .3) { if (est == 3. || linha == 4. && col == 2.) { linha = 4.; col = 1.; } else if (linha == 4. || est == 1.) { linha = 4.; if (col != 1.) col = 3.; } else { linha = 2.; col = 1.; } }
+          if (uComum > .5 && linha == 2. && col == 1. && andar > .5 && s < -.2) col = 0.;      // porta no ar, sem sacada: janela
+          bool lisa = solta && andar < chaoV + .7 && andar + 1. > chaoV;
+          if (!solta && aqui && andar < .5 && !alto && s < .3) { if (est == 3. || linha == 4. && col == 2.) { linha = 4.; col = 1.; } else if (linha == 4. || est == 1.) { linha = 4.; if (col != 1.) col = 3.; } else { linha = 2.; col = 1.; } }
           if (s > .06) {
             if (linha == 0. && col == 2. || linha == 2. && col == 1. && s > .3) col = 0.;
             float pe = linha == 0. ? .25 : linha == 1. ? .31 : linha == 2. ? .35 : col < 1.5 ? .62 : .24, k = 1.;
             if (linha == 4. || linha == 2. && col == 1.) { k = max(1., (linha == 2. ? .72 : col == 0. ? .90 : .79) / (1. - s)); f = .03 + (f - s + .03) * k; } else if (s > pe) { k = (1. - pe) / (1. - s); f = 1. - (1. - f) * k; }
             f = max(f, .06); gx.y *= k; gy.y *= k;
           }
-          if (s < .74) {
+          if (lisa) {      // o trecho sem janela da mesma parede
+            vec3 k = est == 1. || est == 3. ? vec3(1., .15, .05) : vec3(.24, 1., 0.), uv = vec3(fract(vUVf.x) * k.x + (k.x < 1. ? .02 : 0.), fract(vUVf.y) * k.y + k.z, est == 1. ? 4. + floor(fract(tom * .37) * 4.) : est == 3. ? 12. + col : 8.);
+            vec3 t = pow(textureGrad(uF, uv, hx * k.xy, hy * k.xy).rgb, vec3(2.2)); c = mix(t, t * tinta * 1.28, textureGrad(uFM, uv, hx * k.xy, hy * k.xy).g);
+          } else if (s < .74) {
           vec3 uv = vec3(fract(vUVf.x), f, linha * 4. + col); vec3 t = pow(textureGrad(uF, uv, gx, gy).rgb, vec3(2.2)); vec3 mm = textureGrad(uFM, uv, gx, gy).rgb;
           c = mix(t, t * tinta * 1.28, mm.g); gVidro = mm.r;
           }
-        } else if (emb > .5 && vUVf.y < 0.) c = embasamento(vUVf, chaoV, tom, tinta, gx, gy, mod(vInf.y, 64.) < 47.5, cod < .5);
+        } else if (emb > .5 && vUVf.y < 0.) c = embasamento(vUVf, chaoV, tom, tinta, gx, gy, mod(vInf.y, 64.) < 47.5 && !solta, cod < .5);
         if (solta && yp < 1.) { float xp = (fract(vUVf.x) - .68) / .26; if (xp > 0. && xp < 1.) { c = pow(textureGrad(uF, vec3(mix(.612, .886, xp), max(yp, .03) * .68, 9.), gx, gy).rgb, vec3(2.2)); gVidro = 0.; } }
         c *= suj * mix(.72, 1., smoothstep(-.2, 1.4, vUVf.y - emb * min(vSolo, 0.)));
       } else if (tipo < 1.5) { c = fotoEm(vWP.xz); ${REALCA_TELHA ? 'c = realceTelha(c);' : ''} gFoto = 1.; if (dC < 350.) c *= 1. + (ru2(vWP.xz * 2.7) + ru2(vWP.xz * 9.) - 1.) * .16 * (1. - dC / 350.); }
