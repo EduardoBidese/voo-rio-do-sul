@@ -64,7 +64,8 @@ def confere(finais):
     tab = COR.pop("tracado", {})
     POS0, vs0 = ruas_osm(TIPOS_CONFERE)
     COR["tracado"] = tab
-    exc = COR.get("excecoes", [])
+    exc = COR.get("excecoes", []) + [(q[0], q[1], 16, "medido na foto de 2022") for l in COR.get("foto22", {}).values() for q in l if abs(q[2] or 0) > .3]; visto22 = COR.get("foto22_ok", [])      # visto22: transições conferidas no olho sobre a foto
+    do_olho = lambda p: any(math.dist(p, (x, y)) <= r for x, y, r, _ in visto22)
     def cadeias(vs, P):
         linhas = {}
         for e, nos_, *_ in vs:
@@ -99,7 +100,7 @@ def confere(finais):
             achados += [a[2] for a, b in zip(g_, g_[1:]) if a[1] * b[1] < 0 and b[0] - a[0] < 25]
         return achados
     C, C0 = cadeias(finais[1], finais[0]), cadeias(vs0, POS0)
-    s0 = esses(C0); novas = [q for q in esses(C) if all(math.dist(q, a) > 20 for a in s0)]
+    s0 = esses(C0); novas = [q for q in esses(C) if all(math.dist(q, a) > 20 for a in s0) and not do_olho(q)]
     grade = defaultdict(list)
     for c in C0:
         for a, b in zip(c, c[1:]):
@@ -133,13 +134,13 @@ def confere(finais):
         if not por_fim[a[0]] or not por_fim[b[0]]: continue
         g0 = vao_em(POS0, do_lado(POS0, por_base[a[0]], m, 16) or [a], do_lado(POS0, por_base[b[0]], m, 40) or [b], m)
         g1 = vao_em(finais[0], do_lado(finais[0], por_fim[a[0]], m, 22) or por_fim[a[0]], do_lado(finais[0], por_fim[b[0]], m, 46) or por_fim[b[0]], m)
-        if g1 < g0 - .5: fechados.append((round(m[0]), round(m[1]), round(g0 - g1, 1)))
+        if g1 < g0 - .5 and g0 > .2: fechados.append((round(m[0]), round(m[1]), round(g0 - g1, 1)))
     def degraus(P_, S_):
         o = []
         for i, j, _ in vizinhos(P_, S_):
             if abs(S_[i][4] - S_[j][4]) > 1.5: n = ({S_[i][2], S_[i][3]} & {S_[j][2], S_[j][3]}).pop(); o.append(P_[n])
         return o
-    d0 = degraus(POS0, B_); degr = [p for p in degraus(finais[0], F) if all(math.dist(p, q) > 15 for q in d0)]
+    d0 = degraus(POS0, B_); degr = [p for p in degraus(finais[0], F) if all(math.dist(p, q) > 15 for q in d0) and not do_olho(p)]
     def ligados(vs_):
         o = defaultdict(set)
         for e, nos_, *_ in vs_:
@@ -163,13 +164,13 @@ def confere(finais):
         L_ = [finais[0][n] for n in nos_]; k_ = [max(1, math.ceil(math.dist(a, b) / 3)) for a, b in zip(L_, L_[1:])]      # de 3 em 3 m, para a conta não depender de quantos pontos a linha tem
         for p in L_[:1] + [(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k) for a, b, k in zip(L_, L_[1:], k_) for j in range(1, k + 1)]:
             d_ = min((math.dist(p, perto_seg(p, a, b)) for a, b in zip(c, c[1:]) if a != b), default=0)
-            if ant and abs(d_ - ant[0]) > .1 * math.dist(p, ant[1]) + .35 and all(math.dist(p, q) > 8 for q in quinas[e["id"]]): rapidas.append((round(p[0]), round(p[1]), round(abs(d_ - ant[0]), 1)))
+            if ant and abs(d_ - ant[0]) > .1 * math.dist(p, ant[1]) + .35 and all(math.dist(p, q) > 8 for q in quinas[e["id"]]) and not do_olho(p): rapidas.append((round(p[0]), round(p[1]), round(abs(d_ - ant[0]), 1)))
             ant = (d_, p)
     print(f"  pares de pista com o vão fechado {len(fechados)}, degraus de largura novos {len(degr)} (da base {len(d0)}), ligações perdidas {len(soltas)}, deslocamento que varia depressa {len(rapidas)}")
     for q in fechados[:12]: print("  vão fechado em", q)
     for q in degr[:12]: print("  degrau em", round(q[0]), round(q[1]))
     for q in soltas[:12]: print("  soltou em", round(q[0]), round(q[1]))
-    for q in rapidas[:12]: print("  varia depressa em", q)
+    for q in rapidas[:80]: print("  varia depressa em", q)
     return len(novas) + len(longe) + len(fechados) + len(degr) + len(soltas) + len(rapidas)
 
 TIPOS_CONFERE = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service", "pedestrian", "track", "trunk_link", "primary_link", "secondary_link", "tertiary_link"}
@@ -521,7 +522,7 @@ def fixa(P, saida):
     return P, fim
 
 def foto22(P, saida):
-    """desvio medido contra a ortofoto de 2022, por último: COR["foto22"] = {via: [[x, y, desvio para a esquerda, largura ou null]...]}, pontos na ordem da via; entre eles o desvio e a largura variam em linha reta, fora deles não muda nada.
+    """desvio medido contra a ortofoto de 2022, por último: COR["foto22"] = {via: [[x, y, desvio para a esquerda, largura ou null, calçada ou null]...]}, pontos na ordem da via; entre eles o desvio e a largura variam em linha reta, fora deles não muda nada.
     O nó comum anda uma vez só, para onde satisfaz as duas ruas; a que cruza apenas estica ou encurta no próprio rumo."""
     tab = COR.get("foto22", {}); novo = -3 * 10 ** 9; pede = defaultdict(list); fim = []; viz = defaultdict(list)
     por = defaultdict(list)
@@ -537,10 +538,11 @@ def foto22(P, saida):
         for a, b in S: ac.append(ac[-1] + math.dist(P[a], P[b]))
         def onde(q):
             m = min(range(len(S)), key=lambda i: math.dist(q, perto_seg(q, P[S[i][0]], P[S[i][1]]))); return ac[m] + math.dist(P[S[m][0]], perto_seg(q, P[S[m][0]], P[S[m][1]]))
-        C = sorted((onde((x, y)), d, w) for x, y, d, w in T)
+        C = sorted(((onde(t[:2]), t[2], t[3], t[4] if len(t) > 4 else None) for t in T), key=lambda c: c[0])
         def vale(s, k):
             c = [(q[0], q[k]) for q in C if q[k] is not None]
-            return None if not c or s < c[0][0] - .01 or s > c[-1][0] + .01 else next((a[1] + (b[1] - a[1]) * (s - a[0]) / max(b[0] - a[0], .01) for a, b in zip(c, c[1:]) if s <= b[0] + .01), c[-1][1])
+            if not c or s < c[0][0] - .6 or s > c[-1][0] + .6: return None
+            s = min(max(s, c[0][0]), c[-1][0]); return next((a[1] + (b[1] - a[1]) * (s - a[0]) / max(b[0] - a[0], .01) for a, b in zip(c, c[1:]) if s <= b[0] + .01), c[-1][1])
         i = 0
         for e, nos, w, cal in l:
             ped = []; w = larg_de(e, w)
@@ -551,11 +553,11 @@ def foto22(P, saida):
                     n = b if j == k else novo
                     if j < k: P[n] = (A[0] + (B[0] - A[0]) * j / k, A[1] + (B[1] - A[1]) * j / k); novo -= 1
                     for no, s in ((ant, s0 + L * (j - 1) / k), (n, s0 + L * j / k)): pede[no].append((n_, vale(s, 1) or 0))
-                    nw = vale(s0 + L * (j - .5) / k, 2); nw = w if nw is None else math.floor(nw * 2 + .5) / 2
-                    if ped and ped[-1][1] == nw: ped[-1][0].append(n)
-                    else: ped.append([[ant, n], nw])
+                    nw = vale(s0 + L * (j - .5) / k, 2); nw = w if nw is None else math.floor(nw * 2 + .5) / 2; nc = vale(s0 + L * (j - .5) / k, 3); nc = cal if nc is None else round(nc * 5) / 5
+                    if ped and ped[-1][1:] == [nw, nc]: ped[-1][0].append(n)
+                    else: ped.append([[ant, n], nw, nc])
                     ant = n
-            fim += [(e, n, v, cal) for n, v in ped]
+            fim += [(e, n, v, c) for n, v, c in ped]
     anda = {}
     for no, l in pede.items():
         if not any(d for _, d in l): continue
@@ -584,7 +586,7 @@ def ruas_cru(tipos):
     """vias do OSM com as correções: ({nó: (x, y)}, [(elemento, [nós], largura medida ou None)]).
     As avenidas largas não são simétricas em volta do eixo do mapa: cada meia pista para a 1,5 m da parede mais próxima (o eixo se desloca; faltando espaço, estreita)."""
     from rasterio.warp import transform
-    bruto = json.load(open(FONTE / "osm.json", encoding="utf8"))["elements"]
+    bruto = json.load(open(FONTE / "osm.json", encoding="utf8"))["elements"] + json.load(open(Path(__file__).with_name("osm_borda.json"), encoding="utf8"))["elements"]
     vs = [e for e in bruto if e["type"] == "way" and e.get("tags", {}).get("highway") in tipos and e["tags"].get("area") != "yes" and e["id"] not in FORA]
     ids, pos = [], {}
     for e in vs:
@@ -652,7 +654,7 @@ def ruas_cru(tipos):
                 for no, x, y in pts:
                     if not no: no = novo; novo -= 1
                     pos[no] = (x, y); nos.append(no)
-                saida.append((e, nos, w_, 0 if t["highway"] == "service" else cal))      # acesso e pátio não têm calçada
+                saida.append((e, nos, w_, 0 if e["tags"]["highway"] == "service" else cal))      # acesso e pátio não têm calçada
             continue
         if e["id"] not in largas: saida.append((e, e["nodes"], None, 0)); continue
         nos, larg = largas[e["id"]]; pedacos = []      # um pedaço por largura (meio metro); pedaço com menos de 15 m se junta ao vizinho, na menor largura
