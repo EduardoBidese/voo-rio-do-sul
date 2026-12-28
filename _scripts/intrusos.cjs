@@ -67,7 +67,7 @@ async function olha({ x, y, p }) {
           for (let u = 0; u <= N; u++) for (let w = 0; w <= N - u; w++) {
             const a = u / N, b = w / N, s = 1 - a - b, X = v[0][0] * s + v[1][0] * a + v[2][0] * b, Y = v[0][1] * s + v[1][1] * a + v[2][1] * b, H = v[0][2] * s + v[1][2] * a + v[2][2] * b;
             if (!dentro(q.c, X, Y) || folga(q.c, X, Y) < .3) continue;
-            const alto = H - V.chao(X, Y); if (alto < .5 || alto > 80 || alto > 38 && Math.hypot(X - x, Y - y) < 6) continue;      // acima de 80 m é céu; a 45 m sobre o ponto está o próprio drone
+            const alto = H - V.chao(X, Y); if (alto < .5 || alto > 80 || alto > 38 && Math.hypot(X - V.drone.x, Y - V.drone.y) < 6) continue;      // acima de 80 m é céu; em volta de V.drone está o próprio drone (na beira da área de voo ele não fica sobre o ponto)
             const chave = q.i + '|' + (zona || 'sempre') + '|' + o.id;
             let f = achado.get(chave);
             if (!f) { const cor = g.attributes.aCor || g.attributes.color; achado.set(chave, f = { peca: q.i, zona: zona || 'sempre ligado', malha: o.id, nome: o.name || o.parent?.name || '', inst: o.isInstancedMesh ? o.count : 0, tris: ntri, atrib: Object.keys(g.attributes).join(), cor: cor ? [0, 1, 2].map(e => Math.round(cor.array[v[0][3] * cor.itemSize + e] * (cor.array instanceof Float32Array ? 255 : 1))) : null, n: 0, x: 0, y: 0, alto: 0, acima: -99, caixa: [1e9, 1e9, -1e9, -1e9], cores: {}, pts: new Set() }); }

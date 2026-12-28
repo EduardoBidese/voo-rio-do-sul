@@ -55,7 +55,7 @@ export function frentes({ N, T, P, ini }, ruas, de0 = 0, ate = N) {
     const nota = v => v.sec * 1e4 + v.d + (v.f.l < 2.4) * 20 + (v.f.tapa > 1) * 1e3, v = l.filter(v => v.f.tapa < 4).sort((a, b) => nota(a) - nota(b))[0], f = v?.f || faces.filter(f => f.tapa < 4).sort((a, b) => (a.tapa > 1) - (b.tapa > 1) || b.l - a.l)[0]; if (f) sai[ini[k] + f.i] = 3; else conta.presa++;
   } return { sai, conta };
 }
-const INDUSTRIAIS = [[-3368.8, -3890.3]];      // estrutura de pátio industrial que o contorno desenharia como prédio: galpão de chapa com um portão
+const INDUSTRIAIS = [[-3368.8, -3890.3], [-3439, -3791], [-3318, -3836]];      // estruturas de pátio industrial que o contorno desenharia como prédio: galpão de chapa com um portão
 function semPortas({ T, P, ini }, sai) {      // o byte sem o vão da porta: 7 onde não há rua, chapa nas industriais
   const b = new Uint8Array(T); for (let i = 0; i < T; i++) b[i] = sai[i] << 3 | (sai[i] === 1 || sai[i] === 2 ? 0 : 7);
   P.forEach((r, k) => { if (!INDUSTRIAIS.some(p => dentro(r, p[0], p[1]))) return; let falta = true; for (let i = ini[k]; i < ini[k + 1]; i++) { const porta = falta && sai[i] > 1; if (porta) falta = false; b[i] = sai[i] << 3 | (porta ? 6 : 5); } }); return b;
