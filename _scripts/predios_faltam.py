@@ -2,7 +2,8 @@
 acrescenta, no FIM do predios.bin, os contornos de predios_faltam.json (traçados sobre a ortofoto; altura do levantamento de 2012).
     python -X utf8 _scripts/predios_faltam.py       repetível; roda sozinho no fim do predios_ajustes.py
 Os índices anteriores não mudam. O json traz n0 (quantos o arquivo tinha antes) e, por construção, c (contorno em metros), h (altura acima do
-chão), tel (1 = duas águas, 0 = plano) e, quando se sabe, pav (andares: 1 = casa térrea). O app.js junta os acrescentados à malha da quadra deles. Depois: _scripts/zonas.mjs."""
+chão), tel (1 = duas águas, 0 = plano) e, quando se sabe, pav (andares: 1 = casa térrea) e
+est (1 = altura estimada pelo tamanho e pela sombra na ortofoto, não medida: o prédio não aparece no levantamento de 2012). O app.js junta os acrescentados à malha da quadra deles. Depois: _scripts/zonas.mjs."""
 import gzip, json
 from pathlib import Path
 import numpy as np
