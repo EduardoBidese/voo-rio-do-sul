@@ -88,15 +88,15 @@ export function* resolve(O, chao, ar, jan, portas, grupo, fora, conta, registra)
   const livre = (b, ate = 1.1) => { for (const [t, c] of perto(b)) { if (c[1] < -.5 || c[0] > .5 || c[3] < .2 || c[2] > ate || c[4] > b.z0 + 1.9 || c[5] < b.g + .25 || fora.has(t)) continue; return false; } return !dentroDeOutro(b) && !emPista(X(b, b.um, .5), -Z(b, b.um, .5), .3); };
   // telhadinho, toldo ou marquise logo acima do vão: a porta não sai dali
   const coberta = a => perto(a).some(([t, c]) => c[4] > a.z0 + 2.05 && c[4] < a.z0 + 2.75 && c[3] > .7 && c[3] < 3 && c[2] < .3 && c[0] < .3 && c[1] > -.3 && Math.abs(n[t * 12 + 1]) > 60);
-  // piso debaixo do alpendre, com guarda-corpo e sem escada: só quando nenhuma cabe. Com a cerca rente à parede, uma laje curta que passa por cima dela
+  // piso debaixo do alpendre, com guarda-corpo e sem escada: só quando nenhuma cabe. Com a cerca rente à parede ou o portão da garagem embaixo, uma laje que passa por cima
   const piso = a => {
-    for (const f of [1.2, .9, .6, .45]) for (const m of [1.6, 1.1, .6]) {
-      let bate = false; for (let i = 0; i <= 4 && !bate; i++) bate = naRua(a, m * (i / 2 - 1), f, { rua: 1.4 }, false); const tira = new Set(), laje = f < .6;
+    for (const [f, laje] of [[1.2], [.9], [.6], [.9, true], [.45, true]]) for (const m of [1.6, 1.1, .6]) {
+      let bate = false; for (let i = 0; i <= 4 && !bate; i++) bate = naRua(a, m * (i / 2 - 1), f, { rua: 1.4 }, false); const tira = new Set();
       if (!bate && (laje ? !perto(a).some(([, c]) => c[1] > -m && c[0] < m && c[3] > .2 && c[2] < f && c[5] > a.z0 - .02 && c[4] < a.z0 + 2) : cabe(a, -m, m, f, a.z0 + 2, tira, true))) return { ...FIRME, f, laje, dir: 0, z: [], u0: -m, u1: m, q1: f, p0: -m, p1: m, tira };
     } return null;
   };
   // porta no pavimento de baixo, junto ao chão, onde a parede estiver lisa
-  const terreo = a => { for (const u of [0, 1.4, -1.4, 1.9, -1.9, 2.4, -2.4, 3, -3, 3.6, -3.6]) { const g = solo(a, u, .3); if (a.z0 - g < 2.3 || Math.abs(solo(a, u - .6, .3) - solo(a, u + .6, .3)) > .35 || !paredeAte(a, u - .65) || !paredeAte(a, u + .65) || naRua(a, u, .5, { rua: .3, muro: 0 })) continue; if (perto(a).some(([t, c]) => c[1] > u - .7 && c[0] < u + .7 && c[3] > .03 && c[2] < 1 && c[5] > g + .2 && c[4] < g + 2.3 && !fora.has(t) && !a.pecas.includes(t) && !a.pano.includes(t))) continue; return { ...a, um: a.um + u, g }; } return null; };
+  const terreo = a => { for (const u of [0, 1.4, -1.4, 1.9, -1.9, 2.4, -2.4, 3, -3, 3.6, -3.6]) { const g = solo(a, u, .3); if (a.z0 - g < 2.3 || Math.abs(solo(a, u - .6, .3) - solo(a, u + .6, .3)) > .35 || !paredeAte(a, u - .65) || !paredeAte(a, u + .65) || naRua(a, u, .5, { rua: .3, muro: 0 })) continue; if (perto(a).some(([t, c]) => c[1] > u - .7 && c[0] < u + .7 && c[3] > (k[t * 12 + 3] === METAL ? -.05 : .03) && c[2] < 1 && c[5] > g + .2 && c[4] < g + 2.3 && !fora.has(t) && !a.pecas.includes(t) && !a.pano.includes(t))) continue; return { ...a, um: a.um + u, g }; } return null; };
   const casa = a => a.casa === undefined ? a.casa = casaDe(X(a, a.um, -.3), -Z(a, a.um, -.3)) || null : a.casa, vivas = new Map(); for (const a of portas) { const c = casa(a); if (c) { const l = vivas.get(c) || []; if (!l.some(b => Math.abs(b.z0 - a.z0) < .05 && Math.abs(b.d - a.d) < .1 && Math.abs(b.um - a.um) < .3)) l.push(a); vivas.set(c, l); } }
   // no prédio com duas portas a resolver, a mais alta primeiro: se só uma ficar, é a de menor desnível
   { const g = new Map(); ar.forEach((a, i) => { const c = casa(a); if (c) (g.get(c) || g.set(c, []).get(c)).push(i); }); for (const l of g.values()) if (l.length > 1) { const o = l.map(i => ar[i]).sort((a, b) => b.z0 - b.g - a.z0 + a.g); l.forEach((i, j) => { ar[i] = o[j]; }); } }
