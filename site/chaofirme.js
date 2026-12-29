@@ -52,11 +52,24 @@ export function criaChao(C) {
     for (const B of C.malha?.vivos.values() || []) { const m = B.carros; if (!m || Math.abs(B.x0 + 200 - x) > 240 || Math.abs(B.y0 + 200 - y) > 240) continue; for (let i = 0; i < m.length; i += 16) { const X = m[i + 12], Y = -m[i + 14]; if (Math.abs(X - x) > G || Math.abs(Y - y) > G) continue; const k = 'm' + chaveP(X, Y); if (levados.has(k)) { if (m[i]) some(B, i); continue; } parados.set(k, { k, x: X, y: Y, z: m[i + 13], a: Math.atan2(-m[i + 2], m[i]), B, i, t: 0 }); } }
     for (const p of parados.values()) perto.push(caixa(retangulo(p.x, p.y, p.a, 1.8, .76), { zt: p.z + 1.4, zb: undefined }));
     for (const c of frota) if (c !== meu || !dirige) perto.push(caixa(retangulo(c.x, c.y, c.rumo + Math.PI / 2, 2.05, .86), { zt: c.z + 1.4, zb: undefined, meu: c }));
-    // filas do trânsito
-    for (const g of filas ||= cena.children.filter(m => m.geometry?.attributes.iPos && m.geometry.attributes.iInc).map(m => { m.geometry.computeBoundingBox?.(); return [m.geometry, m.geometry.boundingBox ? m.geometry.boundingBox.max.x : 2]; })) { const p = g[0].attributes.iPos.array, q = g[0].attributes.iInc.array; for (let i = 0; i < g[0].instanceCount; i++) { const X = p[i * 4], Y = -p[i * 4 + 2]; if (Math.abs(X - x) < G && Math.abs(Y - y) < G) perto.push(caixa(retangulo(X, Y, Math.atan2(q[i * 2 + 1], p[i * 4 + 3]), g[1], .9), { zt: p[i * 4 + 1] + 1.4, zb: undefined })); } }
+    fixos = perto; perto = fixos.concat(naFila(x, y));
     ruasPerto = trechos(x, y).filter(s => Math.min(s[0], s[2]) - s[4] < x + G && Math.max(s[0], s[2]) + s[4] > x - G && Math.min(s[1], s[3]) - s[4] < y + G && Math.max(s[1], s[3]) + s[4] > y - G);
   }
-  let filas = null;
+  // filas do trânsito: andam, então as caixas delas se refazem a cada quadro, só com alguma por perto
+  let filas = null, fixos = [], rotas = null, pertoDaFila = false;
+  function naFila(x, y) { const G = 32, l = []; if (!pertoDaFila && filas) return l; for (const g of filas ||= cena.children.filter(m => m.geometry?.attributes.iPos && m.geometry.attributes.iInc).map(m => { m.geometry.computeBoundingBox?.(); return [m.geometry, m.geometry.boundingBox ? m.geometry.boundingBox.max.x : 2]; })) { const p = g[0].attributes.iPos.array, q = g[0].attributes.iInc.array; for (let i = 0; i < g[0].instanceCount; i++) { const X = p[i * 4], Y = -p[i * 4 + 2]; if (Math.abs(X - x) < G && Math.abs(Y - y) < G) l.push(caixa(retangulo(X, Y, Math.atan2(q[i * 2 + 1], p[i * 4 + 3]), Math.min(g[1], 5.1), .9), { zt: p[i * 4 + 1] + 1.4, zb: undefined })); } } return l; }
+  /** quem está na pista segura a fila: o carro que chegaria nele freia (os de trás param sozinhos). Só a menos de 60 m */
+  function seguraFila(dt) {
+    rotas ||= ['fila', 'volta', 'presa'].map((n, i) => { const L = window.parque3d?.[['linha', 'linhaVolta', 'linhaPresa'][i]]; if (!L) return null; const C = [0]; let a = 1e9, b = 1e9, c = -1e9, d = -1e9; L.forEach((p, i) => { if (i) C.push(C[i - 1] + Math.hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1])); a = Math.min(a, p[0]); c = Math.max(c, p[0]); b = Math.min(b, p[1]); d = Math.max(d, p[1]); }); return { F: window.parque3d[n], L, C, a, b, c, d }; }).filter(Boolean);
+    const l = lugar(); pertoDaFila = false;
+    for (const r of rotas) {
+      r.F.solto = false; if (l.x < r.a - 60 || l.x > r.c + 60 || l.y < r.b - 60 || l.y > r.d + 60) continue; const freios = [];
+      for (const o of [l, ...frota]) { if (o === l ? false : o === meu && dirige || Math.hypot(o.x - l.x, o.y - l.y) > 60) continue; let k = -1, m = 3600; for (let i = 0; i < r.L.length; i++) { const p = r.L[i], e = (p[0] - o.x) ** 2 + (p[1] - o.y) ** 2; if (e < m && Math.abs(p[2] - o.z) < 2.6) { m = e; k = i; } } if (k < 0) continue; if (o === l) pertoDaFila = true;
+        const p = r.L[Math.max(0, k - 1)], q = r.L[Math.min(r.L.length - 1, k + 1)], e = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / e, uy = (q[1] - p[1]) / e, dx = o.x - r.L[k][0], dy = o.y - r.L[k][1], v = Math.abs(dy * ux - dx * uy), carro = o !== eu, co = Math.abs(-Math.sin(o.rumo) * ux + Math.cos(o.rumo) * uy), si = Math.sqrt(Math.max(0, 1 - co * co)), hl = carro ? co * 2.05 + si * .86 : .4, hw = carro ? si * 2.05 + co * .86 : .4;
+        if (v < hw + 1.05) freios.push([r.C[k] + dx * ux + dy * uy, hl]); if (o === l && dirige && v < 3.2) r.F.solto = true; }
+      if (freios.length) for (const c of r.F.carros) for (const [d, hl] of freios) { if (d < c.d - c.l * .3 || d > c.d + 60) continue; const g = d - hl - c.d - c.l / 2 - 1.2, v = g <= 0 ? 0 : Math.min(Math.sqrt(9 * g), g * .9 + .1); if (c.v > v) { c.d -= (c.v - v) * dt; c.v = v; c.f = 1; } }
+    }
+  }
   /** tabuleiro inclinado (elevados): altura no ponto e distância ao eixo; fora dele, null. Meio metro a mais nas pontas fecha a emenda das peças */
   const noTab = { h: 0, v: 0 }, tabuleiro = (k, x, y) => { const dx = x - k.a[0], dy = y - k.a[1], t = dx * k.ux + dy * k.uy, v = dy * k.ux - dx * k.uy; if (t < -.6 || t > k.l + .6 || Math.abs(v) > k.lado) return null; noTab.h = k.z0 + (k.z1 - k.z0) * clamp(t / k.l, 0, 1); noTab.v = v; return noTab; };
   /** piso para quem está com os pés em z */
@@ -130,7 +143,7 @@ export function criaChao(C) {
   }
   let perto0 = 1;
   /** saiu do modo por qualquer caminho: devolve a câmera e os botões do voo; os carros ficam na rua */
-  function fecha() { corpo.remove('chao', 'dirige'); boneco.visible = facho.visible = false; cam.near = perto0; cam.updateProjectionMatrix(); tecla.clear(); pe.gas = pe.freio = 0; aviso.textContent = ''; for (const c of frota) { c.v = 0; c.freio.visible = c.farol.visible = false; } dirige = false; aberto = false; }
+  function fecha() { corpo.remove('chao', 'dirige'); boneco.visible = facho.visible = false; cam.near = perto0; cam.updateProjectionMatrix(); tecla.clear(); pe.gas = pe.freio = 0; aviso.textContent = ''; for (const r of rotas || []) r.F.solto = false; for (const c of frota) { c.v = 0; c.freio.visible = c.farol.visible = false; } dirige = false; aberto = false; }
   let aberto = false;
   function volta() { const l = lugar(), z = Math.max(l.z + 14, C.topoPredio(l.x, l.y) + 6); Object.assign(drone, { x: l.x, y: l.y, z, rumo: olha.r, tilt: -.42, vx: 0, vy: 0, vz: 0, rol: 0, giro: 0, embalo: 0 }); fecha(); C.modo = 'livre'; }
 
@@ -181,6 +194,7 @@ export function criaChao(C) {
   }
   function desviam(dt) {
     if ((tGente -= dt) <= 0) { tGente = 1.5; achaGente(); } const l = lugar(), s = Math.sin(l.rumo), c = Math.cos(l.rumo), v = dirige ? l.v : 0; freioGente = 1e9; const longe = (x, y) => Math.abs(x - l.x) > 45 || Math.abs(y - l.y) > 45;
+    seguraFila(dt);
     for (const [m, F] of gente) { let mudou = false;
       if (F.tipo === 'vert') { const V = m.geometry.attributes.position.array; for (const q of F.L) { if (longe(V[q.i0], -V[q.i0 + 2])) continue; const ja = V[q.i0] !== q.px ? 0 : 1; let x = 0, y = 0; for (let k = 0; k < 8; k++) { const i = q.i0 + Math.floor((q.i1 - q.i0) / 9 * (k + .5) / 8) * 9; x += V[i] / 8; y -= V[i + 2] / 8; } const [px, py] = empurra(q, x - q.ox * ja, y - q.oy * ja, V[q.i0 + 1], ja, dt, l, s, c, v); if (px || py) { for (let i = q.i0; i < q.i1; i += 3) { V[i] += px; V[i + 2] -= py; } mudou = true; } q.px = V[q.i0]; } if (mudou) m.geometry.attributes.position.needsUpdate = true; }
       else if (F.tipo === 'inst') { const A0 = m.instanceMatrix.array; F.L.forEach((q, i) => { const X = A0[i * 16 + 12], Y = -A0[i * 16 + 14]; if (longe(X, Y)) return; const ja = X !== q.px ? 0 : 1, [px, py] = empurra(q, X - q.ox * ja, Y - q.oy * ja, A0[i * 16 + 13], ja, dt, l, s, c, v); if (px || py) { for (const [n, k] of F.ms) for (let j = i * k; j < (i + 1) * k; j++) { n.instanceMatrix.array[j * 16 + 12] += px; n.instanceMatrix.array[j * 16 + 14] -= py; } mudou = true; } q.px = A0[i * 16 + 12]; }); if (mudou) for (const [n] of F.ms) n.instanceMatrix.needsUpdate = true; }
@@ -237,7 +251,7 @@ export function criaChao(C) {
   return {
     async abre() { return aberto = await abre(); }, fecha, get aberto() { return aberto; },
     passo(dt) {
-      const l = lugar(); if ((colhido[2] -= dt) <= 0 || Math.hypot(l.x - colhido[0], l.y - colhido[1]) > 9) colhe(l.x, l.y); if (agua && Math.hypot(l.x - agua.x, l.y - agua.y) > 380) molha(l.x, l.y);
+      const l = lugar(); if ((colhido[2] -= dt) <= 0 || Math.hypot(l.x - colhido[0], l.y - colhido[1]) > 9) colhe(l.x, l.y); else if (pertoDaFila) perto = fixos.concat(naFila(l.x, l.y)); if (agua && Math.hypot(l.x - agua.x, l.y - agua.y) > 380) molha(l.x, l.y);
       if (desce && (desce.t += dt / 1.5) >= 1) desce = null; olha.livre = Math.max(0, olha.livre - dt); if (tAviso > 0 && (tAviso -= dt) <= 0) aviso.textContent = '';
       if (dt > 0) { if (dirige) { guia(dt); if (dirige && olha.livre <= 0) { const atras = meu.v < -1.5 ? 0 : 1; olha.r += giro(meu.rumo - olha.r) * (1 - Math.exp(-dt * (1.2 + Math.abs(meu.v) * .16) * atras)); olha.t += (-.17 + meu.arf * .5 - olha.t) * (1 - Math.exp(-dt * 2)); } } else anda(dt); }
       const L = lugar(), noite = uNoite.uNoite.value > .35; if (meu) { meu.farol.visible = noite && dirige; if (facho.visible = noite && dirige) ilumina(meu); }
