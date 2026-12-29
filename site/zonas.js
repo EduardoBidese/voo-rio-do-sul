@@ -2,6 +2,7 @@
 // e são soltos longe. Enquanto isso valem os prédios genéricos. A montagem é fatiada entre quadros e a troca é de uma vez só.
 import * as THREE from './vendor/three.min.js';
 import { MODULOS, telas, cheioZona } from './bairros.js';
+import { afina } from './marcos.js';
 import { materialParede, soloNaFace, normalESolo } from './fachadas.js';
 
 export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, registra, retira, topoCom, montadas, generico, pesoGenerico, mudou, marcas, confere, resolucao, toque }) {
@@ -59,6 +60,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       z.vida = await fatiado(z, () => mod['vida' + nome]({ cena: grupo, chao, remendo, registra: guarda, topoPredio: mundo.topo, toque, so: z.so }), f => { mundo.poe(regs); return f(); });
       // placa de vídeo: malhas e texturas sobem aos poucos e os programas compilam sem travar
       const malhas = []; grupo.traverse(m => { if (m.isMesh) malhas.push(m); });
+      await fatiado(z, () => afina(malhas));
       for (const m of malhas) {
         for (const v of Object.values(m.material)) if (v?.isTexture) { await cede(); render.initTexture(v); }   // textura grande e malha em quadros separados
         await cede();

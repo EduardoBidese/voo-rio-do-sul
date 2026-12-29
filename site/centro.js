@@ -7,7 +7,7 @@ import { pintaParque } from './parque.js';
 import { pintaSede } from './sede.js';
 import { pintaTunel, naFila, livreTunel } from './tunel.js';
 import { pintaBairros, semCarro } from './bairros.js';
-import { Obra, local, TINTA, VIDRO, METAL, PISO, GRAMA, BR } from './marcos.js';
+import { GOMO, Obra, local, TINTA, VIDRO, METAL, PISO, GRAMA, BR } from './marcos.js';
 
 const AZUL = [30, 84, 160], ALVO = [237, 238, 240], ESC = [30, 35, 44], CINZA = [150, 152, 150], CONC = [186, 184, 176], ACO = [206, 208, 210], TERRA = [92, 70, 50], VERDE = [74, 116, 46], TURQ = [62, 158, 172];
 let semente = 9; const rn = () => ((semente = (semente * 16807) % 2147483647) / 2147483647), entre = (a, b) => a + (b - a) * rn();
@@ -140,9 +140,9 @@ function skate(O, placas) {
 }
 
 // ---------- monumento ao skatista: figura de sucata de aço, de braços abertos sobre o skate ----------
-export function tubo(O, p, q, r0, r1, cor, n = 5) {      // barra entre dois pontos quaisquer
-  const d = q.map((v, i) => v - p[i]), l = Math.hypot(...d) || 1, w = d.map(v => v / l), a = Math.abs(w[2]) < .9 ? [0, 0, 1] : [1, 0, 0], x3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], u = x3(w, a), lu = Math.hypot(...u), U = u.map(v => v / lu), V = x3(w, U);
-  const A = (c, r, i) => { const t = i * 2 * Math.PI / n; return c.map((v, k) => v + r * (Math.cos(t) * U[k] + Math.sin(t) * V[k])); }; for (let i = 0; i < n; i++) O.pol([A(p, r0, i), A(p, r0, i + 1), A(q, r1, i + 1), A(q, r1, i)], cor); O.pol(Array.from({ length: n }, (_, i) => A(q, r1, i)), cor);
+export function tubo(O, p, q, r0, r1, cor, n = 5) {      // barra entre dois pontos quaisquer; em pé, é suporte e não some de longe (GOMO)
+  const de = O.n?.length, d = q.map((v, i) => v - p[i]), l = Math.hypot(...d) || 1, w = d.map(v => v / l), a = Math.abs(w[2]) < .9 ? [0, 0, 1] : [1, 0, 0], x3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], u = x3(w, a), lu = Math.hypot(...u), U = u.map(v => v / lu), V = x3(w, U);
+  const A = (c, r, i) => { const t = i * 2 * Math.PI / n; return c.map((v, k) => v + r * (Math.cos(t) * U[k] + Math.sin(t) * V[k])); }; for (let i = 0; i < n; i++) O.pol([A(p, r0, i), A(p, r0, i + 1), A(q, r1, i + 1), A(q, r1, i)], cor); O.pol(Array.from({ length: n }, (_, i) => A(q, r1, i)), cor); if (r0 > .03 && Math.abs(d[2]) > GOMO && Math.abs(w[2]) > .8) O.inteira?.(de);
 }
 function skatista(O) {                      // frente +x; braços em y
   O.frusto([-1.25, 1.25, -1.45, 1.45], -.8, [-.85, .85, -1.15, 1.15], 1.9, [152, 190, 44]); { const w = O.par(1, -.45, 0, 1); for (const [u0, u1, z0, z1] of [[.1, .55, 1.25, 1.42], [0, .7, .5, 1.05]]) w.caixa(u0, u1, z0, z1, -.02, .14 + (1.42 - z1) * .12, [44, 44, 48]); }

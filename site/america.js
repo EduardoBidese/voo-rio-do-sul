@@ -244,7 +244,7 @@ function* montaTudo(chao, { obra, poe, bateP, solta, arvore: plantar, acaba }, S
     for (let i = 0; i < 8; i++) { const g = i * Math.PI / 4 + .4; banco(O, 6.4 * Math.cos(g), 6.4 * Math.sin(g), g); }
     for (let i = 0; i < 16; i++) { const u = (i % 4 - 1.5) * l / 4.6, v = ((i >> 2) - 1.5) * w / 4.6; if (Math.hypot(u, v) > 8 && !(k === 0 && u > 2 && v > 2)) { const [X, Y] = O.mundo(u + (rn() - .5) * 2, v + (rn() - .5) * 2); arvore(qual(a, b), X, Y, .9 + rn() * .5, chao(X, Y)); yield; } }
     if (k === 0) brinquedos(O, 8, 8); qual(a, b).junta(O); }
-  if (S.areia.length + S.gramados.length + S.piscinas.length) { yield; const G = new Obra(0, 0, 0, 0), s0 = vez(DIV.sem?.quadras); if (anota) anota.quadras = s0; quadrasEsportivas(G, chao, S); yield; qual(900, -320).junta(G); }
+  if (S.areia.length + S.gramados.length + S.piscinas.length) { yield; const G = new Obra(0, 0, 0, 0), s0 = vez(DIV.sem?.quadras); if (anota) anota.quadras = s0; quadrasEsportivas(G, chao, S); G.inteira(); yield; qual(900, -320).junta(G); }
   for (const G of cel) if (G.p.length) { yield; poe(G); tri.predios += G.p.length / 9; }
   acaba?.(); solta(); S.sinais = sinais.slice();
   if (anota) anota.fim = semente;

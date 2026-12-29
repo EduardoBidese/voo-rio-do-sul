@@ -634,9 +634,9 @@ function* cenario(G, chao, rn, P2) {
     const linha = (u0, v0, u1, v1) => { const n = 8; for (let i = 0; i < n; i++) tubo(G, P(u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * i / n, .28), P(u0 + (u1 - u0) * (i + 1) / n, v0 + (v1 - v0) * (i + 1) / n, .28), .07, .07, [232, 234, 228], 3); };
     for (const [u0, v0, u1, v1] of [[.08, .1, .92, .1], [.92, .1, .92, .9], [.92, .9, .08, .9], [.08, .9, .08, .1], [.5, .1, .5, .9]]) linha(u0, v0, u1, v1);
     yield;
-    for (const u of [.08, .92]) { for (const v of [.42, .58]) tubo(G, P(u, v), P(u, v, 2.2), .07, .07, BR, 4); tubo(G, P(u, .42, 2.2), P(u, .58, 2.2), .07, .07, BR, 4); }
+    const de = G.n.length; for (const u of [.08, .92]) { for (const v of [.42, .58]) tubo(G, P(u, v), P(u, v, 2.2), .07, .07, BR, 4); tubo(G, P(u, .42, 2.2), P(u, .58, 2.2), .07, .07, BR, 4); }
     const Q = [[-.04, -.04], [1.04, -.04], [1.04, 1.04], [-.04, 1.04]];
-    for (let i = 0; i < 4; i++) { const [u0, v0] = Q[i], [u1, v1] = Q[(i + 1) % 4]; for (let k = 0; k < 9; k++) { const q = P(u0 + (u1 - u0) * k / 9, v0 + (v1 - v0) * k / 9); if (naPista(q[0], q[1], .5) || dentroDeAlgum(q[0], q[1])) continue; tubo(G, q, [q[0], q[1], q[2] + 5], .05, .05, [120, 124, 130], 3); const r = P(u0 + (u1 - u0) * (k + 1) / 9, v0 + (v1 - v0) * (k + 1) / 9); for (const h of [1.6, 3.2, 4.9]) tubo(G, [q[0], q[1], q[2] + h], [r[0], r[1], r[2] + h], .02, .02, [150, 154, 158], 3); } yield; } }
+    for (let i = 0; i < 4; i++) { const [u0, v0] = Q[i], [u1, v1] = Q[(i + 1) % 4]; for (let k = 0; k < 9; k++) { const q = P(u0 + (u1 - u0) * k / 9, v0 + (v1 - v0) * k / 9); if (naPista(q[0], q[1], .5) || dentroDeAlgum(q[0], q[1])) continue; tubo(G, q, [q[0], q[1], q[2] + 5], .05, .05, [120, 124, 130], 3); const r = P(u0 + (u1 - u0) * (k + 1) / 9, v0 + (v1 - v0) * (k + 1) / 9); for (const h of [1.6, 3.2, 4.9]) tubo(G, [q[0], q[1], q[2] + h], [r[0], r[1], r[2] + h], .02, .02, [150, 154, 158], 3); } yield; } G.inteira(de); }
   t = performance.now();
   for (let i = 0; i < 6; i++) { const x = 992 + i * 6.2, y = -884.5 + i * 3.2; if (!naPista(x, y, 1.6) && !dentroDeAlgum(x, y)) carro(G, x, y, 2.04, chao(x, y) + .08, 0, { tipo: i % 3, cor: [[236, 238, 240], [150, 154, 158], [34, 36, 40]][i % 3] }); }
   // praça do museu: canteiros com flores, bancos, estátua e passos de pedra

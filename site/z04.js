@@ -353,7 +353,7 @@ const FORMA = {
     obra(G, p, chao, rn); const c = caixaDe(p.r), O = new Obra(c.x + c.L * .3, c.y - 2, 0, p.base), H = p.alt + 8, cor = [226, 176, 40];
     for (const [a, b] of [[-.6, -.6], [.6, -.6], [.6, .6], [-.6, .6]]) O.caixa(a - .08, a + .08, b - .08, b + .08, 0, H, cor, METAL);
     for (let z = 2; z < H; z += 3) { tubo(O, [-.6, -.6, z], [.6, -.6, z + 1.5], .05, .05, cor, 3); tubo(O, [.6, .6, z], [-.6, .6, z + 1.5], .05, .05, cor, 3); }
-    O.caixa(-26, 8, -.3, .3, H, H + .5, cor, METAL); O.caixa(5, 8, -.8, .8, H - .8, H, CONC); O.caixa(-.7, .7, -.7, .7, H + .5, H + 2, cor); tubo(O, [0, 0, H + 3.6], [-20, 0, H + .5], .05, .05, ESC, 3); tubo(O, [0, 0, H + 3.6], [7, 0, H + .5], .05, .05, ESC, 3); O.caixa(-.1, .1, -.1, .1, H + 2, H + 3.6, cor);
+    O.caixa(-26, 8, -.3, .3, H, H + .5, cor, METAL); O.caixa(5, 8, -.8, .8, H - .8, H, CONC); O.caixa(-.7, .7, -.7, .7, H + .5, H + 2, cor); tubo(O, [0, 0, H + 3.6], [-20, 0, H + .5], .05, .05, ESC, 3); tubo(O, [0, 0, H + 3.6], [7, 0, H + .5], .05, .05, ESC, 3); O.caixa(-.1, .1, -.1, .1, H + 2, H + 3.6, cor); O.inteira();
     G.junta(O); p.zt = p.base + H + 3.6;
     const f = [...corpoFaces(p)].sort((a, b) => b.b[0] + b.a[0] - a.a[0] - a.b[0])[0]; if (f) { const w = G.par(f.a[0], f.a[1], (f.b[0] - f.a[0]) / f.L, (f.b[1] - f.a[1]) / f.L); w.placa(0, f.L, p.base - .5, p.base + 3.4, .1, [72, 72, 76]); }
   },

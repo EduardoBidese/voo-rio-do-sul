@@ -316,7 +316,7 @@ function campo(G, chao, r, gols, gol) {
   for (let i = 0; i < r.length; i++) linha(G, chao, r[i], r[(i + 1) % r.length], .16, [228, 230, 224]);
   if (!gols) return; const [a, b] = gols, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [Math.cos(ang), Math.sin(ang)];
   linha(G, chao, [m[0] - u[1] * d * .3, m[1] + u[0] * d * .3], [m[0] + u[1] * d * .3, m[1] - u[0] * d * .3], .14, [228, 230, 224]);
-  for (const [p, s] of [[a, 1], [b, -1]]) { const O = new Obra(p[0], p[1], ang, chao(...p)), w = gol || Math.min(3.66, d * .07 + 1); for (const v of [-w, w]) O.caixa(-.06, .06, v - .06, v + .06, -.2, 2.3, [238, 238, 236]); O.caixa(-.06, .06, -w, w, 2.24, 2.36, [238, 238, 236]); for (const v of [-w, w]) O.pol([[0, v, 2.3], [-s * 1.3, v, .1], [-s * 1.3, v, .16], [0, v, 2.24]], [200, 202, 204]); G.junta(O); }
+  for (const [p, s] of [[a, 1], [b, -1]]) { const O = new Obra(p[0], p[1], ang, chao(...p)), w = gol || Math.min(3.66, d * .07 + 1); for (const v of [-w, w]) O.caixa(-.06, .06, v - .06, v + .06, -.2, 2.3, [238, 238, 236]); O.caixa(-.06, .06, -w, w, 2.24, 2.36, [238, 238, 236]); for (const v of [-w, w]) O.pol([[0, v, 2.3], [-s * 1.3, v, .1], [-s * 1.3, v, .16], [0, v, 2.24]], [200, 202, 204]); O.inteira(); G.junta(O); }
 }
 function quad4(G, chao, q, cor, sobeZ, m = PISO) { G.pol(q.map(([x, y]) => [x, y, chao(x, y) + sobeZ]), cor, m); }
 function extra(G, chao, [t, x, y, a]) {

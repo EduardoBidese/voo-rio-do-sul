@@ -15,6 +15,36 @@ function semFiapo(render, cena, cam) {
   if (cam.isPerspectiveCamera) { const s = g.boundingSphere, d = cEsf.copy(s.center).applyMatrix4(this.matrixWorld).distanceTo(cam.position) - s.radius, meio = d / (cam.projectionMatrix.elements[5] * render.domElement.height); while (f > 0 && LARGURAS[f - 1] < meio) f--; }
   g.setDrawRange(0, this.fim[f] * 3);
 }
+// o raio (cocô do pombo) vê a peça inteira, mesmo a que não está desenhada
+function raioInteiro(raio, achados) { const d = this.geometry.drawRange, n = d.count; d.count = Infinity; THREE.Mesh.prototype.raycast.call(this, raio, achados); d.count = n; }
+/** Caixilho, friso, beirada e corrimão vão para o fim da malha, do mais largo para o mais fino: de longe desenha-se só o começo (`semFiapo`).
+ *  Gerador, em passos de menos de 1 ms: zonas.js roda nas fatias da montagem, antes de a malha subir para a placa. Uma passada para medir e uma para mudar de lugar. */
+export function* afina(malhas) {
+  const nf = LARGURAS.length, LQ = LARGURAS.map(l => l * l), PASSO = 1500;
+  for (const m of malhas) {
+    if (!m.fino) continue;
+    const g = m.geometry, { position, normal, aCor } = g.attributes, F = position.array, n = normal.array, k = aCor.array, nt = F.length / 9 | 0, faixa = new Uint8Array(nt), fim = new Uint32Array(nf + 1);
+    for (let t = 0; t < nt; t++) {
+      const i = t * 9, c = t * 12 + 3, x0 = F[i], y0 = F[i + 1], z0 = F[i + 2], ax = F[i + 3] - x0, ay = F[i + 4] - y0, az = F[i + 5] - z0, bx = F[i + 6] - x0, by = F[i + 7] - y0, bz = F[i + 8] - z0, cx = bx - ax, cy = by - ay, cz = bz - az, x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
+      const l = Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, cx * cx + cy * cy + cz * cz), h = x * x + y * y + z * z;      // h / l = altura do triângulo sobre o lado maior, ao quadrado
+      let f = 0; if (h < LQ[0] * l && (k[c] & 127) !== GRAMA && !n[c]) for (f = 1; f < nf && h < LQ[f] * l;) f++;
+      faixa[t] = f; fim[f]++; if (t % PASSO === PASSO - 1) yield;
+    }
+    if (fim[0] === nt) continue;
+    for (let f = 1; f <= nf; f++) fim[f] += fim[f - 1];
+    yield; const U = a => new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2), P0 = U(F), N0 = U(n), K0 = U(k), P = new Uint32Array(P0.length), N = new Uint32Array(N0.length), K = new Uint32Array(K0.length), vai = [0, ...fim];
+    for (let t = 0; t < nt; t++) {
+      const a = t * 9, c = t * 3, d = vai[faixa[t]]++, b = d * 9, e = d * 3;
+      for (let i = 0; i < 9; i++) P[b + i] = P0[a + i]; for (let i = 0; i < 3; i++) { N[e + i] = N0[c + i]; K[e + i] = K0[c + i]; }
+      if (t % PASSO === PASSO - 1) yield;
+    }
+    g.dispose();      // a malha já subiu uma vez, para assar a sombra (`troca`): sai da placa e volta em buffers novos, na ordem nova
+    for (const [nome, v, x] of [['position', position, new Float32Array(P.buffer)], ['normal', normal, new Int8Array(N.buffer)], ['aCor', aCor, new Uint8Array(K.buffer)]]) g.setAttribute(nome, new THREE.BufferAttribute(x, v.itemSize, v.normalized));
+    g.computeBoundingSphere(); m.fim = fim; m.onBeforeRender = semFiapo; m.raycast = raioInteiro; yield;
+  }
+}
+// Poste, pilar, pé de cobertura e tronco de árvore (caixa em pé mais alta que EM_PE, em metros; tronco e tubo, que vêm em pedaços, mais altos que GOMO) nunca saem: sem eles, o que está em cima ficava no ar.
+export const EM_PE = 1.2, GOMO = .5;
 export class Obra {
   constructor(ox, oy, ang, z0) { Object.assign(this, { ox, oy, c: Math.cos(ang), s: Math.sin(ang), z0, p: [], n: [], k: [] }); }
   mundo(x, y) { return [this.ox + x * this.c - y * this.s, this.oy + x * this.s + y * this.c]; }
@@ -24,9 +54,9 @@ export class Obra {
     for (let i = 2; i < w.length; i++) for (const q of [w[0], w[i - 1], w[i]]) { this.p.push(...q); this.n.push(n[0], n[1], n[2], 0); this.k.push(cor[0], cor[1], cor[2], m); }
   }
   prisma(r, z0, z1, cor, m = TINTA, ct = cor, mt = m) { for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; this.pol([[...a, z0], [...b, z0], [...b, z1], [...a, z1]], cor, m); } this.pol(r.map(q => [...q, z1]), ct, mt); }
-  caixa(x0, x1, y0, y1, z0, z1, cor = BR, m = TINTA, ct, mt) { const r = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; this.prisma(r, z0, z1, cor, m, ct, mt); if (z0 > .5) this.pol(r.map(q => [...q, z0]).reverse(), cor, m); }
+  caixa(x0, x1, y0, y1, z0, z1, cor = BR, m = TINTA, ct, mt) { const de = this.n.length, r = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; this.prisma(r, z0, z1, cor, m, ct, mt); if (z0 > .5) this.pol(r.map(q => [...q, z0]).reverse(), cor, m); if (z1 - z0 > EM_PE && x1 - x0 < .36 && y1 - y0 < .36) this.inteira(de); }
   moldura(x0, x1, y0, y1, z, h, e, cor = BR) { this.caixa(x0 - e * .55, x1 + e * .55, y0 - e * .55, y1 + e * .55, z, z + h * .5, cor); this.caixa(x0 - e, x1 + e, y0 - e, y1 + e, z + h * .5, z + h, cor); }   // cornija em dois degraus
-  tronco(x, y, r0, r1, z0, z1, n, cor = BR, m = TINTA, rot = 0) { const c = (r, z) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(rot + i * 2 * Math.PI / n), y + r * Math.sin(rot + i * 2 * Math.PI / n), z]), a = c(r0, z0), b = c(r1, z1); for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.pol(r1 > .001 ? [a[i], a[j], b[j], b[i]] : [a[i], a[j], b[i]], cor, m); } if (r1 > .02) this.pol(b, cor, m); }
+  tronco(x, y, r0, r1, z0, z1, n, cor = BR, m = TINTA, rot = 0) { const de = this.n.length, c = (r, z) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(rot + i * 2 * Math.PI / n), y + r * Math.sin(rot + i * 2 * Math.PI / n), z]), a = c(r0, z0), b = c(r1, z1); for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.pol(r1 > .001 ? [a[i], a[j], b[j], b[i]] : [a[i], a[j], b[i]], cor, m); } if (r1 > .02) this.pol(b, cor, m); if (z1 - z0 > GOMO) this.inteira(de); }
   esfera(x, y, z, r, cor = BR, ez = 1) { for (let j = 0; j < 5; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, b = a + Math.PI / 5; this.tronco(x, y, r * Math.cos(a) + .001, r * Math.cos(b) + .001, z + r * ez * Math.sin(a), z + r * ez * Math.sin(b), 8, cor); } }
   cruz(x, y, z, h, e = .16, cor = BR) { this.caixa(x - e, x + e, y - e, y + e, z, z + h, cor); this.caixa(x - e, x + e, y - h * .28, y + h * .28, z + h * .6, z + h * .6 + 2 * e, cor); }
   aguas2(x0, x1, y0, y1, z, h, cor = BARRO, m = TELHA, bei = .6, oit = BR, solar) {   // cumeeira ao longo de x
@@ -46,27 +76,12 @@ export class Obra {
   }
   frio() { for (let i = 3; i < this.k.length; i += 4) if (this.k[i] === VIDRO) this.k[i] += 128; return this; }   // vidro que não é de parede de prédio: não acende de noite (noite.js)
   junta(o) { for (const k of ['p', 'n', 'k']) for (const v of o[k]) this[k].push(v); }
-  inteira() { for (let i = 3; i < this.n.length; i += 4) this.n[i] = 1; }      // ponte, cabo e treliça são só peça fina: o que já está na obra não some de longe (4º byte da normal, livre)
+  inteira(de = 0) { for (let i = de + 3; i < this.n.length; i += 4) this.n[i] = 1; }      // ponte, cabo e treliça são só peça fina: o que já está na obra não some de longe (4º byte da normal, livre)
   par(x, y, ux, uy) { return new Parede(this, x, y, ux, uy); }
   faces(x0, x1, y0, y1) { return [[this.par(x0, y1, 0, -1), y1 - y0], [this.par(x0, y0, 1, 0), x1 - x0], [this.par(x1, y0, 0, 1), y1 - y0], [this.par(x1, y1, -1, 0), x1 - x0]]; }   // frente, direita, fundo, esquerda
-  malha(mat, afina) {
-    if (afina) return this.malhaFina(mat);
+  malha(mat) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.n), 4, true)); g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(this.k), 4)); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
-  }
-  malhaFina(mat) {
-    // caixilho, friso, beirada e corrimão no fim da malha, do mais largo para o mais fino: de longe desenha-se só o começo (`semFiapo`)
-    const p = this.p, n = this.n, k = this.k, nt = p.length / 9, faixa = new Uint8Array(nt), fim = new Uint32Array(LARGURAS.length + 1);
-    for (let t = 0, i = 0; t < nt; t++, i += 9) {
-      const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2], cx = bx - ax, cy = by - ay, cz = bz - az, x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
-      const l2 = (x * x + y * y + z * z) / (Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, cx * cx + cy * cy + cz * cz) || 1);      // altura do triângulo sobre o lado maior, ao quadrado
-      let f = 0; if ((k[t * 12 + 3] & 127) !== GRAMA && !n[t * 12 + 3]) while (f < LARGURAS.length && l2 < LARGURAS[f] * LARGURAS[f]) f++; faixa[t] = f; fim[f]++;
-    }
-    for (let f = 1; f < fim.length; f++) fim[f] += fim[f - 1];
-    const P = new Float32Array(p.length), N = new Int8Array(n.length), K = new Uint8Array(k.length), vai = [0, ...fim];
-    for (let t = 0; t < nt; t++) { const d = vai[faixa[t]]++, a = t * 9, b = d * 9, c = t * 12, e = d * 12; for (let i = 0; i < 9; i++) P[b + i] = p[a + i]; for (let i = 0; i < 12; i++) { N[e + i] = n[c + i]; K[e + i] = k[c + i]; } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aCor', new THREE.BufferAttribute(K, 4)); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; if (fim[0] < nt) { m.fim = fim; m.onBeforeRender = semFiapo; } return m;
   }
 }
 class Parede {                            // u = ao longo da parede, z = altura, d = para fora
@@ -274,7 +289,7 @@ export function montaMarcos({ cena, chao, remendo, registra, logo, aniso, render
   const kit = (cena, registra, placas = [], marcos = false) => {      // marcos: a catedral e os outros da partida ficam inteiros de longe (o rendilhado dos sinos é todo de peça fina)
     let mat = material(), grupo = []; const sombras = [];
     const troca = () => { sombras.push(assa(mat, grupo)); mat = material(); grupo = []; };
-    const poe = O => { assenta(O, chao, registra); const m = O.malha(mat, !marcos); cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
+    const poe = O => { assenta(O, chao, registra); const m = O.malha(mat); m.fino = !marcos; cena.add(m); grupo.push(m); return O; }, obra = (x, y, ang, zx = 0, zy = 0) => { const O = new Obra(x, y, ang, 0), [a, b] = O.mundo(zx, zy); O.z0 = chao(a, b); return O; };
     const bate = (O, x0, x1, y0, y1, z) => registra([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => O.mundo(...q)), O.z0 + z);
     return { obra, poe, assenta: O => assentando(O, chao, registra), bate, bateP: (r, zTopo, zBaixo) => registra(r, zTopo, zBaixo), troca, placas, cena, sombras, ...ferramentasFachada(cena, chao), solta: () => { mat = material(); grupo = []; } };
   };

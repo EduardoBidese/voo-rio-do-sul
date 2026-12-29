@@ -45,7 +45,7 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
   const t0 = performance.now(), { zd, h: H0 } = nivel(chao), Z = (u, v) => H0(u, v) - .11, nova = () => new Obra(OX, OY, ANG, 0);   // z0 = 0: alturas absolutas
   let O = nova(), tris = 0;
   const cx = (u0, u1, v0, v1, z0, z1, cor, m, ct, mt) => O.caixa(u0, u1, v0, v1, z0, z1, cor, m, ct, mt);
-  const barra = (a, b, r, cor, n = 4) => tubo(O, a, b, r, r, cor, n);
+  const barra = (a, b, r, cor, n = 4) => { const de = O.n.length; tubo(O, a, b, r, r, cor, n); if (r > .015) O.inteira(de); };      // mastro, alambrado e fita da rede não somem de longe; o fio da rede (1 a 2 cm) some
   // cerca de postes e fios acompanhando o terreno; muro = altura da mureta cheia
   const cerca = (pts, h, passo, fios, muro = 0, corm = BRANCO, cor = VERDE) => {
     for (let i = 1; i < pts.length; i++) {
@@ -58,7 +58,7 @@ export const montaConcordia = ({ chao }) => function* ({ poe, bate, bateP, troca
       }
     }
   };
-  const poste = (u, v, h) => { const z = Z(u, v); barra([u, v, z - .4], [u, v, z + h], .11, POSTE, 6); cx(u - .9, u + .9, v - .05, v + .05, z + h - .12, z + h, POSTE); for (const d of [-.7, -.25, .25, .7]) cx(u + d - .17, u + d + .17, v - .16, v + .16, z + h, z + h + .2, [214, 216, 210]); };
+  const poste = (u, v, h) => { const z = Z(u, v), de = O.n.length; barra([u, v, z - .4], [u, v, z + h], .11, POSTE, 6); cx(u - .9, u + .9, v - .05, v + .05, z + h - .12, z + h, POSTE); for (const d of [-.7, -.25, .25, .7]) cx(u + d - .17, u + d + .17, v - .16, v + .16, z + h, z + h + .2, [214, 216, 210]); O.inteira(de); };
   const TU = 55.6, TV = 20.2;   // torre branca
   const contorno = (pts, zt) => bateP(pts.map(p => W(...p)), zt), redondo = (u, v, r, zt) => contorno(Array.from({ length: 14 }, (_, i) => [u + r * Math.cos(i * Math.PI / 7), v + r * Math.sin(i * Math.PI / 7)]), zt);   // colisão pelo contorno exato
   const moita = (u, v, r, cor) => O.esfera(u, v, Z(u, v) + r * .5, r, cor, .75);

@@ -290,7 +290,7 @@ function* cenario(G, chao, fecha, rn) {
       for (const k of [curto, curto + 2]) {
         const a = c[k], b = c[(k + 1) % 4], q = M(a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, z = chao(...q);
         for (const e of [-3.6, 3.6]) G.junta(haste(q[0] + ux * e, q[1] + uy * e, z, 2.4));
-        const O = new Obra(q[0], q[1], Math.atan2(uy, ux), z + 2.34); O.caixa(-3.66, 3.66, -.06, .06, 0, .12, [232, 232, 228]); G.junta(O);
+        const O = new Obra(q[0], q[1], Math.atan2(uy, ux), z + 2.34); O.caixa(-3.66, 3.66, -.06, .06, 0, .12, [232, 232, 228]); O.inteira(); G.junta(O);
       }
     }
     if (tipo === 'a') for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; risca(G, plano3, a[0], a[1], b[0], b[1], .5, .2, [232, 230, 222]); }

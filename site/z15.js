@@ -345,7 +345,7 @@ function* campo(G, chao, r, gols, riscar = true) {
   if (!gols) return; const [a, b] = gols, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [Math.cos(ang), Math.sin(ang)];
   const meios = r.map((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return { m: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], par: Math.abs((q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1]) / l }; }).sort((x, y) => y.par - x.par);
   if (riscar) yield* linha(G, chao, meios[0].m, meios[1].m, .14, [228, 230, 224]);
-  for (const [p, s] of [[a, 1], [b, -1]]) { const O = new Obra(p[0], p[1], ang, chao(...p)), w = Math.min(3.66, d * .07 + 1); for (const v of [-w, w]) O.caixa(-.06, .06, v - .06, v + .06, -.2, 2.3, [238, 238, 236]); O.caixa(-.06, .06, -w, w, 2.24, 2.36, [238, 238, 236]); for (const v of [-w, w]) O.pol([[0, v, 2.3], [-s * 1.3, v, .1], [-s * 1.3, v, .16], [0, v, 2.24]], [200, 202, 204]); G.junta(O); }
+  for (const [p, s] of [[a, 1], [b, -1]]) { const O = new Obra(p[0], p[1], ang, chao(...p)), w = Math.min(3.66, d * .07 + 1); for (const v of [-w, w]) O.caixa(-.06, .06, v - .06, v + .06, -.2, 2.3, [238, 238, 236]); O.caixa(-.06, .06, -w, w, 2.24, 2.36, [238, 238, 236]); for (const v of [-w, w]) O.pol([[0, v, 2.3], [-s * 1.3, v, .1], [-s * 1.3, v, .16], [0, v, 2.24]], [200, 202, 204]); O.inteira(); G.junta(O); }
 }
 // Praça Gino de Lotto: passeios na diagonal e ciclofaixa que a cruzam (ortofoto)
 function* praca(G, chao) {
