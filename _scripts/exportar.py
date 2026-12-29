@@ -829,7 +829,7 @@ if fazer & {"relevo", "entorno"}:
     g8 = np.arange(-R, R + 1, 8, dtype=np.float32); X, Y = np.meshgrid(g8, g8)     # linha 0 = sul
     z8 = map_coordinates(gaussian_filter(mdt, 1.6), [(R - Y) / 2 - .5, (X + R) / 2 - .5], order=1, mode="nearest"); print("z", z8.min(), z8.max(), "z0", z0)
     if "relevo" in fazer:
-        import relevo_sul; sobe = relevo_sul.calcula(z8); relevo_sul.guarda(sobe); print("margem sul do Jardim América: sobe", round((sobe > .1).sum() * .0064, 1), "ha, no máximo", round(sobe.max(), 1), "m")
+        import relevo_sul; sobe = relevo_sul.calcula(z8); relevo_sul.guarda(sobe); print("ruas afundadas: o chão sobe em", round((sobe > .1).sum() * .0064, 1), "ha, no máximo", round(sobe.max(), 1), "m")
         grava("relevo.bin", planos(np.round((z8 + 50) * 50) + np.round(sobe * 50)))    # 2 cm
 
 if "entorno" in fazer:   # relevo real em volta (Terrain Tiles, z11), só para o horizonte
