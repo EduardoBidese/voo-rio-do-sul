@@ -1,0 +1,66 @@
+"""Grade da enchente: a partir de que nível da régua cada ponto alaga. Uma grade só serve para todos os anos.
+    python -X utf8 _scripts/enchente.py      rodar de novo quando mudar o relevo.bin, a máscara de água ou o enchente_perfil.json
+
+  relevo   o mesmo relevo.bin que o site mostra (levantamento SIGSC de 2012, 8 m, chão sem prédio nem ponte), para a borda da água bater com o chão desenhado
+  perfil   enchente_perfil.json: em pontos ao longo dos rios, a altura (0 = centro da cena) que a água teria com a régua em zero. Água de cheia = perfil + nível: desce com o rio.
+           É calibração nossa, estimada comparando o relevo com cotas de inundação publicadas; NÃO é o zero oficial da régua e não se mostra na tela
+  ligação  de cada ponto até o rio, o caminho que obriga o menor nível (reconstrução morfológica): buraco sem ligação só alaga quando a água passa a borda.
+           Nos ribeirões do OpenStreetMap a travessia de aterro de rua (bueiro) fica aberta: passa a cota do leito dos dois lados
+Simplificações: a mesma forma de linha d'água em todos os níveis, sem velocidade, sem tempo, sem chuva local e sem rede de drenagem."""
+import gzip, json
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from scipy.ndimage import distance_transform_edt as edt, gaussian_filter, label, map_coordinates, maximum_filter1d, minimum_filter, minimum_filter1d
+AQUI = Path(__file__).resolve().parent.parent; D = AQUI / "site" / "dados"; R, N, P, MAIOR = 5200, 1301, 8, 20
+FONTE = next(p / "Instagram inova" for p in AQUI.parents if (p / "Instagram inova").is_dir()) / "reels_2027-01" / "mapa-3d-rio-do-sul" / "dados"
+Image.MAX_IMAGE_PIXELS = None
+
+def relevo():
+    """altura do chão do site em metros (0 = centro da cena), linha 0 = sul"""
+    b = np.frombuffer(gzip.decompress((D / "relevo.bin").read_bytes()), np.uint8).astype(np.uint32); k = N * N
+    return (np.cumsum(((b[:k] << 8) | b[k:2 * k]).reshape(N, N), axis=1) & 65535) / 50. - 50
+
+def ribeiroes():
+    from rasterio.warp import transform
+    o = []
+    for e in json.loads((FONTE / "osm.json").read_text(encoding="utf8"))["elements"]:
+        if e.get("tags", {}).get("waterway") in ("stream", "river") and e.get("geometry"):
+            x, y = transform("EPSG:4326", "EPSG:32722", [p["lon"] for p in e["geometry"]], [p["lat"] for p in e["geometry"]]); q = np.c_[np.array(x) - 633603, np.array(y) - 6989862]
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; t = np.arange(0, s[-1], 4.); o.append(np.c_[np.interp(t, s, q[:, 0]), np.interp(t, s, q[:, 1])])
+    return o
+
+def campo(pontos):
+    """perfil [x, y, altura] -> grade: alisa ao longo do leito (300 m); cada ponto da cidade segue o rio mais próximo, com passagem suave nas divisas"""
+    p = np.array(pontos, float); W = np.zeros((N, N)); S = np.zeros((N, N)); i, j = np.round((p[:, 1] + R) / P).astype(int), np.round((p[:, 0] + R) / P).astype(int); W[i, j] = 1; S[i, j] = p[:, 2]
+    s = gaussian_filter(S, 300 / P) / np.maximum(gaussian_filter(W, 300 / P), 1e-12); _, (a, b) = edt(W == 0, return_indices=True); return gaussian_filter(s[a, b], 200 / P)
+
+def rio():
+    g = np.arange(-R, R + 1, P); X, Y = np.meshgrid(g, g); m = np.asarray(Image.open(AQUI / "site" / "fotos22" / "agua.webp").convert("L").resize((R // 2, R // 2), Image.BOX)).astype(float) / 255
+    L, _ = label(map_coordinates(m, [(R - Y) / 4 - .5, (X + R) / 4 - .5], order=1, mode="nearest") > .6, np.ones((3, 3))); t = np.bincount(L.ravel()); t[0] = 0; return t[L] * 64 > 3e4     # os dois trechos grandes; lagoa não é rio
+
+def liga(d, rio):
+    """nível mínimo da régua que leva água do rio a cada ponto; d = chão menos o perfil"""
+    from skimage.morphology import reconstruction
+    c = d.copy()
+    for q in ribeiroes():      # bueiro: ao longo do ribeirão, um aterro de até ~80 m não segura a água
+        i, j = np.round((q[:, 1] + R) / P).astype(int), np.round((q[:, 0] + R) / P).astype(int); k = (i > 0) & (j > 0) & (i < N - 1) & (j < N - 1); i, j = i[k], j[k]
+        if len(i) < 3: continue
+        aberto = maximum_filter1d(minimum_filter1d(minimum_filter(c, 3)[i, j], 21, mode="nearest"), 21, mode="nearest"); c[i, j] = np.minimum(c[i, j], aberto)
+    # borda leste: o vale do ribeirão a nordeste sai do recorte e encontra o rio logo adiante, então a cheia também entra por ali
+    s = np.where(rio, c, 1e3); g = np.arange(-R, R + 1, P); k = (g > 1900) & (g < 4000); s[k, -1] = c[k, -1]; return reconstruction(s, c, method="erosion", footprint=np.ones((3, 3)))
+
+def aumenta(s):
+    """131 x 131 (80 m) -> 1301 x 1301, com a mesma conta que o navegador faz"""
+    k = np.minimum(np.arange(N) / 10, 129.9999); i = k.astype(int); f = k - i; a = s[i] * (1 - f)[:, None] + s[i + 1] * f[:, None]; return a[:, i] * (1 - f) + a[:, i + 1] * f
+
+def grava():
+    """enchente.bin (gzip): perfil de 80 em 80 m (131 x 131, cm + 5000, uint16) e, na grade do relevo, quanto o ponto espera além da própria altura (uint8, 5 cm, 255 = nunca).
+    O navegador soma: alaga em chão - perfil + espera. Quase tudo é zero, por isso o arquivo é pequeno"""
+    s = np.round(campo(json.loads((AQUI / "_scripts" / "enchente_perfil.json").read_text(encoding="utf8"))["pontos"])[::10, ::10] * 100 + 5000).astype(np.uint16)
+    d = relevo() - aumenta(s / 100. - 50); t = liga(d, rio()); e = np.clip(np.round((t - d) / .05), 0, 254); e[e < 2] = 0; e[d > MAIOR] = 0; e[(t > MAIOR) & (d <= MAIOR)] = 255
+    b = gzip.compress(np.stack([(s >> 8).astype(np.uint8), (s & 255).astype(np.uint8)]).tobytes() + e.astype(np.uint8).tobytes(), 9, mtime=0); (D / "enchente.bin").write_bytes(b); print("enchente.bin", len(b) // 1024, "KB"); return d, t
+
+if __name__ == "__main__":
+    d, t = grava(); r = rio()
+    for h in range(7, 15): print(h, "m na régua:", round(((t <= h) & ~r).sum() * 64 / 1e4), "ha alagados fora do rio;", round(((d <= h) & (t > h)).sum() * 64 / 1e4, 1), "ha baixos sem ligação")

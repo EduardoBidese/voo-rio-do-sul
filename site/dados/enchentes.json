@@ -1,0 +1,16 @@
+{
+  "fonte": "Defesa Civil de Rio do Sul, Histórico de Cheias",
+  "link": "https://defesacivil.riodosul.sc.gov.br/",
+  "minimo": 7,
+  "maximo": 14,
+  "eventos": [
+    { "ano": "1983", "data": "julho de 1983", "nivel": 13.58 },
+    { "ano": "1984", "data": "agosto de 1984", "nivel": 12.80 },
+    { "ano": "2011", "data": "setembro de 2011", "nivel": 12.96 },
+    { "ano": "2013", "data": "setembro de 2013", "nivel": 10.39 },
+    { "ano": "2015", "data": "outubro de 2015", "nivel": 10.71 },
+    { "ano": "2017", "data": "junho de 2017", "nivel": 10.89 },
+    { "ano": "2023", "data": "13 de outubro de 2023", "nivel": 11.86 },
+    { "ano": "2023", "data": "novembro de 2023", "nivel": 13.04 }
+  ]
+}
