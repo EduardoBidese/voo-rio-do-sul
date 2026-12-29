@@ -181,7 +181,8 @@ function chao(x, y) {
   return ((Z[k] * (1 - f) + Z[k + 1] * f) * (1 - g) + (Z[k + 1301] * (1 - f) + Z[k + 1302] * f) * g) / 50 + zBase;
 }
 const quadras = [];                 // um registro por quadrante de 800 m
-let texBase, texAgua, matUni;
+let texBase, texAgua, texMedia, matUni;
+const uLimpa = { value: /[?&]limpa=0(&|$)/.test(location.search) ? 0 : 1 };      // limpeza dos extremos da foto do chão (?limpa=0 mostra a foto como é)
 // chão dos loteamentos abertos sobre a mata de 2012: grama e terra ILUSTRATIVAS, desenhadas por _scripts/chao_lotes.py (não é foto). ?chao=2012 mostra só a foto
 const uLotes = { value: null }; let lotes = null;
 
@@ -204,16 +205,31 @@ function montaRelevo() {
       const dx = (alt(gi + 1, gj) - alt(gi - 1, gj)) / 16, dy = (alt(gi, gj + 1) - alt(gi, gj - 1)) / 16, l = 1 / Math.hypot(dx, dy, 1); nor[k * 4] = -dx * l * 127; nor[k * 4 + 1] = l * 127; nor[k * 4 + 2] = dy * l * 127;
     }
     tira.forEach((a, n) => { const k = N * N + n; pos[k * 3] = pos[a * 3]; pos[k * 3 + 1] = pos[a * 3 + 1] - 25; pos[k * 3 + 2] = pos[a * 3 + 2]; for (let e = 0; e < 3; e++) nor[k * 4 + e] = nor[a * 4 + e]; });
-    const u = { uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2(x0 - SOBRA, -(y0 + LADO + SOBRA)) }, uMix: { value: 0 }, uAgua: { value: texAgua }, uLotes, uLoteR: { value: new THREE.Vector4() }, uLoteO: { value: new THREE.Vector4() }, ...uChao22 };
+    const u = { uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2(x0 - SOBRA, -(y0 + LADO + SOBRA)) }, uMix: { value: 0 }, uAgua: { value: texAgua }, uMedia: { value: texMedia }, uLimpa, uLotes, uLoteR: { value: new THREE.Vector4() }, uLoteO: { value: new THREE.Vector4() }, ...uChao22 };
     { const l = lotes?.q[q]; if (l) { u.uLoteR.value.set(l[0], l[1], l[2], l[3]); u.uLoteO.value.set(-R + l[4] * lotes.px, -R + l[5] * lotes.px, 1 / (lotes.px * lotes.l), 1 / (lotes.px * lotes.a)); } }
     const geos = {}; for (const p of [1, 2, 5]) { const g = geos[p] = new THREE.BufferGeometry(); g.setAttribute('position', geos[1] === g ? new THREE.BufferAttribute(pos, 3) : geos[1].attributes.position); g.setAttribute('normal', geos[1] === g ? new THREE.BufferAttribute(nor, 4, true) : geos[1].attributes.normal); g.setIndex(idx[p]);
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + 400, (zmin + zmax) / 2, -(y0 + 400)), Math.hypot(566, (zmax - zmin) / 2 + 25)); }
     const m = remendo(new THREE.MeshLambertMaterial(), 'chao', u, {
-      fCab: FOTO_GLSL + 'uniform sampler2D uAgua, uLotes; uniform vec4 uLoteR, uLoteO; float gAgua; vec3 gCru;',
+      fCab: FOTO_GLSL + 'uniform sampler2D uAgua, uLotes; uniform vec4 uLoteR, uLoteO; float gAgua; vec3 gCru; uniform sampler2D uMedia; uniform float uLimpa;',
       fCor: `
         float dCam = distance(vWP, cameraPosition); vec3 cf = fotoEm(vWP.xz); gCru = cf;
         if (uLoteO.z > 0.) { vec4 lt = texture2D(uLotes, (vWP.xz - uLoteO.xy) * uLoteO.zw); vec2 lr = step(uLoteR.xy, vWP.xz) * step(vWP.xz, uLoteR.zw); cf = mix(cf, lt.rgb, lt.a * lr.x * lr.y * (1. - gDet)); }
         gAgua = smoothstep(.42, .58, texture2D(uAgua, (vWP.xz + ${R}.) / ${2 * R}.).r);
+        { // apara os extremos da foto: branco estourado, turquesa e preto de sombra vão para a cor média em volta (dados/chao_media.webp,
+          // _scripts/chao_media.py; o alfa protege o que é claro de verdade). Terra e areia (quentes) e piscina (turquesa forte) ficam
+          float k = uLimpa * (1. - smoothstep(250., 600., dCam)) * (1. - gAgua);
+          if (k > 0.) {
+            float lf = dot(cf, vec3(.3, .59, .11)), ciano = min(cf.g, cf.b) - cf.r, mata = smoothstep(-.002, .012, cf.g - max(cf.r, cf.b));
+            float branco = smoothstep(.26, .60, lf) * (1. - smoothstep(.03, .14, cf.r - cf.b));
+            float turq = smoothstep(.04, .14, ciano) * (1. - smoothstep(.28, .42, ciano));
+            float preto = (1. - smoothstep(.01, .085, lf)) * (1. - .55 * mata);
+            float claro = max(branco, turq) * .85, escuro = preto * .75;
+            if (max(claro, escuro) > .02) {                             // a média só é lida onde há o que aparar
+              vec4 md = textureLod(uMedia, (vWP.xz + ${R}.) / ${2 * R}., 0.);
+              cf = mix(cf, md.rgb * (1. + .3 * branco - .2 * preto), k * max(claro * md.a, escuro));
+            }
+          }
+        }
         float perto = 1. - smoothstep(60., 480., dCam);
         if (perto > 0.) {
           float verde = smoothstep(.0, .05, cf.g - max(cf.r, cf.b) * .97);
@@ -304,7 +320,24 @@ function leFrentes(f, px, py) {
   if (f && f.length === px.length + 8 && new DataView(f.buffer, f.byteOffset).getUint32(0, true) === h >>> 0) return f.subarray(8);
   console.warn('dados/frentes.bin desatualizado: rode node _scripts/frentes.mjs'); return null;
 }
+// cor de cada telhado que usava a foto (vista de cima e borrada, de perto vira mancha): média de alguns pontos dentro do telhado, sem os
+// escuros (sombra e árvore), em RGB 565 nos dois bytes livres de aInf; o sombreador pinta o telhado liso perto da câmera
+function coresDosTelhados(img) {
+  const L = 2048, c = document.createElement('canvas'); c.width = c.height = L;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, L, L); const d = g.getImageData(0, 0, L, L).data; c.width = c.height = 0;
+  return r => {
+    const [cx, cy] = meio(r); let R_ = 0, G = 0, B = 0, n = 0;
+    for (const p of [[cx, cy], ...r.map(p => [(p[0] + cx) / 2, (p[1] + cy) / 2])]) {
+      const k = (clamp((R - p[1]) / (2 * R) * L | 0, 0, L - 1) * L + clamp((p[0] + R) / (2 * R) * L | 0, 0, L - 1)) * 4;
+      if (d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11 < 55) continue; R_ += d[k]; G += d[k + 1]; B += d[k + 2]; n++;
+    }
+    if (!n) { R_ = 122; G = 112; B = 104; n = 1; }
+    const v = (R_ / n >> 3) << 11 | (G / n >> 2) << 5 | (B / n >> 3);
+    return [v >> 8, v & 255];
+  };
+}
 function montaPredios(b, frentes) {
+  const corTelhado = coresDosTelhados(imgMapa);
   const [N, T] = new Uint32Array(b.slice(0, 8).buffer); let o = 8; const u8 = n => { const a = b.subarray(o, o + n); o += n; return a; }; const u16 = n => { const a = planos(b, o, 1, n); o += 2 * n; return a; };
   const qd = u8(N), nn = u8(N), fl = u8(N), an = u8(N), bs = u16(N), al = u16(N), px = u16(T), py = u16(T), fren = leFrentes(frentes, px, py);
   let sem = 7; const rnd = () => ((sem = (sem * 1664525 + 1013904223) >>> 0) / 4294967296), entre = (a, c) => a + (c - a) * rnd();
@@ -351,11 +384,12 @@ function montaPredios(b, frentes) {
       quad(vert(a[0], a[1], z0, nx, ny, 0, bay, v0, inf, sa), vert(c[0], c[1], z0, nx, ny, 0, bay + U, v0, inf, sc), vert(c[0], c[1], zt + mureta, nx, ny, 0, bay + U, v1, inf, sc), vert(a[0], a[1], zt + mureta, nx, ny, 0, bay, v1, inf, sa)); bay += nb; }
     // telhado pintado: rumo da queda no byte 3; na tampa plana, também a largura de cada par de águas (byte 1) e a posição no telhado (aUV), para o sombreador desenhar a queda
     const rumo = Math.round(Math.atan2(ret.w[1], ret.w[0]) / 6.283185 * 256) & 255, vaos = Math.max(1, Math.round(larg / 24)), queda = telha && !aguas && larg > 3 && ar / ret.A > .6, it = [topoT, 0, tom, rumo], itp = queda ? [topoT, Math.min(255, Math.round(larg / vaos * 4)), tom, rumo] : it;
+    const ct = topoT === 1 ? corTelhado(r) : null; if (ct) { it[1] = ct[0]; it[3] = ct[1]; }
     const tri = m === 3 ? [[0, 1, 2]] : THREE.ShapeUtils.triangulateShape(r.map(p => new THREE.Vector2(p[0], p[1])), []); const vt = r.map(p => queda ? vert(p[0], p[1], zt, 0, 0, 1, (p[1] * ret.w[1] + p[0] * ret.w[0] - ret.q0) / larg * vaos, p[0] * ret.u[0] + p[1] * ret.u[1] - ret.p0 + 1 + 1000 * Math.round(comp), itp) : vert(p[0], p[1], zt, 0, 0, 1, 0, 0, it)); for (const t of tri) G.x.push(vt[t[0]], vt[t[1]], vt[t[2]]);
     if (aguas) {
       const e = .5, P0 = ret.p0 - e, P1 = ret.p1 + e, Q0 = ret.q0 - e, Q1 = ret.q1 + e, qm = (Q0 + Q1) / 2, h = (Q1 - Q0) / 2 * entre(.34, .46), W = (p, q, z) => [p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], z], z = zt - .05;
       const quatro = (comp < 1.7 * larg && rnd() < .6) || rnd() < .15, s = quatro ? Math.min((Q1 - Q0) * .42, (P1 - P0) * .48) : 0, a = W(P0, Q0, z), c = W(P1, Q0, z), d = W(P1, Q1, z), f = W(P0, Q1, z), c1 = W(P0 + s, qm, z + h), c2 = W(P1 - s, qm, z + h), oit = [6, 0, tom, 0];
-      face([a, c, c2, c1], it); face([d, f, c1, c2], it); const itc = [topoT, 0, tom, rumo + 64 & 255]; face([c, d, c2], quatro ? itc : oit); face([f, a, c1], quatro ? itc : oit);
+      face([a, c, c2, c1], it); face([d, f, c1, c2], it); const itc = ct ? it : [topoT, 0, tom, rumo + 64 & 255]; face([c, d, c2], quatro ? itc : oit); face([f, a, c1], quatro ? itc : oit);
     } else if (tel === 0 && ar > 90 && larg > 7 && ar / ret.A > .75 && (!ex || rnd() < .45)) {
       const nd = Math.min(3, 1 + (ar / 260 | 0)); for (let i = 0; i < nd; i++) { const w = i ? entre(.5, .8) : entre(1, 1.7), h = w * entre(.8, 1.2), p = entre(ret.p0 + 2.5 + w, Math.max(ret.p0 + 2.6 + w, ret.p1 - 2.5 - w)), q = entre(ret.q0 + 2.2 + h, Math.max(ret.q0 + 2.3 + h, ret.q1 - 2.2 - h)); const sobe = i ? entre(.6, 1.2) : entre(2.2, 2.7); if (!telha) caixa(0, w, h, p * ret.u[0] + q * ret.w[0], p * ret.u[1] + q * ret.w[1], ret.u, ret.w, zt, zt + sobe, [6, 0, tom, 0]); }   // sobre telha não vai caixa; o sorteio anda igual
     }
@@ -487,6 +521,15 @@ function matPredio(u) {
       else if (tipo < 5.5) c = teto(tipo, tom, vUVf, vInf, vWP, dC);
       else if (tipo < 6.5) c = tinta * suj * .9;
       else c = teto(tipo, tom, vUVf, vInf, vWP, dC);
+      if (tipo > .5 && tipo < 1.5 && vInf.y + vInf.w > .5) {            // telhado que usava a foto: liso, na cor dele, até ~400 m
+        float lisa = 1. - smoothstep(230., 420., dC);
+        if (lisa > 0.) {
+          vec3 m = vec3(floor(vInf.y / 8.) / 31., (mod(vInf.y, 8.) * 8. + floor(vInf.w / 32.)) / 63., mod(vInf.w, 32.) / 31.); float lum = dot(m, vec3(.3, .59, .11));
+          vec3 cor = m.r > m.g * 1.13 && m.r > m.b * 1.2 ? mix(vec3(lum), m, 1.08) * clamp(.44 / max(lum, .1), .85, 1.25)      // telha de barro
+            : min(mix(vec3(lum), m, .45) * clamp(.56 / max(lum, .1), .9, 1.35), vec3(.85));                                    // laje e chapa
+          c = mix(c, pow(clamp(cor, 0., 1.), vec3(2.2)), lisa); gFoto = 1. - lisa;
+        }
+      }
       diffuseColor.rgb = c;`,
     fNormal: 'if (gFoto > .5) normal = normalize(mix(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), .45)); else if (dot(gQueda, gQueda) > 0.) normal = normalize((viewMatrix * vec4(gQueda.x, 1., gQueda.y, 0.)).xyz);',
     fLuz: `if (gVidro > .01) { vec3 V = normalize(vWP - cameraPosition), nW = normalize((vec4(normal, 0.) * viewMatrix).xyz), rf = reflect(V, nW); float fr = .10 + .7 * pow(1. - abs(dot(V, nW)), 4.); outgoingLight = mix(outgoingLight, pow(ceu(vec3(rf.x, abs(rf.y), rf.z)), vec3(2.2)), gVidro * fr); }`,
@@ -760,10 +803,10 @@ async function carregaLotes() {
   const t = uLotes.value = textura(im); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = TOQUE ? 1 : 2; lotes = JSON.parse(j);
 }
 async function inicio() {
-  progresso(); tem22 = await chao22.carrega(); const [im, ag, fc, fm, zz, pr, fr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap(tem22.base ? 'fotos22/base.webp' : 'fotos/base.webp'), bitmap(tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('frentes.bin').catch(() => null), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), chaoAntigo ? 0 : carregaLotes().catch(() => 0), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
+  progresso(); tem22 = await chao22.carrega(); const [md, im, ag, fc, fm, zz, pr, fr, en, ar, ru, lg, vi, mt, zo, sa] = await Promise.all([bitmap('dados/chao_media.webp', { premultiplyAlpha: 'none' }), bitmap(tem22.base ? 'fotos22/base.webp' : 'fotos/base.webp'), bitmap(tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp'), bitmap('dados/fachada_cor.webp'), bitmap('dados/fachada_mapa.webp'), binario('relevo.bin'), binario('predios.bin'), binario('frentes.bin').catch(() => null), binario('entorno.bin'), binario('arvores.bin'), baixa('dados/ruas.json').then(b => b.text()), bitmap('dados/logo_ifc.webp'), baixa('dados/vias.json').then(b => b.text()), baixa('dados/mata_sede.json').then(b => b.text()), baixa('dados/zonas.json').then(b => b.text()), baixa('dados/malha/sem_arvore.json').then(b => b.text()).catch(() => '[]'), chaoAntigo ? 0 : carregaLotes().catch(() => 0), document.fonts?.load('700 46px "Barlow Semi Condensed"').catch(() => 0)]);
   progresso('Levantando 24 mil prédios'); const respira = () => new Promise(r => setTimeout(r, 0)); await respira();
   defineFachadas({ pal: PAL, parede: () => matPredio({ uBase: { value: texBase }, uFoto: { value: texBase }, uCanto: { value: new THREE.Vector2() }, uMix: { value: 0 }, ...uChao22 }), copa: () => copaZona() });
-  imgMapa = im; texBase = textura(im); texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); fc.close?.(); fm.close?.(); Z = planos(zz, 0, 1301, 1301);
+  imgMapa = im; texBase = textura(im); texMedia = textura(md); texMedia.premultiplyAlpha = false; texMedia.generateMipmaps = false; texMedia.minFilter = THREE.LinearFilter; texAgua = textura(ag, false); texAgua.format = THREE.RedFormat; texFach = atlas(fc); texFachM = atlas(fm); fc.close?.(); fm.close?.(); Z = planos(zz, 0, 1301, 1301);
   escava(Z, zBase); montaRelevo(); await respira(); montaEntorno(en); const vias = JSON.parse(vi), zj = JSON.parse(zo), zonasLista = poeZonas(zj); nLev = zj.n0; zonasLista.forEach((z, i) => { for (const k of z.generos) DONOS.set(k, [...(DONOS.get(k) || []), i]); });
   { const iguais = new Map(); let dobrados = 0; for (const [k, ds] of DONOS) { if (ds.length > 1) dobrados++; const c = ds.join(); if (iguais.has(c)) DONOS.set(k, iguais.get(c)); else iguais.set(c, ds); } if (dobrados) console.warn(`${dobrados} prédios genéricos reivindicados por duas zonas`); }
   const kit = montaMarcos({ extra: k => { const r = montaCentro(chao)(k); montaSede({ chao })(k); return r; }, cena, chao, remendo, logo: lg, aniso: Q.aniso, render, ladoOc: TOQUE ? 768 : 1024, taps: TOQUE ? 6 : 12, registra: (r, zt) => { registra(r, zt); feitos.push({ r, m: meio(r) }); } }); Object.assign(pilotos, { drone: criaDrone(remendo), capivara: criaCapivara(remendo), pombo: criaPombo(remendo), jacu: criaJacu(remendo) }); for (const k in pilotos) cena.add(pilotos[k].G); trocaPiloto(piloto, false);
