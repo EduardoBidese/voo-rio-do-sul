@@ -160,7 +160,7 @@ export function criaChao(C) {
     desce = { t: 0, p: cam.position.clone(), q: cam.quaternion.clone() }; C.modo = 'chao'; corpo.add('chao'); perto0 = cam.near; cam.near = .4; cam.updateProjectionMatrix();
     const longe = !meu || Math.hypot(meu.x - r.x, meu.y - r.y) > 60 || fundura(meu.x, meu.y, meu.z) > .55; if (longe) { meu = novoCarro(r.x, r.y, r.z, r.rumo); }
     Object.assign(eu, { x: r.xp, y: r.yp, z: solo(r.xp, r.yp), v: 0, rumo: r.rumo }); eu.zv = eu.z; olha.r = r.rumo; olha.t = -.16; dirige = false; corpo.remove('dirige'); boneco.visible = true; colhe(eu.x, eu.y);
-    diz(TOQUE ? 'Alavanca esquerda anda, a direita olha. Chegue perto do carro para entrar.' : 'WASD anda, Shift corre, arrastar olha em volta. Perto do carro, E entra.', 6); return true;
+    const longeRua = Math.round(Math.hypot(r.x - drone.x, r.y - drone.y)); diz((longeRua > 80 ? `A rua mais próxima fica a ${longeRua} m. ` : '') + (TOQUE ? 'Alavanca esquerda anda, a direita olha. Chegue perto do carro para entrar.' : 'WASD anda, Shift corre, arrastar olha em volta. Perto do carro, E entra.'), 6); return true;
   }
   let perto0 = 1;
   /** saiu do modo por qualquer caminho: devolve a câmera e os botões do voo; os carros ficam na rua */
