@@ -285,6 +285,8 @@ export function criaChao(C) {
   }
 
   // ---------- câmera ----------
+  // enchente: carro coberto some (a água é transparente e ele apareceria no fundo); quem está em água funda volta ao drone
+  function cobreAgua() { if (!C.enchente?.nivel) { for (const c of frota) c.G.visible = true; return; } for (const c of frota) c.G.visible = fundura(c.x, c.y, c.z) < (c === meu && dirige ? 1.5 : 1.05); const l = lugar(); if (!desce && fundura(l.x, l.y, l.z) > 1.45) volta(); }
   const cP = new THREE.Vector3(), cQ = new THREE.Quaternion(), cE = new THREE.Euler(0, 0, 0, 'YXZ'); let fov = 60;
   function camera() {
     const l = lugar(), D = (dirige ? 6.4 : 3.6) * (innerHeight > innerWidth ? 1.15 : 1), h = dirige ? 1.75 : 1.62, t = olha.t, ch = Math.cos(t), sx = Math.sin(olha.r), sy = Math.cos(olha.r), z0 = l.zv + h; let d = .5;
@@ -301,11 +303,11 @@ export function criaChao(C) {
       if (desce && (desce.t += dt / 1.5) >= 1) desce = null; olha.livre = Math.max(0, olha.livre - dt); if (tAviso > 0 && (tAviso -= dt) <= 0) aviso.textContent = '';
       if (dt > 0) { if (dirige) { guia(dt); if (dirige && olha.livre <= 0) { const atras = meu.v < -1.5 ? 0 : 1; olha.r += giro(meu.rumo - olha.r) * (1 - Math.exp(-dt * (1.2 + Math.abs(meu.v) * .16) * atras)); olha.t += (-.17 + meu.arf * .5 - olha.t) * (1 - Math.exp(-dt * 2)); } } else anda(dt); }
       const L = lugar(), noite = uNoite.uNoite.value > .35; if (meu) { meu.farol.visible = noite && dirige; if (facho.visible = noite && dirige) ilumina(meu); }
-      ronca(dt); if ((relogio -= dt) <= 0) { relogio = .15; alvoP = dirige ? null : maisPerto(); const t = dirige ? 'Sair' : 'Entrar', some = !dirige && !alvoP; if (bEntra.textContent !== t) bEntra.textContent = t; if (bEntra.hidden !== some) bEntra.hidden = some; }
+      ronca(dt); if ((relogio -= dt) <= 0) { relogio = .15; cobreAgua(); if (!ativo()) return; alvoP = dirige ? null : maisPerto(); const t = dirige ? 'Sair' : 'Entrar', some = !dirige && !alvoP; if (bEntra.textContent !== t) bEntra.textContent = t; if (bEntra.hidden !== some) bEntra.hidden = some; }
       const f = 60 + (dirige ? Math.min(12, Math.abs(meu.v) * .5) : eu.v > 4 ? 3 : 0); fov += (f - fov) * (1 - Math.exp(-dt * 3)); if (Math.abs(cam.fov - fov) > .02) { cam.fov = fov; cam.updateProjectionMatrix(); }
       Object.assign(drone, { x: L.x, y: L.y, z: L.zv + 1.6, rumo: olha.r, tilt: olha.t, vx: 0, vy: 0, vz: 0, rol: 0, giro: 0 });      // painel, mapa, sombra e fotos seguem o drone
     },
     camera, desviam,
-    prova: { get motor() { return motor; }, cantos, eu, olha, tecla, pe, frota, parados, gente, finos, get redondos() { return redondos; }, piso, parede, rio, colhe, entraOuSai, volta, solo, aderencia, get meu() { return meu; }, get dirige() { return dirige; }, get perto() { return perto; }, get desce() { return desce; } }
+    prova: { get ruas() { return blocos; }, topo: C.topoPredio, get motor() { return motor; }, cantos, eu, olha, tecla, pe, frota, parados, gente, finos, get redondos() { return redondos; }, piso, parede, rio, colhe, entraOuSai, volta, solo, aderencia, get meu() { return meu; }, get dirige() { return dirige; }, get perto() { return perto; }, get desce() { return desce; } }
   };
 }
