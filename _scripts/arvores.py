@@ -131,6 +131,7 @@ def corrige(x, y, h, r, cor):
     if len(novas):              # a tabela é de coordenadas: quem cair em pista, prédio ou água depois de um acerto de contorno não entra
         X, Y = novas[:, 0], novas[:, 1]; novas = novas[(folga(X, Y) >= .8) & (parede(X, Y) >= 1) & (amostra(A, X, Y) < 0)]
     conta["novas"] = np.ones(len(novas), bool); k = ~sai
+    from relevo_sul import subiu; f = subiu(x, y); h = np.where(f > 0, np.maximum(h - f, np.minimum(h, 3)), h)      # copa medida na superfície: onde o chão subiu, a árvore encurta
     X, Y, H, Rc, C = np.r_[x[k], novas[:, 0]], np.r_[y[k], novas[:, 1]], np.r_[h[k], novas[:, 2]], np.r_[r[k], novas[:, 3]], np.r_[cor[k], novas[:, 4:].astype(np.uint8)]
     # nenhuma copa dentro das construções acrescentadas pela ortofoto de 2022 (predios_faltam.json): a copa encolhe até a parede, ou a árvore sai
     f = Path(__file__).with_name("predios_faltam.json"); casas = [shapely.Polygon(p["c"]) for p in json.loads(f.read_text(encoding="utf8"))["p"]] if f.exists() else []

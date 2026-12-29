@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 from predios_ajustes import chao
+from relevo_sul import subiu
 
 AQUI = Path(__file__).resolve().parent
 BIN = AQUI.parent / "site/dados/predios.bin"
@@ -44,7 +45,8 @@ def grava():
         quad = int(np.clip((cy + R) // 800, 0, 12) * 13 + np.clip((cx + R) // 800, 0, 12))
         # o relevo do site é uma malha de 8 m: em barranco, o telhado sobe o bastante para o chão não engolir a casa no lado de cima
         alto = chao(np.concatenate([P + (np.roll(P, -1, 0) - P) * t for t in (0, .25, .5, .75)])).max()
-        h = max(p["h"], alto - np.median(z) + 1.8)
+        h = p["h"] if p.get("est") else max(min(p["h"], 2.4), p["h"] - float(np.median(subiu(P[:, 0], P[:, 1]))))      # medida contra o terreno de 2012: onde o relevo_sul.py levantou o chão, o telhado fica
+        h = max(h, alto - np.median(z) + 1.8)
         zmin = z.min(); parede = h + np.median(z) - zmin
         andar = min(255, max(30, int(np.ceil(parede * 10 / p["pav"])))) if p.get("pav") else 30      # altura do andar em dm: em barranco a parede cresce, os andares não
         q.append((quad, len(P), p["tel"] | 4, andar, int(round((zmin - 1 + 50) * 50)), int(round((parede + 1) * 100)), P))
