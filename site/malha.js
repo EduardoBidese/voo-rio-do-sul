@@ -92,6 +92,11 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
   const solo = (x, y) => { const x0 = Math.floor((x + 5200) / 8) * 8 - 5200, y0 = Math.floor((y + 5200) / 8) * 8 - 5200, u = (x - x0) / 8, v = (y - y0) / 8, a = chao(x0, y0), d = chao(x0 + 8, y0 + 8); if (v <= u) { const b = chao(x0 + 8, y0); return a + (b - a) * u + (d - b) * v; } const c = chao(x0, y0 + 8); return a + (d - c) * u + (c - a) * v; };
   function ponte(P) {
     const p = Array.from({ length: P.p.length / 2 }, (_, i) => [P.p[2 * i], P.p[2 * i + 1]]), L = [0];
+    // cabeceira no barranco: nas pontes do rio conferidas uma a uma, se a rua que chega vem mais de 80 cm acima da ponta e em patamar, a laje vai até a crista (no máximo 20 m); sem isto a rua mergulhava antes da ponte
+    if (/^Ponte (Prof|Min|Dom|Pênsil Ol)|Antônio Cavilha$/.test(P.n)) for (const [i, j] of [[0, 1], [p.length - 1, p.length - 2]]) {
+      const [x, y] = p[i], l = Math.hypot(x - p[j][0], y - p[j][1]), ux = (x - p[j][0]) / l, uy = (y - p[j][1]) / l, z = Array.from({ length: 31 }, (_, k) => solo(x + ux * k, y + uy * k)), crista = Math.max(...z.slice(0, 21));
+      if (crista - z[0] > .8 && z[30] < crista + .3) { const k = z.findIndex(v => v > crista - .15); p[i] = [x + ux * k, y + uy * k]; }
+    }
     for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
     const total = L.at(-1); if (total < 4) return;
     const em = s => { let i = 1; while (i < p.length - 1 && L[i] < s) i++; const t = (s - L[i - 1]) / (L[i] - L[i - 1] || 1); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; };

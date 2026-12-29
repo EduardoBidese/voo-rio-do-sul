@@ -69,14 +69,15 @@ export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [
       // gBeira: metros até a beira da água
       fCor: `vec2 tS = texture2D(uSobe, (vec2(vWP.x, -vWP.z) + ${R + 4}.) / ${N * 8}.).rg; float fundo = ${bac ? 'vBac.x' : 'uCheia - tS.g'}, pxM = length(fwidth(vWP.xz)); gBeira = fundo / max(fwidth(fundo) / max(pxM, 1e-4), .004); ${bac ? 'gBeira = min(gBeira, vBac.y);' : ''}
         if (fundo < .4) fundo -= .05 * ru2(vWP.xz * .4) * (1. - 2.5 * fundo);      // desfaz a reta da grade na beira
-        if (fundo <= 0. || ${bac ? 'vBac.y <= 0. || tS.r < uCheia' : 'tS.r >= uCheia'}) discard; diffuseColor.a = smoothstep(0., .22, fundo) * (mix(.86, .97, smoothstep(.2, 1.6, fundo)) + .03 * smoothstep(1.2, 3., fundo))${bac ? ' * smoothstep(0., 5., vBac.y)' : ''};`,
+        vec2 borda = abs(vWP.xz); float ate = ${R}. - max(borda.x, borda.y) + 140. * (ru2(vWP.xz * .009) - .5);      // some aos poucos antes da borda do mapa, em vez de acabar em linha reta
+        if (fundo <= 0. || ${bac ? 'vBac.y <= 0. || tS.r < uCheia' : 'tS.r >= uCheia'}) discard; diffuseColor.a = smoothstep(0., .22, fundo) * (mix(.86, .97, smoothstep(.2, 1.6, fundo)) + .03 * smoothstep(1.2, 3., fundo)) * smoothstep(70., 320., ate)${bac ? ' * smoothstep(0., 5., vBac.y)' : ''};`,
       fLuz: `
         vec3 V = cameraPosition - vWP; float dCam = length(V); V /= dCam; float am = .04 * exp(-dCam / 420.) + .003 * exp(-dCam / 2500.);${LONGE < 1500 ? ` am *= 1. - smoothstep(${LONGE * .6}., ${LONGE}., dCam);` : ''}
         vec2 p = vWP.xz; float e = .35;
         #define ONDA(q) (ru2((q) * .55 + uTempo * vec2(.35, .2)) + .5 * ru2((q) * 1.7 - uTempo * vec2(.3, .5)))
         vec3 nA = vec3(0., 1., 0.); if (dCam < ${LONGE}.) { float o0 = ONDA(p); nA = normalize(vec3((o0 - ONDA(p + vec2(e, 0.))) * am / e * 6., 1., (o0 - ONDA(p + vec2(0., e))) * am / e * 6.)); }
-        vec3 Rf = reflect(-V, nA); Rf.y = abs(Rf.y); float fr = .025 + .975 * pow(1. - max(dot(V, nA), 0.), 5.);
-        vec3 lama = vec3(.209, .162, .079) * (.9 + .2 * ru2(p * .021 + 3.)) * (1. - .93 * uNoite) + vec3(.004, .009, .024) * uNoite;
+        vec3 Rf = reflect(-V, nA); Rf.y = abs(Rf.y); float fr = .025 + .975 * pow(1. - max(dot(V, nA), 0.), 5.); fr = mix(fr, 1., .5 * uNoite);      // de noite o que se vê da água é o céu nela
+        vec3 lama = vec3(.209, .162, .079) * (.9 + .2 * ru2(p * .021 + 3.)) * (1. - .97 * uNoite) + vec3(.004, .009, .024) * uNoite;
         float perto = 1. - smoothstep(100., 380., dCam);      // correnteza: manchas que descem com o rio, em duas camadas que se revezam
         if (perto > 0.) { float f1 = fract(uTempo * .11), f2 = fract(f1 + .5), c = mix(ru2((p - vFlu * f1 * 20.) * .16), ru2((p - vFlu * f2 * 20.) * .16 + 40.), abs(1. - 2. * f1)); lama *= 1. + perto * (.36 * (c - .5) + .2 * smoothstep(.7, .9, c)); }
         // beira que avança: uma linha estreita de espuma suja
@@ -120,7 +121,7 @@ export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [
       const de = nivel || SECO, fim = Math.max(alvo, SECO), falta = fim - de; let h;
       if (curva && (hora > 0 || de >= curva[1] - .001) && de !== alvo) {
         hora += dt * ritmo * porHora; const n = curva.length; let i = 2; while (i < n - 2 && curva[i] < hora) i += 2; h = hora >= curva[n - 2] ? alvo : curva[i - 1] + (curva[i + 1] - curva[i - 1]) * Math.max(0, (hora - curva[i - 2]) / (curva[i] - curva[i - 2]));
-      } else { const ate = curva && de < curva[1] ? curva[1] : fim, passo = dt * (pressa ? 1 : ritmo) * veloc * (pressa ? 1 : de < 6.7 ? 5 : curva ? 2 : Math.min(1, .15 + Math.abs(falta) / .4)); h = Math.abs(ate - de) <= passo + 1e-4 ? (ate === fim ? alvo : ate) : de + Math.sign(falta) * passo; }
+      } else { const ate = curva && de < curva[1] ? curva[1] : fim, passo = dt * (pressa ? 1 : ritmo) * (pressa ? veloc : de < 6.8 ? 1.8 : veloc * (curva ? 2 : Math.min(1, .15 + Math.abs(falta) / .4))); h = Math.abs(ate - de) <= passo + 1e-4 ? (ate === fim ? alvo : ate) : de + Math.sign(falta) * passo; }
       poe(h); const anda = enche(nivel ? dt * (pressa || ritmo) : undefined); parado = h === alvo && !anda;
     },
     /** [horas passadas desde os 7 m, horas até o pico] da subida real que está na tela, ou null */
@@ -143,40 +144,43 @@ const CSS = `
 #painelCheia .topo{display:flex;align-items:center;gap:10px;margin:0;font-size:18px;font-weight:700}#painelCheia .topo span{flex:1}#painelCheia .topo button{padding:0 12px;background:rgba(255,255,255,.14)}
 #painelCheia .sobre{margin:2px 0 8px;font-size:14px}
 #anosCheia{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#anosCheia button{padding:4px 8px;text-align:left;line-height:1.15;font-size:13px;background:rgba(255,255,255,.14)}#anosCheia button:hover{background:rgba(255,255,255,.26)}#anosCheia button[aria-pressed=true]{background:var(--laranja)}#anosCheia b{display:block;font-size:16px;font-variant-numeric:tabular-nums}#anosCheia .normal{font-size:15px}
-#mandoCheia{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#mandoCheia button{flex:auto;min-height:38px;padding:0 8px;font-size:14px;background:rgba(255,255,255,.14)}#mandoCheia button:hover{background:rgba(255,255,255,.26)}#mandoCheia [hidden]{display:none}
+#mandoCheia{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#mandoCheia button{flex:auto;min-width:44px;min-height:40px;padding:0 8px;font-size:14px;background:rgba(255,255,255,.14)}#mandoCheia button:hover{background:rgba(255,255,255,.26)}#mandoCheia [hidden]{display:none}
 #painelCheia label{display:flex;align-items:center;gap:10px;font-size:14px}#painelCheia input{flex:1;min-width:0;height:36px;margin:0;accent-color:var(--laranja);cursor:pointer;touch-action:pan-y}
 #painelCheia small{display:block;font-size:13px;line-height:1.3}#painelCheia .fonte{margin-top:5px;opacity:.85}#painelCheia a{color:inherit}
+#painelCheia:focus{outline:0}#painelCheia .voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #painelCheia.so-aviso{padding:8px 12px;pointer-events:none}#painelCheia.so-aviso :is(.topo button,#anosCheia,#mandoCheia,label,.fonte){display:none}#painelCheia.so-aviso .topo{font-size:16px}#painelCheia.so-aviso .sobre{margin:0 0 2px}
-@media(pointer:coarse){#lugares #cheiaBt{position:fixed;top:168px;right:14px;width:92px;padding:0;font-size:15px}
+@media(pointer:coarse){#lugares #cheiaBt{position:fixed;top:168px;right:14px;width:92px;padding:0;font-size:15px}#lugares .lista.aberta~.fim #cheiaBt{visibility:hidden}      /* a lista de lugares abre por baixo dele */
 #painelCheia{left:14px;right:114px;top:68px;width:auto;max-height:calc(100vh - 212px);padding:8px 10px}#mandoCheia button{font-size:13px}#painelCheia input{height:38px}#painelCheia .topo{font-size:16px}#painelCheia .topo button{min-height:36px}#painelCheia .sobre{font-size:13px;margin:2px 0 6px}
 #anosCheia{display:flex;overflow-x:auto;touch-action:pan-x;overscroll-behavior:contain;padding-bottom:4px;margin-right:-10px}#anosCheia button{flex:none;white-space:nowrap;font-size:13px}#anosCheia .normal{text-align:left;font-size:14px}#painelCheia small{font-size:12px}
 .comCheia #mudoV{top:calc(76px + var(--altoCheia,0px))}}
-@media(pointer:coarse) and (max-width:380px){#lugares,#lugares .fim{gap:6px}#lugares #abre,#lugares .fim button{min-width:0;padding:0 9px}#painelCheia .topo{font-size:15px;gap:6px}#painelCheia .topo button{padding:0 9px}}      /* sem isto a barra de cima quebrava em duas e cobria o mapa */
-@media(pointer:coarse) and (max-height:480px){#lugares #cheiaBt{top:68px;right:114px}#painelCheia{left:154px;right:214px;max-height:calc(100vh - 124px)}#mandoCheia{flex-wrap:nowrap;margin-top:6px}#mandoCheia button{padding:0 5px;font-size:12px;white-space:nowrap}#painelCheia input{height:32px}.comCheia #mudoV{top:70px}}`;
+@media(pointer:coarse) and (max-width:380px){#lugares,#lugares .fim{gap:6px}#lugares #abre,#lugares .fim button{min-width:0;padding:0 9px}#painelCheia .topo{font-size:15px;gap:6px}.comCheia #coco,.comCheia #jato{width:94px;min-width:0;padding:0}#painelCheia .topo button{padding:0 9px}}      /* sem isto a barra de cima quebrava em duas e cobria o mapa */
+@media(pointer:coarse) and (max-height:480px){#lugares #cheiaBt{top:68px;right:114px}#painelCheia{left:154px;right:214px;max-height:calc(100vh - 124px)}#painelCheia:not([hidden]){display:flex!important;flex-direction:column}#painelCheia>*{flex:none}#painelCheia :is(.topo,.sobre){order:-2}#painelCheia .sobre{margin:0 0 2px}#painelCheia .nota{order:-1;font-size:11.5px;line-height:1.2;margin-bottom:5px}#anosCheia{padding:0}#mandoCheia{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;overscroll-behavior:contain;margin:5px -10px 0 0}#mandoCheia button{flex:1 0 auto;padding:0 7px;white-space:nowrap}.comCheia #coco,.comCheia #jato{right:108px;top:115px;bottom:auto;width:100px;min-width:0;min-height:44px;padding:0}#painelCheia input{height:32px}.comCheia #mudoV{top:70px}}`;
 const metros = v => v.toFixed(2).replace('.', ',') + ' m';
 export function painelEnchente(E, doAlto) {
   const bt = document.getElementById('cheiaBt'), cria = (tag, pai, texto = '', classe = '') => { const e = document.createElement(tag); e.textContent = texto; if (classe) e.className = classe; pai.append(e); return e; };
-  cria('style', document.head, CSS); let caixa, nivel, barra, anos, linha, pausa, ritmo, fim, baixar, aberto = false, escolhido = null, visto = '';
+  cria('style', document.head, CSS); let caixa, nivel, barra, anos, linha, voz, falou = 0, disse = '', pausa, ritmo, fim, baixar, aberto = false, escolhido = null, visto = '';
   const largura = () => { if (caixa) document.body.style.setProperty('--altoCheia', caixa.hidden ? '0px' : caixa.offsetHeight + 'px'); };
   function monta(d) {
-    caixa = cria('section', document.body, '', 'hud'); caixa.id = 'painelCheia'; caixa.setAttribute('aria-label', 'Enchente'); caixa.style.display = 'block';
+    caixa = cria('section', document.body, '', 'hud'); caixa.id = 'painelCheia'; caixa.setAttribute('aria-label', 'Enchente'); caixa.tabIndex = -1; caixa.style.display = 'block';
     const topo = cria('p', caixa, '', 'topo'); nivel = cria('span', topo, 'Rio normal'); const f = cria('button', topo, 'Fechar'); f.onclick = () => abre(false);
-    linha = cria('p', caixa, '', 'sobre'); linha.append(cria('span', linha), cria('span', linha)); linha.firstChild.setAttribute('role', 'status'); linha.lastChild.setAttribute('aria-hidden', true); anos = cria('div', caixa); anos.id = 'anosCheia';
+    linha = cria('p', caixa, '', 'sobre'); linha.append(cria('span', linha), cria('span', linha)); linha.lastChild.setAttribute('aria-hidden', true); voz = cria('span', caixa, '', 'voz'); voz.setAttribute('role', 'status'); anos = cria('div', caixa); anos.id = 'anosCheia';
     const n = cria('button', anos, 'Rio normal', 'normal'); n.onclick = () => vai(null, 0, 1.5); n.nivel = 0;
     for (const e of d.eventos) { const b = cria('button', anos); cria('b', b, metros(e.nivel)); b.append(e.data); b.data = e.data; b.curva = e.curva; b.onclick = () => vai(b, e.nivel); }
     const m = cria('div', caixa); m.id = 'mandoCheia'; pausa = cria('button', m, 'Pausar'); pausa.onclick = () => { E.pausa(!E.pausada); mostra(); }; ritmo = cria('button', m, '1x'); ritmo.onclick = () => { E.ritmo = E.ritmo === 4 ? 1 : E.ritmo * 2; mostra(); };
     fim = cria('button', m); fim.onclick = () => vai(escolhido, E.alvo, 1.5); baixar = cria('button', m, 'Baixar a água'); baixar.onclick = () => vai(null, 0); cria('button', m, 'Ver do alto').onclick = doAlto;
     const l = cria('label', caixa, 'Nível'); barra = cria('input', l); Object.assign(barra, { type: 'range', min: d.minimo, max: d.maximo, step: .05, value: d.minimo }); barra.setAttribute('aria-label', 'Nível do rio na régua, em metros');
-    barra.oninput = () => vai(null, +barra.value, .5); barra.addEventListener('keydown', e => e.stopPropagation());      // as setas são da barra, não do voo
-    cria('small', caixa, 'Simulação ilustrativa, com relevo de 2012. O contorno pode errar. Não use para decidir risco. Emergência: Defesa Civil 199.', 'nota');
+    barra.oninput = () => vai(null, +barra.value, .5); barra.addEventListener('keydown', e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) e.stopPropagation(); });      // as setas são da barra; o resto continua do voo
+    cria('small', caixa, 'Simulação ilustrativa, relevo de 2012: contorno e altura das pontes aproximados. Não use para decidir risco. Defesa Civil: 199.', 'nota');
     const s = cria('small', caixa, 'Níveis: ', 'fonte'), a = cria('a', s, 'Defesa Civil de Rio do Sul'); a.href = d.link; a.target = '_blank'; a.rel = 'noopener';
   }
   function vai(b, h, seg) { escolhido = b; E.vai(h, seg, b?.curva); mostra(); }
   function mostra() {
     const h = E.nivel, ligada = !!(E.alvo || h), anda = E.andando, desce = E.alvo < h, txt = `${h.toFixed(2)} ${E.alvo} ${anda} ${E.pausada} ${E.ritmo} ${escolhido?.data}`; if (txt === visto) return; visto = txt;
     nivel.textContent = ligada ? `Rio a ${metros(h || E.dados.minimo)} na régua` : 'Rio normal'; if (document.activeElement !== barra || E.alvo !== +barra.value) barra.value = h; 
-    barra.setAttribute('aria-valuetext', ligada ? metros(h) + ' na régua' : 'rio normal');
-    const diz = !ligada ? 'A cidade de hoje com o rio no nível de cada ano.' : anda ? (E.horas ? `Subida real, ${E.pausada ? 'pausada' : 'acelerada'}` : `${desce ? 'Descida' : 'Subida'} ${E.pausada ? 'pausada' : 'acelerada'}. Ritmo ilustrativo`) : `A cidade de hoje com o rio ${escolhido ? 'no nível de ' + escolhido.data : 'neste nível'}.`; const [l1, l2] = linha.children, hs = anda && E.horas; if (l1.textContent !== diz) l1.textContent = diz; l2.textContent = hs ? `: ${hs[0]} h de ${hs[1]} h` : '';
+    barra.setAttribute('aria-valuetext', document.activeElement === barra ? metros(+barra.value) + ' na régua' : ligada ? metros(h) + ' na régua' : 'rio normal');
+    const diz = !ligada ? 'A cidade de hoje com o rio no nível de cada ano.' : anda ? (E.horas ? `Subida real, ${E.pausada ? 'pausada' : 'acelerada'}` : `${desce ? 'Descida' : 'Subida'} ${E.pausada ? 'pausada' : 'acelerada'}. Ritmo ilustrativo`) : `A cidade de hoje com o rio ${escolhido ? 'no nível de ' + escolhido.data : 'neste nível'}.`; const [l1, l2] = linha.children, hs = anda && E.horas; if (l1.textContent !== diz) l1.textContent = diz;
+    if (diz !== disse || anda && performance.now() - falou > 12000) { disse = diz; falou = performance.now(); voz.textContent = ligada ? `${nivel.textContent}. ${diz}` : diz; }      // leitor de tela: quando muda o estado e, com a água andando, a cada 12 s
+    l2.textContent = hs ? `: ${hs[0]} h de ${hs[1]} h` : '';
     pausa.hidden = fim.hidden = ritmo.hidden = !anda; baixar.hidden = !ligada || !E.alvo; pausa.textContent = E.pausada ? 'Continuar' : 'Pausar'; ritmo.textContent = E.ritmo + 'x'; ritmo.setAttribute('aria-label', `Velocidade ${E.ritmo}x, tocar para mudar`); fim.textContent = desce ? 'Ir ao fim' : 'Ir ao pico';
     for (const b of anos.children) b.setAttribute('aria-pressed', b.nivel === 0 ? !E.alvo : b === escolhido);
     estado();
@@ -184,9 +188,9 @@ export function painelEnchente(E, doAlto) {
   function estado() { const ligada = !!(E.alvo || E.nivel); caixa.hidden = !aberto && !ligada; caixa.classList.toggle('so-aviso', !aberto); bt.setAttribute('aria-pressed', ligada); bt.setAttribute('aria-expanded', aberto); document.body.classList.toggle('comCheia', !caixa.hidden); largura(); if (!aberto && !ligada) { E.solta(); } }
   async function abre(sim) {
     if (sim) { bt.disabled = true; try { const d = await E.carrega(); if (!caixa) monta(d); } catch { bt.textContent = 'Sem dados'; setTimeout(() => { bt.textContent = 'Enchente'; }, 2500); return; } finally { bt.disabled = false; } }
-    aberto = sim; visto = ''; mostra(); estado();
+    const dentro = caixa.contains(document.activeElement); aberto = sim; visto = ''; mostra(); estado(); if (sim) caixa.focus({ preventScroll: true }); else if (dentro) bt.focus({ preventScroll: true });
   }
-  bt.onclick = () => { abre(!aberto); bt.blur(); }; addEventListener('resize', largura); addEventListener('keydown', e => { if (e.key === 'Escape' && aberto) abre(false); });
+  bt.onclick = () => abre(!aberto); addEventListener('resize', largura); addEventListener('keydown', e => { if (e.key === 'Escape' && aberto && !document.querySelector('dialog[open]')) abre(false); });
   return { passo() { if (caixa && !caixa.hidden && (E.nivel || E.andando || !visto.startsWith('0.00 0 false'))) mostra(); }, abre, vai };
 }
 

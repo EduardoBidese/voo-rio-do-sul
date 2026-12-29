@@ -38,7 +38,7 @@ const perto = (p, x, y, m) => x > p.bb[0] - m && x < p.bb[1] + m && y > p.bb[2] 
 const vizinhos = p => p.viz ||= predios().filter(q => q !== p && q.tipo !== 'z' && q.bb[1] > p.bb[0] - 5 && q.bb[0] < p.bb[1] + 5 && q.bb[3] > p.bb[2] - 5 && q.bb[2] < p.bb[3] + 5);
 const ocupado = (x, y, p) => (p ? vizinhos(p) : predios()).some(q => q.tipo !== 'z' && perto(q, x, y, 0) && den(q.r, x, y));
 const naZona = (x, y) => x > 1340 && x < 1970 && y > -352 && y < 212;
-const PONTE = { a: [1740.6, -62.1], b: [1731.1, 61.7], pista: 4.5, meia: 6.7, alto: 5.0 };
+const PONTE = { a: [1740.6, -62.1], b: [1730.3, 71.7], pista: 4.5, meia: 6.7, alto: 5.0 };
 PONTE.L = Math.hypot(PONTE.b[0] - PONTE.a[0], PONTE.b[1] - PONTE.a[1]); PONTE.u = [(PONTE.b[0] - PONTE.a[0]) / PONTE.L, (PONTE.b[1] - PONTE.a[1]) / PONTE.L];
 const dPonte = (x, y) => dSeg(x, y, PONTE.a[0], PONTE.a[1], PONTE.b[0], PONTE.b[1]);
 let PISOSB = null;
@@ -231,6 +231,7 @@ function* ponte(G, chao) {
     if (performance.now() - t0 > 5) { yield; t0 = performance.now(); }
   }
   for (const s of [0, L]) G.pol([Q(s, -M, -.55), Q(s, M, -.55), Q(s, M, .16), Q(s, -M, .16)], CONC2);
+  for (let v = -m + .5; v < m - .6; v += .95) G.pol([Q(128.5, v, .014), Q(131.5, v, .014), Q(131.5, v + .45, .014), Q(128.5, v + .45, .014)], [228, 228, 224]);      // a faixa de pedestres da cabeceira norte (a da malha fica embaixo da laje)
   for (const s of PILARES) {
     const z = cota(s, chao) - 1.3, pe = chao(...paraP(s, 0)) - 2.5;
     G.prisma([[s - .7, -4], [s, -5], [s + .7, -4], [s + .7, 4], [s, 5], [s - .7, 4]].map(([u, v]) => paraP(u, v)), pe, z - .5, CONC2);
