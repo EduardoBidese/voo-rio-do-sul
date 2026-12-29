@@ -19,13 +19,13 @@ const secao = ([x, w, f, t]) => { const m = [[w * .9, f], [w, f + .1], [w * 1.00
 const cabine = ([z, a, b, w], porta) => { const l = b - a, h = [[b, 0], [b - .015, w * .5], [b - .07, w * .86], [b - .15, w * .97], [porta + .045, w], [porta - .045, w], [a + l * .17, w], [a + l * .06, w * .93], [a, w * .7], [a, 0]].map(([x, y]) => [x, y, z]); return [...h, ...h.slice(0, -1).reverse().map(([x, y, q]) => [x, -y, q])]; };
 
 export function lataria(picape, cor) {
-  const O = new Obra(0, 0, 0, 0), L = picape ? 2.4 : 2.02, pint = [cor, METAL], esc = [PRETO, 0];
+  const O = new Obra(0, 0, 0, 0), L = picape ? 2.4 : 2.02, pint = [cor, 0], esc = [PRETO, 0];
   const S = (picape ? [[-2.4, .7, .42, .84], [-2.36, .82, .34, .98], [-2.1, .87, .27, 1], [-.75, .885, .25, 1], [.3, .885, .24, .99], [1.15, .885, .25, .97], [1.75, .87, .27, .93], [2.18, .83, .3, .84], [2.36, .74, .34, .72], [2.42, .6, .4, .6]]
     : [[-2.02, .68, .38, .82], [-1.97, .8, .29, .93], [-1.72, .86, .24, .96], [-.7, .885, .21, .94], [.2, .885, .2, .92], [.95, .88, .21, .9], [1.45, .86, .24, .84], [1.82, .81, .28, .74], [1.98, .72, .32, .65], [2.04, .58, .38, .56]]).map(secao);
   pele(O, S, i => i === 0 || i === S[0].length - 2 ? esc : pint); O.pol(S[0].map(p => [...p]).reverse(), PRETO); O.pol(S[S.length - 1].map(p => [...p]), PRETO);
   const C = (picape ? [[.95, -.62, 1.42, .79], [1.2, -.57, 1, .755], [1.5, -.5, .5, .67], [1.58, -.42, .38, .62], [1.62, -.3, .2, .48]] : [[.9, -1.9, 1.2, .79], [1.12, -1.82, .82, .755], [1.38, -1.62, .34, .67], [1.46, -1.5, .2, .61], [1.5, -1.3, 0, .46]]).map(c => cabine(c, picape ? .12 : -.42)), n = C[0].length - 1, meio = n / 2;
   pele(O, C.map(l => [...l].reverse()), (i, j) => { const k = i < meio ? i : n - 1 - i, q = meio - 1 - k; void q; return j > 1 || [2, 4, 6, 7].includes(k < meio ? k : 0) && k !== 0 ? pint : [VID, VIDRO]; });
-  O.pol(C.at(-1).map(p => [...p]).slice(0, -1), cor, METAL);
+  O.pol(C.at(-1).map(p => [...p]).slice(0, -1), cor);
   const cx = (...a) => O.caixa(...a);
   if (picape) { cx(-2.26, -.7, -.7, .7, .99, 1.022, [34, 36, 39]); for (const s of [-1, 1]) cx(-2.3, -.66, s * .76 - .035, s * .76 + .035, .97, 1.05, cor); }      // caçamba com capota de lona
   for (const s of [-1, 1]) {
