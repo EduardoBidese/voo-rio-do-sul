@@ -177,7 +177,7 @@ export function criaMusico(remendo, x, y, z, az) {
 
 // ---------- marcas do pombo: ficam na cidade (e neste aparelho, para a próxima visita) ----------
 const MAX = 300, GOMOS = 28, NV = 1 + GOMOS * 2, CHAVE = 'voo-rds-marcas';
-export function criaMarcas({ remendo, cena, chao, topo, alvos, aoCair, agua = () => -Infinity }) {
+export function criaMarcas({ remendo, cena, chao, topo, alvos, aoCair }) {
   const nova = () => new THREE.BufferAttribute(new Float32Array(MAX * NV * 3), 3), pos = nova(), nor = nova(), cor = nova(), idx = [];
   for (let k = 0; k < MAX; k++) for (let i = 0; i < GOMOS; i++) { const b = k * NV, a = b + 1 + i, c = b + 1 + (i + 1) % GOMOS; idx.push(b, a, c, a, a + GOMOS, c + GOMOS, a, c + GOMOS, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('color', cor); g.setIndex(idx);
@@ -206,7 +206,7 @@ export function criaMarcas({ remendo, cena, chao, topo, alvos, aoCair, agua = ()
     passo(dt) {
       for (let i = gotas.length - 1; i >= 0; i--) {
         const p = gotas[i], n = Math.max(1, Math.ceil(p.v.length() * dt / .8)), d = dt / n; let fim = false;
-        for (let j = 0; j < n && !fim; j++) { p.v.y -= 9.81 * d; p.m.position.addScaledVector(p.v, d); const X = p.m.position.x, Y = -p.m.position.z; if (p.m.position.y <= Math.max(chao(X, Y), topo(X, Y, p.m.position.y + .6))) { cai(p); fim = true; } else if (p.m.position.y <= agua(X, Y)) fim = true; }      // na água some, sem marca
+        for (let j = 0; j < n && !fim; j++) { p.v.y -= 9.81 * d; p.m.position.addScaledVector(p.v, d); const X = p.m.position.x, Y = -p.m.position.z; if (p.m.position.y <= Math.max(chao(X, Y), topo(X, Y, p.m.position.y + .6))) { cai(p); fim = true; } }
         p.t += dt; if (fim || p.t > 25) { cena.remove(p.m); gotas.splice(i, 1); }
       }
     },

@@ -69,7 +69,7 @@ export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [
       // gBeira: metros até a beira da água
       fCor: `vec2 tS = texture2D(uSobe, (vec2(vWP.x, -vWP.z) + ${R + 4}.) / ${N * 8}.).rg; float fundo = ${bac ? 'vBac.x' : 'uCheia - tS.g'}, pxM = length(fwidth(vWP.xz)); gBeira = fundo / max(fwidth(fundo) / max(pxM, 1e-4), .004); ${bac ? 'gBeira = min(gBeira, vBac.y);' : ''}
         if (fundo < .4) fundo -= .05 * ru2(vWP.xz * .4) * (1. - 2.5 * fundo);      // desfaz a reta da grade na beira
-        if (fundo <= 0. || ${bac ? 'vBac.y <= 0. || tS.r < uCheia' : 'tS.r >= uCheia'}) discard; diffuseColor.a = smoothstep(0., .22, fundo) * mix(.86, .97, smoothstep(.2, 1.6, fundo))${bac ? ' * smoothstep(0., 5., vBac.y)' : ''};`,
+        if (fundo <= 0. || ${bac ? 'vBac.y <= 0. || tS.r < uCheia' : 'tS.r >= uCheia'}) discard; diffuseColor.a = smoothstep(0., .22, fundo) * (mix(.86, .97, smoothstep(.2, 1.6, fundo)) + .03 * smoothstep(1.2, 3., fundo))${bac ? ' * smoothstep(0., 5., vBac.y)' : ''};`,
       fLuz: `
         vec3 V = cameraPosition - vWP; float dCam = length(V); V /= dCam; float am = .04 * exp(-dCam / 420.) + .003 * exp(-dCam / 2500.);${LONGE < 1500 ? ` am *= 1. - smoothstep(${LONGE * .6}., ${LONGE}., dCam);` : ''}
         vec2 p = vWP.xz; float e = .35;
