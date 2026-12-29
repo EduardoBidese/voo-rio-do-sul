@@ -16,7 +16,9 @@ const CSS = `
 #pedais{right:14px;bottom:74px;gap:8px;align-items:flex-end}#pedais button{width:62px;font-size:15px;padding:0 2px;font-weight:700;touch-action:none;border:2px solid rgba(255,255,255,.55)}#gasF{height:128px}#freioF{height:96px}#pedais button.ativo{background:#fff;color:#14202a}
 .chao #avisoF:not(:empty){display:block}#avisoF{left:50%;top:172px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 40px);background:rgba(16,24,30,.82);border-radius:8px;padding:8px 16px;text-align:center;pointer-events:none}
 @media(pointer:coarse){#avisoF{left:14px;top:68px;transform:none;max-width:calc(100vw - 134px);text-align:left}#chaoF{left:50%;transform:translateX(-50%);bottom:66px;flex-direction:column;gap:8px}#chaoF button{width:84px;padding:4px;font-size:15px;line-height:1.1;min-height:50px}}
-@media(pointer:coarse) and (max-height:480px){#chaoF{flex-direction:row;bottom:64px;left:170px;transform:none}#pedais{bottom:62px}}`;
+@media(pointer:coarse){.chao #painelCheia{max-height:calc(100vh - 248px)}.chao.comCheia #avisoF{top:calc(76px + var(--altoCheia,0px))}}
+@media(pointer:coarse) and (max-width:380px){#chaoF button{width:78px}}
+@media(pointer:coarse) and (max-height:480px){#chaoF{flex-direction:row;bottom:64px;left:170px;transform:none}#pedais{bottom:62px}.chao #painelCheia{max-height:calc(100vh - 190px)}.chao #avisoF,.chao.comCheia #avisoF{left:110px;top:14px;max-width:calc(100vw - 390px)}}`;
 
 export function criaChao(C) {
   const { cena, cam, drone, mando, chao, grade, dentro, remendo } = C;
