@@ -256,12 +256,12 @@ function solar(G, c, z) { const O = new Obra(c.x, c.y, c.a, z); for (let x = -c.
 
 // estrutura de concreto aberta (obra): lajes, pilares e um pouco de alvenaria
 function obra(G, p, chao, rn) {
-  const K = corpo(G, p, chao, p.alt, null), { faces, base, topo, zmin } = K, fh = p.alt / p.nf;
+  const de = G.n.length, K = corpo(G, p, chao, p.alt, null), { faces, base, topo, zmin } = K, fh = p.alt / p.nf;
   for (let k = 0; k <= p.nf; k++) laje(G, p.r, base + k * fh - (k ? .18 : 2), base + k * fh, k ? p.cor : CONC);
   for (const f of faces) { const n = Math.max(1, Math.round(f.L / 4.5));
     for (let i = 0; i < n; i++) { const u = i * f.L / n; f.w.caixa(u, u + .3, zmin - 1, topo, -.3, -.02, p.cor);
       for (let k = 0; k < p.nf; k++) { const z = base + k * fh; if (rn() < (p.i === 66 ? .6 : .2)) f.w.placa(u + .3, u + f.L / n, z, z + fh - .2, -.08, p.i === 66 ? p.cor : [176, 104, 70]); else f.w.placa(u + .3, u + f.L / n, z, z + fh * .35, -.06, p.cor); f.w.placa(u + .3, u + f.L / n, z, z + fh - .2, -1.6, [70, 68, 66]); } } }
-  p.zt = topo;
+  G.inteira(de); p.zt = topo;      // borda de laje e pilar não somem de longe: deixariam ver o fundo escuro
 }
 
 // -------- os que têm forma própria (chave = número na zona) --------
