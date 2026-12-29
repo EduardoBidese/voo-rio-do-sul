@@ -143,10 +143,11 @@ export function criaChao(C) {
 
   /** rua mais próxima: ponto na faixa da direita, sem prédio nem ponte em cima */
   function acheRua(x, y) {
+    const cheia = C.enchente?.nivel > 0, alagado = (X, Y) => fundura(X, Y, solo(X, Y)) > .35;      // com enchente: só rua seca ou rasa, e a no máximo 400 m
     let m = null; const olhaT = (s, raso) => { const [a, b] = noTrecho(s, x, y), d = Math.hypot(a - x, b - y); if (m && d >= m.d) return; const l = Math.hypot(s[2] - s[0], s[3] - s[1]); if (l < (raso ? 4 : 9)) return; const ux = (s[2] - s[0]) / l, uy = (s[3] - s[1]) / l, t0 = (a - s[0]) * ux + (b - s[1]) * uy, w = Math.max(0, s[4] - 1.15);
-      for (const k of [0, 4, -4, 8, -8, 13, -13, 19, -19]) { const t = t0 + k; if (t < 3 || t > l - 3) continue; const X = s[0] + ux * t + uy * w, Y = s[1] + uy * t - ux * w; colhe(X, Y); const z = solo(X, Y); if (asRotas().some(r => r.L.some(p => Math.hypot(p[0] - X, p[1] - Y) < 5.5 && Math.abs(p[2] - z) < 3)) || rio(X, Y) || C.topoPredio(X, Y) > z + .4 || cantos(X, Y, Math.atan2(-ux, uy), z)) continue; const Xp = X - ux * 5.2 - uy * .2, Yp = Y - uy * 5.2 + ux * .2; if (parede(Xp, Yp, solo(Xp, Yp), 1.7)) continue; m = { d, x: X, y: Y, z, rumo: Math.atan2(-ux, uy), xp: Xp, yp: Yp }; return; } };
-    const L = [...blocos.values()].flat().filter(s => s[5] < 7).map(s => { const [a, b] = noTrecho(s, x, y); return [Math.hypot(a - x, b - y), s]; }).sort((p, q) => p[0] - q[0]).slice(0, 60); for (const [, s] of L) { olhaT(s); if (m) break; } if (!m) for (const [, s] of L) olhaT(s, 1);
-    if (!m) { const l = []; for (const r of C.ruas) for (const p of r.l) for (let i = 0; i + 3 < p.length; i += 2) { const s = [p[i], p[i + 1], p[i + 2], p[i + 3], 3, 5, 0, 0], [a, b] = noTrecho(s, x, y); l.push([Math.hypot(a - x, b - y), s]); } l.sort((p, q) => p[0] - q[0]); for (const [, s] of l.slice(0, 80)) { olhaT(s); if (m) break; } }
+      for (const k of cheia ? [0, 4, -4, 8, -8, 13, -13, 19, -19, 28, -28, 40, -40, 55, -55, 75, -75] : [0, 4, -4, 8, -8, 13, -13, 19, -19]) { const t = t0 + k; if (t < 3 || t > l - 3) continue; const X = s[0] + ux * t + uy * w, Y = s[1] + uy * t - ux * w; if (cheia && (Math.hypot(X - x, Y - y) > 400 || alagado(X, Y) || alagado(X - ux * 5.2 - uy * .2, Y - uy * 5.2 + ux * .2))) continue; colhe(X, Y); const z = solo(X, Y); if (asRotas().some(r => r.L.some(p => Math.hypot(p[0] - X, p[1] - Y) < 5.5 && Math.abs(p[2] - z) < 3)) || rio(X, Y) || C.topoPredio(X, Y) > z + .4 || cantos(X, Y, Math.atan2(-ux, uy), z)) continue; const Xp = X - ux * 5.2 - uy * .2, Yp = Y - uy * 5.2 + ux * .2; if (parede(Xp, Yp, solo(Xp, Yp), 1.7)) continue; m = { d, x: X, y: Y, z, rumo: Math.atan2(-ux, uy), xp: Xp, yp: Yp }; return; } };
+    const L = [...blocos.values()].flat().filter(s => s[5] < 7).map(s => { const [a, b] = noTrecho(s, x, y); return [Math.hypot(a - x, b - y), s]; }).filter(p => !cheia || p[0] <= 400).sort((p, q) => p[0] - q[0]).slice(0, cheia ? Infinity : 60); for (const [, s] of L) { olhaT(s); if (m) break; } if (!m) for (const [, s] of L) olhaT(s, 1);
+    if (!m) { const l = []; for (const r of C.ruas) for (const p of r.l) for (let i = 0; i + 3 < p.length; i += 2) { const s = [p[i], p[i + 1], p[i + 2], p[i + 3], 3, 5, 0, 0], [a, b] = noTrecho(s, x, y); l.push([Math.hypot(a - x, b - y), s]); } l.sort((p, q) => p[0] - q[0]); for (const [d, s] of cheia ? l : l.slice(0, 80)) if (!cheia || d <= 400) { olhaT(s); if (m) break; } }
     return m;
   }
   const PONTOS = [[2.02, .84], [2.02, 0], [2.02, -.84], [.7, .86], [.7, -.86], [-.7, .86], [-.7, -.86], [-2.02, .84], [-2.02, 0], [-2.02, -.84]];
@@ -155,9 +156,9 @@ export function criaChao(C) {
   function lado(q, x, y) { if (q.t) return q.t; let m = 1e9, o = [1, 0]; for (let i = 0; i < q.r.length; i++) { const a = q.r[i], b = q.r[(i + 1) % q.r.length], s = [a[0], a[1], b[0], b[1]], [px, py] = noTrecho(s, x, y), d = Math.hypot(px - x, py - y), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < m && l > .05) { m = d; o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; } } return o; }
 
   async function abre() {
-    molha(drone.x, drone.y); await baixaEmVolta(drone.x, drone.y); const r = acheRua(drone.x, drone.y); if (!r) return false;
+    const agua = molha(drone.x, drone.y); await baixaEmVolta(drone.x, drone.y); if (C.enchente?.nivel > 0) await agua; const r = acheRua(drone.x, drone.y); if (!r) { if (C.enchente?.nivel > 0) C.avisa('Tudo alagado por aqui. Voe até uma rua seca.'); return false; }
     desce = { t: 0, p: cam.position.clone(), q: cam.quaternion.clone() }; C.modo = 'chao'; corpo.add('chao'); perto0 = cam.near; cam.near = .4; cam.updateProjectionMatrix();
-    const longe = !meu || Math.hypot(meu.x - r.x, meu.y - r.y) > 60; if (longe) { meu = novoCarro(r.x, r.y, r.z, r.rumo); }
+    const longe = !meu || Math.hypot(meu.x - r.x, meu.y - r.y) > 60 || fundura(meu.x, meu.y, meu.z) > .55; if (longe) { meu = novoCarro(r.x, r.y, r.z, r.rumo); }
     Object.assign(eu, { x: r.xp, y: r.yp, z: solo(r.xp, r.yp), v: 0, rumo: r.rumo }); eu.zv = eu.z; olha.r = r.rumo; olha.t = -.16; dirige = false; corpo.remove('dirige'); boneco.visible = true; colhe(eu.x, eu.y);
     diz(TOQUE ? 'Alavanca esquerda anda, a direita olha. Chegue perto do carro para entrar.' : 'WASD anda, Shift corre, arrastar olha em volta. Perto do carro, E entra.', 6); return true;
   }
@@ -286,7 +287,7 @@ export function criaChao(C) {
 
   // ---------- câmera ----------
   // enchente: carro coberto some (a água é transparente e ele apareceria no fundo); quem está em água funda volta ao drone
-  function cobreAgua() { if (!C.enchente?.nivel) { for (const c of frota) c.G.visible = true; return; } for (const c of frota) c.G.visible = fundura(c.x, c.y, c.z) < (c === meu && dirige ? 1.5 : 1.05); const l = lugar(); if (!desce && fundura(l.x, l.y, l.z) > 1.45) volta(); }
+  function cobreAgua() { if (!C.enchente?.nivel) { for (const c of frota) c.G.visible = true; return; } for (const c of frota) c.G.visible = fundura(c.x, c.y, c.z) < (c === meu && dirige ? 1.5 : 1.05); const l = lugar(); if (!desce && fundura(l.x, l.y, l.z) > 1.45) { volta(); C.avisa('A água cobriu a rua: você voltou ao drone.'); } }
   const cP = new THREE.Vector3(), cQ = new THREE.Quaternion(), cE = new THREE.Euler(0, 0, 0, 'YXZ'); let fov = 60;
   function camera() {
     const l = lugar(), D = (dirige ? 6.4 : 3.6) * (innerHeight > innerWidth ? 1.15 : 1), h = dirige ? 1.75 : 1.62, t = olha.t, ch = Math.cos(t), sx = Math.sin(olha.r), sy = Math.cos(olha.r), z0 = l.zv + h; let d = .5;

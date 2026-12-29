@@ -69,6 +69,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:0 0
 dialog p{margin:0 0 12px}
 @media(pointer:fine){.voando .alav{display:none}.so-toque{display:none!important}}
 #quem{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}.pronto #quem{display:flex}#quem span{width:100%}
+#avisoVoo{position:fixed;left:50%;top:42%;transform:translateX(-50%);z-index:4;width:max-content;max-width:min(360px,calc(100vw - 40px));background:rgba(16,24,30,.9);border-radius:8px;padding:10px 16px;text-align:center;pointer-events:none}#avisoVoo:empty{display:none}
 #coco{display:none;position:fixed;right:200px;bottom:16px;background:var(--laranja);color:#1a0b04;font-weight:700;touch-action:manipulation}.voando.ave #coco{display:block}
 #jato{display:none;position:fixed;right:200px;bottom:16px;min-width:112px;background:linear-gradient(90deg,#ffc2a5 var(--p,0%),var(--laranja) 0);color:#1a0b04;font-weight:700;touch-action:manipulation;font-variant-numeric:tabular-nums}.voando.capi #jato{display:block}#jato:disabled{cursor:default;opacity:.85}#jato:not(:disabled):hover{filter:brightness(1.1)}
 #piloto::after{content:"";display:inline-block;margin-left:7px;vertical-align:middle;border:5px solid transparent;border-bottom:0;border-top-color:currentColor}
@@ -99,6 +100,7 @@ button.ifc,#lugares .lista.aberta button.ifc{background:#26833a;color:#fff}butto
   <span class="fim"><button id="auto" aria-pressed="false">Passeio</button><button id="som" aria-label="Som ligado, tocar para desligar">Som</button><button id="noite" aria-label="Noite: mudar para a noite">Noite</button><button id="cheiaBt" aria-expanded="false" aria-pressed="false">Enchente</button><button id="cheia" class="so-teclado">Tela cheia</button><button id="ajuda">Ajuda</button></span>
 </nav>
 <button id="mudoV" aria-pressed="false" hidden>Violão: som</button>
+<div id="avisoVoo" role="status"></div>
 <button id="coco" aria-label="Soltar cocô">Cocô</button><button id="jato" aria-label="Jato, tocar para acelerar por 3 segundos">Jato</button>
 <div id="quais" role="group" aria-label="Trocar quem voa" hidden><button data-quem="drone" aria-pressed="true">Drone</button><button data-quem="capivara" aria-pressed="false">Capivara a jato</button><button data-quem="pombo" aria-pressed="false">Pombo</button><button data-quem="jacu" aria-pressed="false">Jacu</button></div>
 <div id="modos" class="hud"><button id="piloto" aria-label="Trocar quem voa" aria-expanded="false" aria-controls="quais">Drone</button><button id="camera" aria-label="Trocar câmera">3ª pessoa</button><button id="ritmo" aria-label="Velocidade normal, tocar para mudar">Vel. 1×</button><button id="descer" aria-label="Descer à rua: andar a pé e dirigir">Descer</button></div>
