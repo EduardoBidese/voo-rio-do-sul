@@ -1,5 +1,6 @@
 """Grade da enchente: a partir de que nível da régua cada ponto alaga. Uma grade só serve para todos os anos.
     python -X utf8 _scripts/enchente.py      rodar de novo quando mudar o relevo.bin, a máscara de água ou o enchente_perfil.json
+    python -X utf8 _scripts/enchente.py --curvas subida.json      só a subida hora a hora de cada ano (leituras da ANA, estação 83300200) para o enchentes.json
 
   relevo   o mesmo relevo.bin que o site mostra (levantamento SIGSC de 2012, 8 m, chão sem prédio nem ponte), para a borda da água bater com o chão desenhado
   perfil   enchente_perfil.json: em pontos ao longo dos rios, a altura (0 = centro da cena) que a água teria com a régua em zero. Água de cheia = perfil + nível: desce com o rio.
@@ -7,7 +8,8 @@
   ligação  de cada ponto até o rio, o caminho que obriga o menor nível (reconstrução morfológica): buraco sem ligação só alaga quando a água passa a borda.
            Nos ribeirões do OpenStreetMap a travessia de aterro de rua (bueiro) fica aberta: passa a cota do leito dos dois lados
 Simplificações: a mesma forma de linha d'água em todos os níveis, sem velocidade, sem tempo, sem chuva local e sem rede de drenagem."""
-import gzip, json
+import gzip, json, sys
+from datetime import datetime
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -54,13 +56,47 @@ def aumenta(s):
     """131 x 131 (80 m) -> 1301 x 1301, com a mesma conta que o navegador faz"""
     k = np.minimum(np.arange(N) / 10, 129.9999); i = k.astype(int); f = k - i; a = s[i] * (1 - f)[:, None] + s[i + 1] * f[:, None]; return a[:, i] * (1 - f) + a[:, i + 1] * f
 
+def bacias(d, t):
+    """baixadas atrás de uma barreira: a ligação com o rio abre num nível só (`passa`) e o fundo já está abaixo dele. O navegador enche cada uma aos poucos, a partir da passagem.
+    Devolve o número de cada bacia por ponto (0 = nenhuma), a distância até a passagem andando por dentro dela (0 a 255, parte da maior), o nível que abre e a maior distância (m)"""
+    from scipy.ndimage import find_objects, minimum_filter
+    from skimage.graph import MCP_Geometric
+    from skimage.measure import label as rotula
+    m = t < 14.2; L = rotula(np.where(m,      # mesmo nível e encostados = mesma bacia, com a soleira da passagem junto
+         np.unique(t, return_inverse=True)[1].reshape(t.shape) + 1, 0), connectivity=2, background=0)
+    fora = minimum_filter(t, 3) < t - 1e-9; I = np.zeros((N, N), np.uint16); W = np.zeros((N, N), np.uint8); passa, longe = [], []
+    for n, q in enumerate(find_objects(L), 1):
+        k = L[q] == n; p = t[q][k][0]; f = p - d[q][k]
+        if f.max() < .05 or ((f > .05).sum() < 3 and f.max() < .3): continue
+        b = k & fora[q]; b = b if b.any() else k; c = MCP_Geometric(np.where(k, 1., np.inf)).find_costs(np.argwhere(b))[0]; g = np.where(k & np.isfinite(c), c, 0); a = max(g.max(), 1)
+        passa.append(p); longe.append(a * P); I[q][k] = len(passa); W[q][k] = np.round(g[k] / a * 255)
+    return I, W, np.array(passa), np.array(longe)
+
 def grava():
-    """enchente.bin (gzip): perfil de 80 em 80 m (131 x 131, cm + 5000, uint16) e, na grade do relevo, quanto o ponto espera além da própria altura (uint8, 5 cm, 255 = nunca).
+    """enchente.bin (gzip): perfil de 80 em 80 m (131 x 131, cm + 5000, uint16); na grade do relevo, quanto o ponto espera além da própria altura (uint8, 5 cm, 255 = nunca),
+    o número da bacia (uint16) e a distância até a passagem (uint8); por bacia, o nível que abre (cm, uint16) e o comprimento (m, uint16). uint16 = todos os bytes altos, depois os baixos.
     O navegador soma: alaga em chão - perfil + espera. Quase tudo é zero, por isso o arquivo é pequeno"""
     s = np.round(campo(json.loads((AQUI / "_scripts" / "enchente_perfil.json").read_text(encoding="utf8"))["pontos"])[::10, ::10] * 100 + 5000).astype(np.uint16)
     d = relevo() - aumenta(s / 100. - 50); t = liga(d, rio()); e = np.clip(np.round((t - d) / .05), 0, 254); e[e < 2] = 0; e[d > MAIOR] = 0; e[(t > MAIOR) & (d <= MAIOR)] = 255
-    b = gzip.compress(np.stack([(s >> 8).astype(np.uint8), (s & 255).astype(np.uint8)]).tobytes() + e.astype(np.uint8).tobytes(), 9, mtime=0); (D / "enchente.bin").write_bytes(b); print("enchente.bin", len(b) // 1024, "KB"); return d, t
+    I, W, passa, longe = bacias(d, t); e[I > 0] = 0; dois = lambda v: (np.asarray(v, np.uint16) >> 8).astype(np.uint8).tobytes() + (np.asarray(v, np.uint16) & 255).astype(np.uint8).tobytes()
+    b = gzip.compress(dois(s) + e.astype(np.uint8).tobytes() + dois(I) + W.tobytes() + dois(np.round(passa * 100)) + dois(np.round(longe)), 9, mtime=0); (D / "enchente.bin").write_bytes(b)
+    print("enchente.bin", len(b) // 1024, "KB;", len(passa), "bacias, a mais comprida", round(longe.max()), "m; sobram", round(((t - d > .05) & (t < 14.2) & (I == 0)).sum() * 64 / 1e4, 1), "ha de poças miúdas"); return d, t
+
+def curvas(arq):
+    """da primeira leitura de 7 m do trecho do pico até o pico: [hora, nível, hora, nível...], só onde há leitura de hora em hora. O pico oficial é outro (Defesa Civil): quem ajusta é o navegador"""
+    E = json.loads((D / "enchentes.json").read_text(encoding="utf8")); mes = dict(zip("janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(), range(1, 13)))
+    S = {e["enchente"]: [(datetime.fromisoformat(q[0]), q[1]) for q in e["leituras"]] for e in json.loads(Path(arq).read_text(encoding="utf8"))["enchentes"]}
+    for e in E["eventos"]:
+        e.pop("curva", None); l = S[f"{e['ano']}-{next(n for m, n in mes.items() if m in e['data']):02d}"]; k = max(range(len(l)), key=lambda i: l[i][1]); a = k
+        while a and l[a - 1][1] >= 7: a -= 1
+        q = l[a:k + 1]; h = [(x - q[0][0]).total_seconds() / 3600 for x, _ in q]; v = [y for _, y in q]
+        if len(q) < 20 or abs(v[-1] - e["nivel"]) > .5: print(e["data"], "sem curva:", len(q), "leituras, pico", v[-1]); continue
+        assert max(np.abs(np.diff(v))) < 1.2 and min(v) >= 7 and max(v) < 14, "leitura estranha"
+        print(e["data"], len(q), "leituras,", round(h[-1]), "h, começa em", v[0], "pico", v[-1], "oficial", e["nivel"], "maior falha", max(np.diff(h)), "h, maior salto", round(max(np.abs(np.diff(v))), 2), "m")
+        e["curva"] = [round(x, 2) if x % 1 else int(x) for p in zip(h, v) for x in p]
+    E["fonteCurva"] = "ANA, estação 83300200, Rio do Sul - Novo"; ev = E.pop("eventos"); t = json.dumps(E, ensure_ascii=False, indent=2)[:-2] + ',\n  "eventos": [\n    ' + ",\n    ".join(json.dumps(e, ensure_ascii=False) for e in ev) + "\n  ]\n}\n"; (D / "enchentes.json").write_text(t, encoding="utf8", newline="\n")
 
 if __name__ == "__main__":
+    if "--curvas" in sys.argv: curvas(sys.argv[-1]); sys.exit()
     d, t = grava(); r = rio()
     for h in range(7, 15): print(h, "m na régua:", round(((t <= h) & ~r).sum() * 64 / 1e4), "ha alagados fora do rio;", round(((d <= h) & (t > h)).sum() * 64 / 1e4, 1), "ha baixos sem ligação")

@@ -2,7 +2,7 @@
 import * as THREE from './vendor/three.min.js';
 import { uNoite, extraNoite, CEU_NOITE, CEU_ABOBADA, criaNoite } from './noite.js';
 import { montaMarcos, criaDrone } from './marcos.js';
-import { criaEnchente } from './enchente.js';
+import { criaEnchente, painelEnchente } from './enchente.js';
 import { criaCapivara, criaPombo, criaJacu, criaMusico, criaMarcas, criaSom } from './bonecos.js';
 import { montaCentro, montaRuas, passoTapetes } from './centro.js';
 import { defineFachadas, soloNaFace, normalESolo } from './fachadas.js';
@@ -174,7 +174,7 @@ const abobada = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 20), new THRE
       c += vec3(1.,.95,.8) * smoothstep(.99965, .99985, dot(d, SOL)) * (1. - smoothstep(.1, .5, uNoite)); if (uNoite > 0.) c = abobadaNoite(c, d, nuvem); gl_FragColor = vec4(c, 1.); }` }));
 abobada.renderOrder = -1; abobada.frustumCulled = false; cena.add(abobada);
 
-let enchente = null; const piso = (x, y) => enchente?.nivel ? Math.max(chao(x, y), enchente.agua(x, y)) : chao(x, y);      // chão ou, na enchente, a superfície da água
+let enchente = null, telaCheia = null; const piso = (x, y) => enchente?.nivel ? Math.max(chao(x, y), enchente.agua(x, y)) : chao(x, y);      // chão ou, na enchente, a superfície da água
 let Z, zBase = -50;                 // relevo 1301 x 1301, 8 m, linha 0 = sul
 function chao(x, y) {
   const a = clamp((x + R) / 8, 0, 1299.999), b = clamp((y + R) / 8, 0, 1299.999), i = a | 0, j = b | 0, f = a - i, g = b - j, k = j * 1301 + i;
@@ -593,7 +593,7 @@ function passeio(dt) {
   let al = Math.atan2(-(a.x - p.x), -(a.z - p.z)), d = Math.atan2(Math.sin(al - drone.rumo), Math.cos(al - drone.rumo)); drone.rumo += d * Math.min(1, dt * 1.2); drone.rol += (clamp(d * .5, -.14, .14) - drone.rol) * Math.min(1, dt); drone.tilt += (-.36 - drone.tilt) * Math.min(1, dt);
 } let tPasseio0 = true;
 function vaiPara(id) {
-  const L = LUGARES[id], a = L.az * Math.PI / 180, x = L.x + Math.sin(a) * L.dist, y = L.y + Math.cos(a) * L.dist, zc = chao(L.x, L.y), z = Math.max(zc, chao(x, y)) + L.alt;
+  const L = LUGARES[id] || id, a = L.az * Math.PI / 180, x = L.x + Math.sin(a) * L.dist, y = L.y + Math.cos(a) * L.dist, zc = chao(L.x, L.y), z = Math.max(zc, chao(x, y)) + L.alt;
   const r = Math.atan2(-(L.x - x), (L.y - y)), dist = Math.hypot(x - drone.x, y - drone.y); modo = 'viagem'; sinc();
   if (L.dist < 200) { const tp = topoPredio(x, y) + 10; if (tp > z) return vaiPara2(L, x, y, tp, r, zc, dist); }
   vaiPara2(L, x, y, z, r, zc, dist);
@@ -721,7 +721,7 @@ function altos() { const l = [], visto = new Set(); for (const casa of grade.val
 let violaoMudo = false;
 function botaoViolao(d) { const p = voando && d < 60, b = $('mudoV'); if (b.hidden === p) b.hidden = !p; }
 function vida(dt) {                  // música, asas e o que está caindo
-  if (!musico) return; const L = LUGARES.musico, dx = L.x - cam.position.x, dy = L.y + cam.position.z, d = Math.hypot(dx, dy, musico.G.position.y - cam.position.y), r = cam.rotation.y, lado = d > .1 ? (dx * Math.cos(r) + dy * Math.sin(r)) / d : 0;
+  if (!musico) return; const L = LUGARES.musico, dx = L.x - cam.position.x, dy = L.y + cam.position.z, d = enchente?.agua(L.x, L.y) > -1e9 ? 1e5 : Math.hypot(dx, dy, musico.G.position.y - cam.position.y), r = cam.rotation.y, lado = d > .1 ? (dx * Math.cos(r) + dy * Math.sin(r)) / d : 0;
   transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) zonas?.passo(dt, cam.position.x, -cam.position.z); malha?.passo(dt, cam.position.x, -cam.position.z); if (dt > 0) passoTapetes(render, cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), dt); if (dt > 0) marcasP.passo(dt); if (dt > 0) chao22.passo(cam.position.x, cam.position.z, -Math.sin(drone.rumo), -Math.cos(drone.rumo), cam.position.y - chao(cam.position.x, -cam.position.z), dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
   if (voando && (piloto === 'pombo' || piloto === 'jacu') && (bichoT -= dt) <= 0) { bichoT = 9 + Math.random() * 7; som.bicho?.(piloto); }
   if (meuDrone.fase && terceira && voando) { const f = Math.floor(meuDrone.fase() / (2 * Math.PI)); if (f !== faseAsa) { faseAsa = f; som.asa(); } }
@@ -737,7 +737,7 @@ function animaDrone(dt) {
 function passo(dt) {
   passoJato(dt); const ox = drone.x, oy = drone.y; if (modo === 'passeio') passeio(dt); else if (modo === 'viagem') viaja(dt); else voa(dt);
   if (dt > 0) { vel.x += ((drone.x - ox) / dt - vel.x) * .15; vel.y += ((drone.y - oy) / dt - vel.y) * .15; }
-  tempo.value += dt; for (const q of quadras) if (q.foto === 2 && q.u.uMix.value < 1) q.u.uMix.value = Math.min(1, q.u.uMix.value + dt * 2); volta = Math.max(0, volta - dt / 3.2); animaDrone(dt); posiciona(); vida(dt); anoitece?.passo(dt); enchente?.passo(dt);
+  tempo.value += dt; for (const q of quadras) if (q.foto === 2 && q.u.uMix.value < 1) q.u.uMix.value = Math.min(1, q.u.uMix.value + dt * 2); volta = Math.max(0, volta - dt / 3.2); animaDrone(dt); posiciona(); vida(dt); anoitece?.passo(dt); if (enchente) { enchente.passo(dt); telaCheia.passo(); }
 }
 let refaz = false;
 function laco() {
@@ -767,7 +767,7 @@ async function inicio() {
   escava(Z, zBase); montaRelevo(); await respira(); montaEntorno(en); const vias = JSON.parse(vi), zj = JSON.parse(zo), zonasLista = poeZonas(zj); nLev = zj.n0; zonasLista.forEach((z, i) => { for (const k of z.generos) DONOS.set(k, [...(DONOS.get(k) || []), i]); });
   { const iguais = new Map(); let dobrados = 0; for (const [k, ds] of DONOS) { if (ds.length > 1) dobrados++; const c = ds.join(); if (iguais.has(c)) DONOS.set(k, iguais.get(c)); else iguais.set(c, ds); } if (dobrados) console.warn(`${dobrados} prédios genéricos reivindicados por duas zonas`); }
   const kit = montaMarcos({ extra: k => { const r = montaCentro(chao)(k); montaSede({ chao })(k); return r; }, cena, chao, remendo, logo: lg, aniso: Q.aniso, render, ladoOc: TOQUE ? 768 : 1024, taps: TOQUE ? 6 : 12, registra: (r, zt) => { registra(r, zt); feitos.push({ r, m: meio(r) }); } }); Object.assign(pilotos, { drone: criaDrone(remendo), capivara: criaCapivara(remendo), pombo: criaPombo(remendo), jacu: criaJacu(remendo) }); for (const k in pilotos) cena.add(pilotos[k].G); trocaPiloto(piloto, false);
-  marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
+  marcasP = criaMarcas({ remendo, cena, chao, topo: topoPredio, agua: (x, y) => enchente ? enchente.agua(x, y) : -Infinity, alvos: alvosMarca, aoCair: p => { contaMarcas(); som.splash(p.distanceTo(cam.position)); } }); contaMarcas();
   { const L = LUGARES.musico, z = chao(L.x, L.y) + (L.piso || 0), t = L.az * Math.PI / 180; musico = criaMusico(remendo, L.x, L.y, z, L.az); cena.add(musico.G); registra([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [L.x + a * Math.cos(t) + b * Math.sin(t), L.y - a * Math.sin(t) + b * Math.cos(t)]), z + 1.3); }
   ruas = JSON.parse(ru).map(([n, l]) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) for (let i = 0; i < s.length; i += 2) { b[0] = Math.min(b[0], s[i]); b[1] = Math.min(b[1], s[i + 1]); b[2] = Math.max(b[2], s[i]); b[3] = Math.max(b[3], s[i + 1]); } return { n, l, b }; });
   montaPredios(pr, fr); await respira(); { const sinais = placasTransito(); montaTunel({ cena, chao, remendo, registra, sinais }); transito = montaParque({ cena, chao, remendo, registra, toque: TOQUE, sinais }); cena.add(sinais.malha()); } vias.campo = { c: [-1262, 2340, 112], v: [] }; vias.quadras = { c: [353.5, -281.5, 37], v: [] }; montaRuas({ vias, cena, chao, remendo, topoPredio: (x, y) => cheioBairros(x, y) ? 1 : topoPredio(x, y), aniso: Q.aniso, lado: TOQUE ? 1024 : 1664, toque: TOQUE }); malha = criaMalha({ cena, chao, remendo, topoPredio, registra, aniso: Q.aniso, toque: TOQUE, vias }); await respira(); try { const l = JSON.parse(sa); for (let i = 0; i < l.length; i += 2) for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) foraPista.add((Math.round(l[i] * 10) + a) * 200003 + Math.round(l[i + 1] * 10) + c); } catch { } montaArvores(ar, JSON.parse(mt)); generico();
@@ -778,7 +778,7 @@ async function inicio() {
   }
   curva = new THREE.CatmullRomCurve3(ROTA, true, 'centripetal');
   anoitece = criaNoite({ cena, cam, render, hemi, sol, chao, ruas, postes: () => malha?.postes, altos, drone: pilotos.drone?.G, toque: TOQUE });
-  enchente = criaEnchente({ cena, Z, zBase, remendo, binario, baixa });
+  enchente = criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora: Object.values(pilotos).map(p => p.G) }); telaCheia = painelEnchente(enchente, () => vaiPara({ x: 529, y: -726, az: 211.5, dist: 380, alt: 170 }));
   passo(0); const p = curva.getPointAt(tPasseio), a = curva.getPointAt(tPasseio + .02); drone.rumo = Math.atan2(-(a.x - p.x), -(a.z - p.z)); atualizaDetalhe(); pronto = true;
   document.body.classList.add('pronto'); $('decolar').disabled = false; $('estado').textContent = 'Cidade pronta'; render.setAnimationLoop(laco); setTimeout(aquece, 400);
 }
