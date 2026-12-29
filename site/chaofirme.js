@@ -163,7 +163,7 @@ export function criaChao(C) {
   }
   let perto0 = 1;
   /** saiu do modo por qualquer caminho: devolve a câmera e os botões do voo; os carros ficam na rua */
-  function fecha() { corpo.remove('chao', 'dirige'); boneco.visible = facho.visible = false; cam.near = perto0; cam.updateProjectionMatrix(); tecla.clear(); pe.gas = pe.freio = 0; aviso.textContent = ''; for (const r of rotas || []) r.F.solto = false; for (const c of frota) { c.v = 0; c.freio.visible = c.re.visible = c.farol.visible = false; } dirige = false; aberto = false; }
+  function fecha() { corpo.remove('chao', 'dirige'); boneco.visible = facho.visible = false; cam.near = perto0; cam.updateProjectionMatrix(); tecla.clear(); pe.gas = pe.freio = 0; aviso.textContent = ''; for (const r of rotas || []) r.F.solto = false; for (const c of frota) { c.v = 0; c.freio.visible = c.re.visible = c.farol.visible = false; } dirige = false; aberto = false; ronca(1); ronca(1); }
   let aberto = false;
   function volta() { const l = lugar(), z = Math.max(l.z + 14, C.topoPredio(l.x, l.y) + 6); Object.assign(drone, { x: l.x, y: l.y, z, rumo: olha.r, tilt: -.42, vx: 0, vy: 0, vz: 0, rol: 0, giro: 0, embalo: 0 }); fecha(); C.modo = 'livre'; }
 
@@ -262,6 +262,15 @@ export function criaChao(C) {
     const ac = (c.v - v0) / Math.max(dt, .001), e = 1 - Math.exp(-dt * 6); c.mer += (clamp(ac * .0042, -.05, .04) - c.mer) * e; c.bal += (clamp(c.v * c.v * Math.tan(c.vol) / 2.6 * .0065, -.06, .06) - c.bal) * e; c.freio.visible = freia; c.re.visible = c.v < -.1; passoR = dt; assentaCarro(c, 1 - Math.exp(-dt * 13)); passoR = 0;
   }
 
+  // ---------- motor: dois osciladores e o chiado do rolamento, com marchas de faz de conta. Só existe com o som ligado ----------
+  let motor = null, giroM = 0; const MARCHAS = [0, 5, 9.5, 14.5, 19.5, 40];
+  function ronca(dt) {
+    const s = dirige && C.som?.saida?.(); if (!s) { if (motor) { motor.g.gain.setTargetAtTime(0, motor.A.currentTime, .06); motor.n.gain.setTargetAtTime(0, motor.A.currentTime, .06); if ((motor.fim += dt) > .6) { for (const o of motor.o) o.stop(); motor.g.disconnect(); motor.n.disconnect(); motor = null; } } return; }
+    const [A, sai, chiado] = s; if (!motor) { const g = A.createGain(), f = A.createBiquadFilter(), n = A.createGain(), nf = A.createBiquadFilter(), o = [['sawtooth', .5], ['triangle', .9]].map(([t, v]) => { const q = A.createOscillator(), w = A.createGain(); q.type = t; w.gain.value = v; q.connect(w).connect(f); q.start(); return q; }), r = A.createBufferSource(); f.type = 'lowpass'; nf.type = 'lowpass'; nf.frequency.value = 500; g.gain.value = n.gain.value = 0; f.connect(g).connect(sai); r.buffer = chiado; r.loop = true; r.connect(nf).connect(n).connect(sai); r.start(); motor = { A, g, f, n, nf, o: [...o, r], a: o[0], b: o[1], fim: 0 }; }
+    motor.fim = 0; const v = Math.abs(meu.v), k = MARCHAS.findIndex((m, i) => v < MARCHAS[i + 1]), acel = Math.max(pe.gas, tecla.has('KeyW') || tecla.has('ArrowUp') ? 1 : 0), alvo = meu.v < -.1 ? .3 + v * .09 : v < .3 ? acel * .25 : .22 + .68 * (v - MARCHAS[k]) / (MARCHAS[k + 1] - MARCHAS[k]) * (k > 3 ? .6 : 1); giroM += (alvo - giroM) * (1 - Math.exp(-dt * 7));
+    const hz = 34 + giroM * 78, t = A.currentTime; motor.a.frequency.setTargetAtTime(hz, t, .03); motor.b.frequency.setTargetAtTime(hz * 2.01, t, .03); motor.f.frequency.setTargetAtTime(190 + giroM * 520 + acel * 260, t, .05); motor.g.gain.setTargetAtTime(.05 + giroM * .05 + acel * .035, t, .06); motor.n.gain.setTargetAtTime(Math.min(.09, v * .0045), t, .1); motor.nf.frequency.setTargetAtTime(300 + v * 45, t, .1);
+  }
+
   // ---------- câmera ----------
   const cP = new THREE.Vector3(), cQ = new THREE.Quaternion(), cE = new THREE.Euler(0, 0, 0, 'YXZ'); let fov = 60;
   function camera() {
@@ -279,11 +288,11 @@ export function criaChao(C) {
       if (desce && (desce.t += dt / 1.5) >= 1) desce = null; olha.livre = Math.max(0, olha.livre - dt); if (tAviso > 0 && (tAviso -= dt) <= 0) aviso.textContent = '';
       if (dt > 0) { if (dirige) { guia(dt); if (dirige && olha.livre <= 0) { const atras = meu.v < -1.5 ? 0 : 1; olha.r += giro(meu.rumo - olha.r) * (1 - Math.exp(-dt * (1.2 + Math.abs(meu.v) * .16) * atras)); olha.t += (-.17 + meu.arf * .5 - olha.t) * (1 - Math.exp(-dt * 2)); } } else anda(dt); }
       const L = lugar(), noite = uNoite.uNoite.value > .35; if (meu) { meu.farol.visible = noite && dirige; if (facho.visible = noite && dirige) ilumina(meu); }
-      if ((relogio -= dt) <= 0) { relogio = .15; alvoP = dirige ? null : maisPerto(); const t = dirige ? 'Sair' : 'Entrar', some = !dirige && !alvoP; if (bEntra.textContent !== t) bEntra.textContent = t; if (bEntra.hidden !== some) bEntra.hidden = some; }
+      ronca(dt); if ((relogio -= dt) <= 0) { relogio = .15; alvoP = dirige ? null : maisPerto(); const t = dirige ? 'Sair' : 'Entrar', some = !dirige && !alvoP; if (bEntra.textContent !== t) bEntra.textContent = t; if (bEntra.hidden !== some) bEntra.hidden = some; }
       const f = 60 + (dirige ? Math.min(12, Math.abs(meu.v) * .5) : eu.v > 4 ? 3 : 0); fov += (f - fov) * (1 - Math.exp(-dt * 3)); if (Math.abs(cam.fov - fov) > .02) { cam.fov = fov; cam.updateProjectionMatrix(); }
       Object.assign(drone, { x: L.x, y: L.y, z: L.zv + 1.6, rumo: olha.r, tilt: olha.t, vx: 0, vy: 0, vz: 0, rol: 0, giro: 0 });      // painel, mapa, sombra e fotos seguem o drone
     },
     camera, desviam,
-    prova: { cantos, eu, olha, tecla, pe, frota, parados, gente, finos, get redondos() { return redondos; }, piso, parede, rio, colhe, entraOuSai, volta, solo, aderencia, get meu() { return meu; }, get dirige() { return dirige; }, get perto() { return perto; }, get desce() { return desce; } }
+    prova: { get motor() { return motor; }, cantos, eu, olha, tecla, pe, frota, parados, gente, finos, get redondos() { return redondos; }, piso, parede, rio, colhe, entraOuSai, volta, solo, aderencia, get meu() { return meu; }, get dirige() { return dirige; }, get perto() { return perto; }, get desce() { return desce; } }
   };
 }

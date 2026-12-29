@@ -295,6 +295,7 @@ export function criaSom() {
     alterna() { ligado = !ligado; abre(); if (A) mestre.gain.setTargetAtTime(ligado ? 1 : 0, A.currentTime, .05); return ligado; },
     splash(d) { sopro(.16, 1500, 200, .55 / (1 + d / 25)); }, asa() { sopro(.13, 700, 180, .11); },
     solta() { if (!A || !ligado) return; const t = A.currentTime, o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(170, t + .14); g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(geral); o.start(t); o.stop(t + .16); },
+    saida: () => pronto() ? [A, geral, chiado] : null,      // para o motor do carro (chaofirme.js); null com o som desligado
     boca() { return 0; },
     cala(v) { calado = !!v; },
     // rajada de 3 s: arranque forte, sustenta e apaga
