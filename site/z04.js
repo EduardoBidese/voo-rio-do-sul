@@ -642,7 +642,7 @@ export function* vidaZ04({ cena, chao, remendo, topoPredio, registra }) {
     const e = Math.min(COMP, d + 4), elev = d >= DP, m = Math.max(meiaLarg(d), meiaLarg(e)), zt = Math.max(zDeck(d), zDeck(e)), zb = fundoLivre(d, e, m, elev ? 1.3 : 1.2);
     const faixa = (v0, v1, w0 = v0, w1 = v1) => [ponto(d, v0), ponto(e, w0), ponto(e, w1), ponto(d, v1)];
     if (elev && ponto(d)[0] >= 576) continue;      // a rampa já pousou: ali é o chão
-    registra(faixa(-m, m), zt + .14, zb);
+    registra(Object.assign(faixa(-m, m), { rampa: { a: ponto(d), b: ponto(e), z0: zDeck(d) + .14, z1: zDeck(e) + .14, lado: m } }), zt + .14, zb);
     for (const s of [-1, 1]) {
       if (!elev) { registra(faixa(s * (m - .2), s * m), zt + 1.25, zb); continue; }
       const i0 = dentroMureta(d), i1 = dentroMureta(e), h = Math.max(altMureta(d), altMureta(e)); if (!h || s < 0 && naRampa(...ponto((d + e) / 2, -(i0 + .25)), .3)) continue;
@@ -653,7 +653,7 @@ export function* vidaZ04({ cena, chao, remendo, topoPredio, registra }) {
   // alça: laje e muretas
   for (let d = 0; d < RL - .1; d += 3) {
     const e = Math.min(RL, d + 3), zt = Math.max(zRampa(d, chao), zRampa(e, chao)), zb = vaoRampa(d, e, chao) ? Math.min(zRampa(d, chao), zRampa(e, chao)) - .6 : undefined, faixa = (v0, v1) => [pontoR(d, v0), pontoR(e, v0), pontoR(e, v1), pontoR(d, v1)];
-    registra(faixa(-RM, RM), zt + .1, zb);
+    registra(Object.assign(faixa(-RM, RM), { rampa: { a: pontoR(d), b: pontoR(e), z0: zRampa(d, chao) + .1, z1: zRampa(e, chao) + .1, lado: RM } }), zt + .1, zb);
     for (const s of [-1, 1]) if (!noDeck(...pontoR((d + e) / 2, s * 2.45))) registra(faixa(s * 2.2, s * RM), zt + .85, zb);
     yield;
   }

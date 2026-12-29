@@ -39,7 +39,7 @@ export function criaChao(C) {
   /** o chão como é desenhado: dois triângulos por célula de 8 m */
   const solo = (x, y) => { const i = Math.floor((x + R) / 8) * 8 - R, j = Math.floor((y + R) / 8) * 8 - R, u = (x - i) / 8, v = (y - j) / 8, a = chao(i, j), d = chao(i + 8, j + 8); if (v <= u) { const b = chao(i + 8, j); return a + (b - a) * u + (d - b) * v; } const c = chao(i, j + 8); return a + (d - c) * u + (c - a) * v; };
   let perto = [], redondos = [], ruasPerto = [], colhido = [1e9, 0, 0];
-  const caixa = (r, g) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of r) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); } return { r, a, b, c, d, zt: g.zt, zb: g.zb, g }; };
+  const caixa = (r, g) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of r) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); } const k = r.rampa ? .8 : 0; if (k && !r.rampa.l) { const q = r.rampa, l = q.l = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]); q.ux = (q.b[0] - q.a[0]) / l; q.uy = (q.b[1] - q.a[1]) / l; } return { r, a: a - k, b: b - k, c: c + k, d: d + k, zt: g.zt, zb: g.zb, g, rampa: r.rampa }; };
   const caixas = new WeakMap(), daCaixa = g => { let q = caixas.get(g); if (!q) caixas.set(g, q = caixa(g.r, g)); return q; };
   const retangulo = (x, y, a, l, w) => { const c = Math.cos(a), s = Math.sin(a); return [[-l, -w], [l, -w], [l, w], [-l, w]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]); };
   const parados = new Map(), levados = new Set();      // carros parados em volta: chave -> { x, y, z, a, ... }
@@ -57,9 +57,12 @@ export function criaChao(C) {
     ruasPerto = trechos(x, y).filter(s => Math.min(s[0], s[2]) - s[4] < x + G && Math.max(s[0], s[2]) + s[4] > x - G && Math.min(s[1], s[3]) - s[4] < y + G && Math.max(s[1], s[3]) + s[4] > y - G);
   }
   let filas = null;
+  /** tabuleiro inclinado (elevados): altura no ponto e distância ao eixo; fora dele, null. Meio metro a mais nas pontas fecha a emenda das peças */
+  const noTab = { h: 0, v: 0 }, tabuleiro = (k, x, y) => { const dx = x - k.a[0], dy = y - k.a[1], t = dx * k.ux + dy * k.uy, v = dy * k.ux - dx * k.uy; if (t < -.6 || t > k.l + .6 || Math.abs(v) > k.lado) return null; noTab.h = k.z0 + (k.z1 - k.z0) * clamp(t / k.l, 0, 1); noTab.v = v; return noTab; };
   /** piso para quem está com os pés em z */
-  function piso(x, y, z) { let f = solo(x, y); for (const q of perto) { if (x < q.a || x > q.c || y < q.b || y > q.d) continue; const t = q.zt - (q.zb === undefined ? 0 : .13); if (t > f && t <= z + DEGRAU && dentro(q.r, x, y)) f = t; } return f; }
-  function parede(x, y, z, alto) { for (const q of perto) if (x >= q.a && x <= q.c && y >= q.b && y <= q.d && q.zt > z + DEGRAU + .13 && !(q.zb !== undefined && z + alto < q.zb) && dentro(q.r, x, y)) return q; return null; }
+  function piso(x, y, z) { let f = solo(x, y); for (const q of perto) { if (x < q.a || x > q.c || y < q.b || y > q.d) continue; if (q.rampa) { const k = tabuleiro(q.rampa, x, y); if (k && k.h > f && k.h <= z + DEGRAU + .15) f = k.h; continue; } const t = q.zt - (q.zb === undefined ? 0 : .13); if (t > f && t <= z + DEGRAU && dentro(q.r, x, y)) f = t; } return f; }
+  function parede(x, y, z, alto) { for (const q of perto) if (q.rampa) { if (x < q.a || x > q.c || y < q.b || y > q.d) continue; const k = tabuleiro(q.rampa, x, y), r = q.rampa; if (!k) continue; if (k.h > z + DEGRAU + .16) { if (r.esq === undefined && Math.abs(k.v) > r.lado - .6) continue; if (q.zb === undefined || z + alto > Math.min(q.zb, k.h - 1.3)) return q; } else if (z > k.h - 1.2 && z < k.h + .9 && (r.esq && k.v > r.lado - .3 || r.dir && k.v < .3 - r.lado || r.ciclo && Math.abs(k.v - r.lado + 3) < .14)) return q; }
+    else if (x >= q.a && x <= q.c && y >= q.b && y <= q.d && q.zt > z + DEGRAU + .13 && !(q.zb !== undefined && z + alto < q.zb) && dentro(q.r, x, y)) return q; return null; }
   /** o que é redondo (pessoa parada, poste, tronco) contra o corpo de quem anda ou contra o retângulo do carro, de cantos arredondados */
   const daBola = (o, tx, ty) => ({ a: o[0] - o[2], b: o[1] - o[2], c: o[0] + o[2], d: o[1] + o[2], zt: o[4], t: [tx, ty] });
   function bolaPe(x, y, z) { for (const o of redondos) { const dx = o[0] - x, dy = o[1] - y, r = o[2] + .28; if (dx * dx + dy * dy < r * r && o[3] < z + 1.6 && o[4] > z + .35) { const l = Math.hypot(dx, dy) || 1; return daBola(o, -dy / l, dx / l); } } return null; }
@@ -243,6 +246,6 @@ export function criaChao(C) {
       Object.assign(drone, { x: L.x, y: L.y, z: L.zv + 1.6, rumo: olha.r, tilt: olha.t, vx: 0, vy: 0, vz: 0, rol: 0, giro: 0 });      // painel, mapa, sombra e fotos seguem o drone
     },
     camera, desviam,
-    prova: { eu, olha, tecla, pe, frota, parados, gente, piso, parede, rio, colhe, entraOuSai, volta, solo, aderencia, get meu() { return meu; }, get dirige() { return dirige; }, get perto() { return perto; }, get desce() { return desce; } }
+    prova: { cantos, eu, olha, tecla, pe, frota, parados, gente, piso, parede, rio, colhe, entraOuSai, volta, solo, aderencia, get meu() { return meu; }, get dirige() { return dirige; }, get perto() { return perto; }, get desce() { return desce; } }
   };
 }

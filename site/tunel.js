@@ -2,7 +2,7 @@
 // O relevo é uma grade de 8 m: escava() abre a passagem nele e montaTunel() refaz o aterro da rodovia por cima.
 import * as THREE from './vendor/three.min.js';
 import { Obra } from './marcos.js';
-import { carro, tubo, matObjeto } from './centro.js';
+import { carro, tubo, matObjeto, contorna } from './centro.js';
 
 const CX = -85, CY = -207.3, ANG = Math.atan2(-14, 26), C = Math.cos(ANG), S = Math.sin(ANG), BR = 8.9, MEIO = 10, VAO = 5, ALT = 4.75;
 export const paraTunel = (x, y) => [(x - CX) * C + (y - CY) * S, -(x - CX) * S + (y - CY) * C], doTunel = (a, b) => [CX + a * C - b * S, CY + a * S + b * C];
@@ -65,6 +65,7 @@ export function montaTunel({ cena, chao, remendo, registra, sinais }) {
   for (const e of [-1, 1]) { const a = e * MEIO, z = piso(a), topo = b => Math.max(sup(a, b), z + ALT + .35), B = arco(.32);
     for (let i = 0; i < N; i++) { T.pol([[a + e * .06, A0[i][0], z + A0[i][1]], [a + e * .06, A0[i + 1][0], z + A0[i + 1][1]], [a + e * .06, B[i + 1][0], z + B[i + 1][1]], [a + e * .06, B[i][0], z + B[i][1]]], [128, 122, 108]); const h = [B[i], B[i + 1]].map(q => [q[0], z + q[1]]); T.pol([[a, h[0][0], h[0][1]], [a, h[1][0], h[1][1]], [a, h[1][0], topo(h[1][0])], [a, h[0][0], topo(h[0][0])]], [112, 112, 66]); }
     for (const f of [-1, 1]) {          // muro lateral amarelo, que abre e desce até a rua
+      for (let i = 0; i < 16; i++) { const x = e * (MEIO + i * .65), p = doTunel(x, f * (asa(x) + .2)); contorna(...p, .4, piso(x) - 1, 5); }
       for (let i = 0; i < 5; i++) { const x0 = e * (MEIO + i * 2), x1 = e * (MEIO + i * 2 + 2), y0 = f * asa(x0), y1 = f * asa(x1), g0 = piso(x0) - .8, g1 = piso(x1) - .8, h0 = Math.max(piso(x0) + .5, Math.min(sup(x0, y0) + .25, z + ALT * .86 - i * .82)), h1 = Math.max(piso(x1) + .5, Math.min(sup(x1, y1) + .25, z + ALT * .86 - (i + 1) * .82)), d = f * .35; T.pol([[x0, y0, g0], [x1, y1, g1], [x1, y1, h1], [x0, y0, h0]], AM); T.pol([[x0, y0, h0], [x1, y1, h1], [x1, y1 + d, h1], [x0, y0 + d, h0]], [232, 190, 70]); T.pol([[x0, y0 + d, g0], [x1, y1 + d, g1], [x1, y1 + d, h1], [x0, y0 + d, h0]], CONC); for (let k = 0; k < 2; k++) { const x = x0 + (x1 - x0) * (k + .5) / 2, y = y0 + (y1 - y0) * (k + .5) / 2 - f * .02, h = (h0 + h1) / 2; T.pol([[x - .02, y, piso(x)], [x + .02, y, piso(x)], [x + .02, y, h - .1], [x - .02, y, h - .1]], [170, 128, 30]); } }
       T.caixa(Math.min(a, a - e * MEIO), Math.max(a, a - e * MEIO), f > 0 ? VAO - .5 : -VAO, f > 0 ? VAO : .5 - VAO, piso(0) - .5, piso(0) + .22, CONC);
       for (let i = 0; i < 7; i++) { const x = e * (MEIO + 11 + i * 1.6), y = f * 5; T.caixa(x - .8, x + .8, y - .12, y + .12, piso(x) - .3, piso(x) + .17, i % 2 ? AM : [232, 230, 222]); } }
