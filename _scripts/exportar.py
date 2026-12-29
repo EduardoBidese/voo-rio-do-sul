@@ -828,7 +828,9 @@ if fazer & {"relevo", "entorno"}:
     mdt = np.load(FONTE / "sc" / "MDT-2012.npy"); n = len(mdt); ruim = mdt < 100; mdt[ruim] = np.median(mdt[~ruim]); z0 = float(mdt[n // 2 - 5:n // 2 + 5, n // 2 - 5:n // 2 + 5].mean()); mdt -= z0
     g8 = np.arange(-R, R + 1, 8, dtype=np.float32); X, Y = np.meshgrid(g8, g8)     # linha 0 = sul
     z8 = map_coordinates(gaussian_filter(mdt, 1.6), [(R - Y) / 2 - .5, (X + R) / 2 - .5], order=1, mode="nearest"); print("z", z8.min(), z8.max(), "z0", z0)
-    if "relevo" in fazer: grava("relevo.bin", planos(np.round((z8 + 50) * 50)))    # 2 cm
+    if "relevo" in fazer:
+        import relevo_sul; sobe = relevo_sul.calcula(z8); relevo_sul.guarda(sobe); print("margem sul do Jardim América: sobe", round((sobe > .1).sum() * .0064, 1), "ha, no máximo", round(sobe.max(), 1), "m")
+        grava("relevo.bin", planos(np.round((z8 + 50) * 50) + np.round(sobe * 50)))    # 2 cm
 
 if "entorno" in fazer:   # relevo real em volta (Terrain Tiles, z11), só para o horizonte
     from rasterio.warp import transform
@@ -849,6 +851,9 @@ if "predios" in fazer:
     # agrupa por quadrante de 800 m (o site monta uma malha por quadrante)
     qd = (np.clip((cen[:, 1] + R) // 800, 0, 12) * 13 + np.clip((cen[:, 0] + R) // 800, 0, 12)).astype(int); o = np.argsort(qd, kind="stable")
     base = np.round((c["zmin"][o] - 1 + 50) * 50); alt = np.round((c["h"][o] + c["zmed"][o] - c["zmin"][o] + 1) * 100)
+    import predios_ajustes, relevo_sul; z1 = predios_ajustes.chao(P_); z0_ = z1 - relevo_sul.subiu(P_[:, 0], P_[:, 1]); f_ = (np.minimum.reduceat(z1, off) - np.minimum.reduceat(z0_, off))[o]      # onde o chão subiu (relevo_sul.py), a base sobe e o telhado, medido na superfície, fica (com 2,4 m de parede no mínimo)
+    alto1, alto0 = (np.maximum.reduceat(v, off)[o] for v in (z1, z0_)); antes = base / 50 - 50 + alt / 100 - alto0; base += np.round(f_ * 50); sobra = base / 50 - 50 + alt / 100 - f_ - alto1      # parede do lado em que o chão é mais alto
+    alt = np.where(f_ > 0, np.round(alt - (f_ - np.maximum(np.minimum(antes, 2.4) - sobra, 0)) * 100), alt)
     fl = (c["tel"][o] | (c["existia"][o].astype(int) << 2) | ((c["uni"][o] + 1) << 3)).astype(np.uint8); pts = np.concatenate([P_[off[k]:off[k] + n_[k]] for k in o]); pts = np.round(pts * 5).astype(np.int16)
     print("prédios", N, "pontos", len(pts), "alt máx", alt.max() / 100)
     grava("predios.bin", np.array([N, len(pts)], np.uint32), qd[o].astype(np.uint8), n_[o].astype(np.uint8), fl, np.round(c["andar"][o] * 10).astype(np.uint8), *[planos(v[None]) for v in (base, alt)], *[planos((pts[:, i].astype(np.int32) + 32768)[None]) for i in (0, 1)])
