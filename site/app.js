@@ -691,7 +691,7 @@ function botaoJato() {
 const RITMO = [['½×', .5, 'lenta'], ['1×', 1, 'normal'], ['2×', 2, 'rápida']]; let ritmo = 1, terceira = true, zoom = 58, recuo = 7.5;
 function trocaRitmo(d) { ritmo = (ritmo + d + 3) % 3; $('ritmo').textContent = 'Vel. ' + RITMO[ritmo][0]; $('ritmo').setAttribute('aria-label', 'Velocidade ' + RITMO[ritmo][2] + ', tocar para mudar'); }
 function trocaCamera() { terceira = !terceira; $('camera').textContent = terceira ? '3ª pessoa' : '1ª pessoa'; }
-function assume() { if (modo !== 'livre') { modo = 'livre'; viagem = null; malha?.vai(null); sinc(); } }
+function assume() { if (modo !== 'livre' && modo !== 'chao') { modo = 'livre'; viagem = null; malha?.vai(null); sinc(); } }
 
 // comandos
 const usadas = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyV', 'KeyX', 'KeyB', 'KeyP']);
@@ -731,9 +731,11 @@ function tamanho() { render.setPixelRatio(dpr); render.setSize(innerWidth, inner
 const rel = { t: performance.now(), getDelta() { const n = performance.now(), d = (n - this.t) / 1000; this.t = n; return d; } }; let tDet = 0, tPai = 0, pronto = false;
 const fD = new THREE.Vector3(), fR = new THREE.Vector3(), fU = new THREE.Vector3();
 function posiciona() {
+  if (modo === 'chao') pes.camera(); else {
   const D = terceira ? recuo : 0, cx3 = Math.cos(drone.tilt), px3 = drone.x + Math.sin(drone.rumo) * cx3 * D, py3 = drone.y - Math.cos(drone.rumo) * cx3 * D, pz3 = drone.z - Math.sin(drone.tilt) * D + D * .27;
   cam.position.set(px3, terceira ? Math.max(pz3, piso(px3, py3) + 1.2) : pz3, -py3); cam.rotation.set(drone.tilt, drone.rumo, drone.rol * (terceira ? .35 : 1));
   if (volta > 0 && terceira) { const s = volta * volta * (3 - 2 * volta), a = drone.rumo + s * Math.PI * .86, d = 7.5 - 3 * s, x = drone.x + Math.sin(a) * d, y = drone.y - Math.cos(a) * d; cam.position.set(x, Math.max(drone.z + 1.1 + (1 - s) * .9, piso(x, y) + 1.2), -y); cam.rotation.set(-.16 * s + drone.tilt * (1 - s), a, 0); }
+  }
   cam.updateMatrixWorld(); olho.value.copy(cam.position); abobada.position.copy(cam.position);
   const h = Math.max(0, drone.z - chao(drone.x, drone.y)), av = Math.min(Q.raioSombra * .75, 60 + h / Math.max(.25, Math.tan(Math.max(.2, -drone.tilt)))), cx = drone.x - Math.sin(drone.rumo) * av, cy = drone.y + Math.cos(drone.rumo) * av, px = 2 * Q.raioSombra / Q.sombra;
   pv.set(cx, chao(cx, cy), -cy); fD.copy(SOL); fR.set(0, 1, 0).cross(fD).normalize(); fU.copy(fD).cross(fR); const a = Math.round(pv.dot(fR) / px) * px, b = Math.round(pv.dot(fU) / px) * px, c = pv.dot(fD); sol.target.position.set(0, 0, 0).addScaledVector(fR, a).addScaledVector(fU, b).addScaledVector(fD, c); sol.position.copy(sol.target.position).addScaledVector(SOL, 1200); sol.target.updateMatrixWorld();
@@ -752,7 +754,7 @@ function alvosMarca() {              // onde o cocô pode grudar: prédios, obra
   if (!alvosP) { alvosP = []; cena.traverse(m => { if (m.isMesh && m.geometry.attributes.position && (m.geometry.attributes.aCor || m.renderOrder >= .5 && m.renderOrder <= .6)) alvosP.push(m); }); for (const q of quadras) if (q.predios && !alvosP.includes(q.predios)) alvosP.push(q.predios); } return alvosP;
 }
 function solta() {
-  if (!meuDrone?.solta || !voando || tempo.value - ultima < .22) return; ultima = tempo.value; meuDrone.solta(); som.abre(); som.solta(); som.bicho?.(piloto); const s = Math.sin(drone.rumo), c = Math.cos(drone.rumo);
+  if (modo === 'chao' || !meuDrone?.solta || !voando || tempo.value - ultima < .22) return; ultima = tempo.value; meuDrone.solta(); som.abre(); som.solta(); som.bicho?.(piloto); const s = Math.sin(drone.rumo), c = Math.cos(drone.rumo);
   const k = Math.min(.2, 3 / (Math.hypot(vel.x, vel.y) || 1));   // leva só um pouco do embalo: se levasse tudo, passaria na frente da ave quando ela freia
   marcasP.solta(drone.x + s * .45, drone.y - c * .45, drone.z - .3, vel.x * k, vel.y * k, Math.min(0, drone.vz));
 }
@@ -765,11 +767,12 @@ let violaoMudo = false;
 function botaoViolao(d) { const p = voando && d < 60, b = $('mudoV'); if (b.hidden === p) b.hidden = !p; }
 function vida(dt) {                  // música, asas e o que está caindo
   if (!musico) return; const L = LUGARES.musico, dx = L.x - cam.position.x, dy = L.y + cam.position.z, d = enchente?.agua(L.x, L.y) > -1e9 ? 1e5 : Math.hypot(dx, dy, musico.G.position.y - cam.position.y), r = cam.rotation.y, lado = d > .1 ? (dx * Math.cos(r) + dy * Math.sin(r)) / d : 0;
-  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) zonas?.passo(dt, cam.position.x, -cam.position.z); malha?.passo(dt, cam.position.x, -cam.position.z); if (dt > 0) passoTapetes(render, cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), dt); if (dt > 0) marcasP.passo(dt); if (dt > 0) chao22.passo(cam.position.x, cam.position.z, -Math.sin(drone.rumo), -Math.cos(drone.rumo), cam.position.y - chao(cam.position.x, -cam.position.z), dt); som.passo(voando ? d : 1e4, lado, terceira && voando ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
-  if (voando && (piloto === 'pombo' || piloto === 'jacu') && (bichoT -= dt) <= 0) { bichoT = 9 + Math.random() * 7; som.bicho?.(piloto); }
+  transito?.passo(dt, Math.hypot(cam.position.x - 20, cam.position.z - 180) > 1600, cam.position.x, -cam.position.z); if (dt > 0) zonas?.passo(dt, cam.position.x, -cam.position.z); malha?.passo(dt, cam.position.x, -cam.position.z); if (dt > 0) passoTapetes(render, cam.position.x, -cam.position.z, Math.max(0, cam.position.y - chao(cam.position.x, -cam.position.z)), dt); if (dt > 0) marcasP.passo(dt); if (dt > 0) chao22.passo(cam.position.x, cam.position.z, -Math.sin(drone.rumo), -Math.cos(drone.rumo), cam.position.y - chao(cam.position.x, -cam.position.z), dt); som.passo(voando ? d : 1e4, lado, terceira && voando && modo !== 'chao' ? meuDrone.som : '', Math.min(1, Math.hypot(vel.x, vel.y) / 60) + .6 * JATO.env); botaoViolao(d); musico.move(tempo.value, d, som.boca());
+  if (voando && modo !== 'chao' && (piloto === 'pombo' || piloto === 'jacu') && (bichoT -= dt) <= 0) { bichoT = 9 + Math.random() * 7; som.bicho?.(piloto); }
   if (meuDrone.fase && terceira && voando) { const f = Math.floor(meuDrone.fase() / (2 * Math.PI)); if (f !== faseAsa) { faseAsa = f; som.asa(); } }
 }
 function animaDrone(dt) {
+  if (modo === 'chao') { meuDrone.G.visible = false; return; }
   const v = Math.hypot(vel.x, vel.y), sn = Math.sin(drone.rumo), cs = Math.cos(drone.rumo), vf = -sn * vel.x + cs * vel.y, vl = cs * vel.x + sn * vel.y, e = 1 - Math.exp(-dt * 5);
   arfD += (-.42 * Math.tanh(vf / 60) - arfD) * e; rolD += (clamp(-.42 * Math.tanh(vl / 45) + drone.giro * .16, -.5, .5) - rolD) * e;
   let D = 8 + Math.min(3.5, v * .025); for (; D > 2.8; D -= .5) { const c = Math.cos(drone.tilt) * D, x = drone.x + sn * c, y = drone.y - cs * c; const zc = drone.z - Math.sin(drone.tilt) * D + D * .27; if (topoPredio(x, y, zc) + .8 < zc) break; }   // não entra em prédio
@@ -778,9 +781,9 @@ function animaDrone(dt) {
   meuDrone.G.visible = terceira; meuDrone.move(dt, tempo.value, { x: drone.x, y: drone.y, z: drone.z, rumo: drone.rumo, arf: arfD, rol: rolD, tilt: drone.tilt, sobe: clamp(drone.vz / 12, 0, 1), jato: JATO.env });
 }
 function passo(dt) {
-  passoJato(dt); const ox = drone.x, oy = drone.y; if (modo === 'passeio') passeio(dt); else if (modo === 'viagem') viaja(dt); else voa(dt);
+  if (pes?.aberto && modo !== 'chao') pes.fecha(); passoJato(dt); const ox = drone.x, oy = drone.y; if (modo === 'passeio') passeio(dt); else if (modo === 'viagem') viaja(dt); else if (modo === 'chao') pes.passo(dt); else voa(dt);
   if (dt > 0) { vel.x += ((drone.x - ox) / dt - vel.x) * .15; vel.y += ((drone.y - oy) / dt - vel.y) * .15; }
-  tempo.value += dt; for (const q of quadras) if (q.foto === 2 && q.u.uMix.value < 1) q.u.uMix.value = Math.min(1, q.u.uMix.value + dt * 2); volta = Math.max(0, volta - dt / 3.2); animaDrone(dt); posiciona(); vida(dt); anoitece?.passo(dt); if (enchente) { enchente.passo(dt); telaCheia.passo(); }
+  tempo.value += dt; for (const q of quadras) if (q.foto === 2 && q.u.uMix.value < 1) q.u.uMix.value = Math.min(1, q.u.uMix.value + dt * 2); volta = Math.max(0, volta - dt / 3.2); animaDrone(dt); posiciona(); vida(dt); if (modo === 'chao' && dt > 0) pes.desviam(dt); anoitece?.passo(dt); if (enchente) { enchente.passo(dt); telaCheia.passo(); }
 }
 let refaz = false;
 function laco() {
@@ -859,7 +862,10 @@ $('auto').onclick = () => { if (modo === 'passeio') assume(); else { modo = 'pas
 document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { ir(b.dataset.ir); b.blur(); });
 $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width * 2 * R - R, -4600, 4600), y = clamp(R - (e.clientY - r.top) / r.height * 2 * R, -4600, 4600); LUGARES._ = { x, y, dist: 260, alt: 130, az: 180 }; vaiPara('_'); delete LUGARES._; };
 $('camera').onclick = e => { trocaCamera(); e.target.blur(); }; $('ritmo').onclick = e => { trocaRitmo(1); e.target.blur(); };
+// a pé e de carro: o arquivo só é baixado no primeiro toque
+let pes = null;
+$('descer').onclick = async e => { const b = e.target; b.blur(); b.disabled = true; try { pes ||= (await import('./chaofirme.js')).criaChao({ cena, cam, drone, mando, chao, grade, dentro, remendo, topoPredio, ruas, tela: $('tela'), mascara: tem22.base ? 'fotos22/agua.webp' : 'dados/agua.webp', get malha() { return malha; }, get enchente() { return enchente; }, get modo() { return modo; }, set modo(m) { modo = m; viagem = null; malha?.vai(null); sinc(); } }); cancelaJato(); volta = 0; await pes.abre(); } finally { b.disabled = false; } };
 $('ajuda').onclick = () => $('caixaAjuda').showModal(); document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-fecha]')) d.close(); }));
 $('cheia').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
-window.voo = { get enchente() { return enchente; }, get noite() { return anoitece; }, chao22, get zonas() { return zonas; }, trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
+window.voo = { get pes() { return pes; }, get enchente() { return enchente; }, get noite() { return anoitece; }, chao22, get zonas() { return zonas; }, trocaPiloto, solta, jato, cancelaJato, JATO, vel, piloto: () => piloto, modo: () => modo, som, marcas: () => marcasP, volta: v => { volta = v; }, arv: celulas, topo: topoPredio, chao, drone, passo, render, cena, cam, atualizaDetalhe, vaiPara, quadras, info: () => render.info.render, parado(o) { modo = 'livre'; Object.assign(drone, { vx: 0, vy: 0, vz: 0, rol: 0 }, o); }, decola() { voando = true; document.body.classList.add('voando'); } };
 inicio().catch(e => { console.error(e); $('estado').textContent = 'Não consegui montar a cidade neste navegador. Tente no Chrome, no Edge ou no Safari atualizados.'; });
