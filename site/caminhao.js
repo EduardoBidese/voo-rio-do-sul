@@ -1,7 +1,7 @@
 // Caminhão-baú entalado no túnel do Fundo Canoas, sentido bairro → centro: o baú tem 3,95 m e o arco, na faixa dele, uns 3,7 m. Cena ilustrativa, sem marca nem placa.
 import * as THREE from './vendor/three.min.js';
 import { Obra } from './marcos.js';
-import { tubo, matObjeto } from './centro.js';
+import { tubo, matObjeto, contorna } from './centro.js';
 import { doTunel } from './tunel.js';
 
 const A0 = -7.4, B0 = -2.15, X1 = -1.3, X0 = -7.5, PORTAL = -2.65, H = 3.95;   // eixo da frente em a = A0; o baú vai de X0 a X1; PORTAL = boca do túnel, tudo medido a partir do eixo
@@ -32,7 +32,7 @@ export function montaCaminhao({ cena, chao, remendo, registra }) {
   // triângulo e motorista de mãos na cabeça, no chão de verdade
   const G = new Obra(0, 0, 0, 0), noChao = (a, b) => { const [x, y] = doTunel(a, b); return [x, y, chao(x, y) + .1]; };
   { const [x, y, z] = noChao(-18, B0 + .1), R = new Obra(x, y, rumo, z), q = [[-.32, .06], [.32, .06], [0, .62]]; for (let i = 0; i < 3; i++) { const a = q[i], b = q[(i + 1) % 3]; tubo(R, [0, ...a], [0, ...b], .045, .045, [220, 34, 28], 5); } R.caixa(-.14, .14, -.3, .3, 0, .04, PRETO); G.junta(R.frio()); }
-  { const [x, y, z] = noChao(-16.1, -3.75), M = new Obra(x, y, rumo + .25, z), PELE = [196, 142, 110], CAL = [52, 60, 86], CAM = [222, 150, 48]; for (const e of [-1, 1]) { tubo(M, [0, e * .12, .86], [.02, e * .14, .45], .085, .07, CAL, 7); tubo(M, [.02, e * .14, .45], [0, e * .14, .08], .07, .055, CAL, 7); M.caixa(-.08, .19, e * .14 - .055, e * .14 + .055, 0, .1, PRETO); tubo(M, [0, e * .2, 1.42], [.02, e * .42, 1.6], .06, .05, CAM, 6); tubo(M, [.02, e * .42, 1.6], [.02, e * .13, 1.83], .045, .035, PELE, 6); M.esfera(.02, e * .12, 1.83, .05, PELE); } tubo(M, [0, 0, .84], [0, 0, 1.2], .17, .18, CAM, 9); tubo(M, [0, 0, 1.2], [0, 0, 1.47], .18, .15, CAM, 9); tubo(M, [0, 0, 1.45], [0, 0, 1.58], .06, .06, PELE, 7); M.esfera(.01, 0, 1.68, .115, PELE, 1.15); M.esfera(-.01, 0, 1.74, .12, [58, 42, 34], .8); G.junta(M.frio()); }
+  { const [x, y, z] = noChao(-16.1, -3.75); contorna(x, y, .4, z, 1.8); const M = new Obra(x, y, rumo + .25, z), PELE = [196, 142, 110], CAL = [52, 60, 86], CAM = [222, 150, 48]; for (const e of [-1, 1]) { tubo(M, [0, e * .12, .86], [.02, e * .14, .45], .085, .07, CAL, 7); tubo(M, [.02, e * .14, .45], [0, e * .14, .08], .07, .055, CAL, 7); M.caixa(-.08, .19, e * .14 - .055, e * .14 + .055, 0, .1, PRETO); tubo(M, [0, e * .2, 1.42], [.02, e * .42, 1.6], .06, .05, CAM, 6); tubo(M, [.02, e * .42, 1.6], [.02, e * .13, 1.83], .045, .035, PELE, 6); M.esfera(.02, e * .12, 1.83, .05, PELE); } tubo(M, [0, 0, .84], [0, 0, 1.2], .17, .18, CAM, 9); tubo(M, [0, 0, 1.2], [0, 0, 1.47], .18, .15, CAM, 9); tubo(M, [0, 0, 1.45], [0, 0, 1.58], .06, .06, PELE, 7); M.esfera(.01, 0, 1.68, .115, PELE, 1.15); M.esfera(-.01, 0, 1.74, .12, [58, 42, 34], .8); G.junta(M.frio()); }
   const mat = matObjeto(remendo); cena.add(T.malha(mat), G.malha(mat));
   // pisca-alerta: acende e apaga os quatro cantos
   const L = new Obra(ox, oy, rumo, z0); for (const e of [-1, 1]) { L.caixa(1.25, 1.33, e * 1.06 - .08, e * 1.06 + .08, .88, 1.1, [255, 170, 30]); L.caixa(X0 - .12, X0 - .06, e * 1.1 - .1, e * 1.1 + .1, .68, .92, [255, 170, 30]); L.caixa(X0 - .06, X0, e * 1.1 - .07, e * 1.1 + .07, 3.7, 3.8, [255, 170, 30]); }

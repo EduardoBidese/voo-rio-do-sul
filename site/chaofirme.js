@@ -4,7 +4,7 @@
 // Rumo do site: 0 = norte, cresce para a esquerda; a frente é (-sen, cos). O modelo do carro olha para +x.
 import * as THREE from './vendor/three.min.js';
 import { Obra } from './marcos.js';
-import { carro, matObjeto, estacionados } from './centro.js';
+import { carro, matObjeto, estacionados, obstaculos } from './centro.js';
 import { uNoite } from './noite.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), giro = a => Math.atan2(Math.sin(a), Math.cos(a)), R = 5200, DEGRAU = .5;
@@ -38,14 +38,14 @@ export function criaChao(C) {
   // ---------- chão, paredes, água e rua ----------
   /** o chão como é desenhado: dois triângulos por célula de 8 m */
   const solo = (x, y) => { const i = Math.floor((x + R) / 8) * 8 - R, j = Math.floor((y + R) / 8) * 8 - R, u = (x - i) / 8, v = (y - j) / 8, a = chao(i, j), d = chao(i + 8, j + 8); if (v <= u) { const b = chao(i + 8, j); return a + (b - a) * u + (d - b) * v; } const c = chao(i, j + 8); return a + (d - c) * u + (c - a) * v; };
-  let perto = [], ruasPerto = [], colhido = [1e9, 0, 0];
+  let perto = [], redondos = [], ruasPerto = [], colhido = [1e9, 0, 0];
   const caixa = (r, g) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of r) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); } return { r, a, b, c, d, zt: g.zt, zb: g.zb, g }; };
   const caixas = new WeakMap(), daCaixa = g => { let q = caixas.get(g); if (!q) caixas.set(g, q = caixa(g.r, g)); return q; };
   const retangulo = (x, y, a, l, w) => { const c = Math.cos(a), s = Math.sin(a); return [[-l, -w], [l, -w], [l, w], [-l, w]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]); };
   const parados = new Map(), levados = new Set();      // carros parados em volta: chave -> { x, y, z, a, ... }
   const chaveP = (x, y) => Math.round(x * 5) + '_' + Math.round(y * 5);
   function colhe(x, y) {
-    const G = 32, v = new Set(); perto = []; colhido = [x, y, .4];
+    const G = 32, v = new Set(); perto = []; redondos = []; colhido = [x, y, .4]; for (const o of obstaculos.values()) if (Math.abs(o[0] - x) < G && Math.abs(o[1] - y) < G) redondos.push(o);
     for (let i = Math.floor((x - G) / 60); i <= Math.floor((x + G) / 60); i++) for (let j = Math.floor((y - G) / 60); j <= Math.floor((y + G) / 60); j++) for (const g of grade.get(i * 1000 + j) || []) { if (g.off || v.has(g)) continue; v.add(g); const q = daCaixa(g); if (q.c > x - G && q.a < x + G && q.d > y - G && q.b < y + G) perto.push(q); }
     parados.clear();
     for (const [k, p] of estacionados) if (Math.abs(p.x - x) < G && Math.abs(p.y - y) < G && !levados.has(k)) parados.set(k, { ...p, k });
@@ -60,6 +60,10 @@ export function criaChao(C) {
   /** piso para quem está com os pés em z */
   function piso(x, y, z) { let f = solo(x, y); for (const q of perto) { if (x < q.a || x > q.c || y < q.b || y > q.d) continue; const t = q.zt - (q.zb === undefined ? 0 : .13); if (t > f && t <= z + DEGRAU && dentro(q.r, x, y)) f = t; } return f; }
   function parede(x, y, z, alto) { for (const q of perto) if (x >= q.a && x <= q.c && y >= q.b && y <= q.d && q.zt > z + DEGRAU + .13 && !(q.zb !== undefined && z + alto < q.zb) && dentro(q.r, x, y)) return q; return null; }
+  /** o que é redondo (pessoa parada, poste, tronco) contra o corpo de quem anda ou contra o retângulo do carro, de cantos arredondados */
+  const daBola = (o, tx, ty) => ({ a: o[0] - o[2], b: o[1] - o[2], c: o[0] + o[2], d: o[1] + o[2], zt: o[4], t: [tx, ty] });
+  function bolaPe(x, y, z) { for (const o of redondos) { const dx = o[0] - x, dy = o[1] - y, r = o[2] + .28; if (dx * dx + dy * dy < r * r && o[3] < z + 1.6 && o[4] > z + .35) { const l = Math.hypot(dx, dy) || 1; return daBola(o, -dy / l, dx / l); } } return null; }
+  function bolaCarro(x, y, rumo, z, L) { const s = Math.sin(rumo), c = Math.cos(rumo), F = .3; for (const o of redondos) { const dx = o[0] - x, dy = o[1] - y; if (Math.abs(dx) > 4 || Math.abs(dy) > 4 || o[3] > z + 1.3 || o[4] < z + .35) continue; const u = -s * dx + c * dy, w = -c * dx - s * dy, pu = u - clamp(u, F - L, L - F), pw = w - clamp(w, F - .86, .86 - F), d = Math.hypot(pu, pw); if (d >= o[2] + F) continue; const nu = d ? pu / d : 1, nw = d ? pw / d : 0, nx = -s * nu - c * nw, ny = c * nu - s * nw; return { q: daBola(o, -ny, nx), X: o[0], Y: o[1], u, v: w }; } return null; }
   // rio: máscara de água do chão (4 m por ponto), só o pedaço em volta
   let agua = null; async function molha(x, y) { const L = 320, i0 = Math.round((x + R) / 4 - L / 2), j0 = Math.round((R - y) / 4 - L / 2); agua = { i0, j0, L, x, y, m: agua?.m && 0 }; try { const b = await (await fetch(C.mascara, { cache: 'force-cache' })).blob(), im = await createImageBitmap(b, i0, j0, L, L, { colorSpaceConversion: 'none' }), t = Object.assign(document.createElement('canvas'), { width: L, height: L }), g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close(); const d = g.getImageData(0, 0, L, L).data, m = new Uint8Array(L * L); for (let k = 0; k < m.length; k++) m[k] = d[k * 4]; if (agua.i0 === i0 && agua.j0 === j0) agua.m = m; } catch { } }
   const rio = (x, y) => { if (!agua?.m) return false; const i = Math.floor((x + R) / 4) - agua.i0, j = Math.floor((R - y) / 4) - agua.j0; return i >= 0 && j >= 0 && i < agua.L && j < agua.L && agua.m[j * agua.L + i] > 140; };
@@ -110,9 +114,9 @@ export function criaChao(C) {
     return m;
   }
   const PONTOS = [[2.02, .84], [2.02, 0], [2.02, -.84], [.7, .86], [.7, -.86], [-.7, .86], [-.7, -.86], [-2.02, .84], [-2.02, 0], [-2.02, -.84]];
-  function cantos(x, y, rumo, z) { const s = Math.sin(rumo), c = Math.cos(rumo); for (const [u, v] of PONTOS) { const X = x - s * u - c * v, Y = y + c * u - s * v, q = parede(X, Y, z, 1.45); if (q) return { q, X, Y, u, v }; } return null; }
+  function cantos(x, y, rumo, z) { const s = Math.sin(rumo), c = Math.cos(rumo); for (const [u, v] of PONTOS) { const X = x - s * u - c * v, Y = y + c * u - s * v, q = parede(X, Y, z, 1.45); if (q) return { q, X, Y, u, v }; } return bolaCarro(x, y, rumo, z, 2.05); }
   /** direção da parede mais perto do ponto que bateu */
-  function lado(q, x, y) { let m = 1e9, o = [1, 0]; for (let i = 0; i < q.r.length; i++) { const a = q.r[i], b = q.r[(i + 1) % q.r.length], s = [a[0], a[1], b[0], b[1]], [px, py] = noTrecho(s, x, y), d = Math.hypot(px - x, py - y), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < m && l > .05) { m = d; o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; } } return o; }
+  function lado(q, x, y) { if (q.t) return q.t; let m = 1e9, o = [1, 0]; for (let i = 0; i < q.r.length; i++) { const a = q.r[i], b = q.r[(i + 1) % q.r.length], s = [a[0], a[1], b[0], b[1]], [px, py] = noTrecho(s, x, y), d = Math.hypot(px - x, py - y), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < m && l > .05) { m = d; o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; } } return o; }
 
   async function abre() {
     molha(drone.x, drone.y); await baixaEmVolta(drone.x, drone.y); const r = acheRua(drone.x, drone.y); if (!r) return false;
@@ -144,23 +148,40 @@ export function criaChao(C) {
     dirige = true; saindo = false; boneco.visible = false; corpo.add('dirige'); olha.livre = 0; mando.lado = mando.frente = 0; colhe(meu.x, meu.y); diz(TOQUE ? 'Alavanca vira. Frear, com o carro parado, dá ré.' : 'W acelera, S freia e dá ré, A e D viram, E sai.', 4);
   }
   function salta() {
-    colhe(meu.x, meu.y); const s = Math.sin(meu.rumo), c = Math.cos(meu.rumo); for (const [u, v] of [[.2, 1.5], [.2, -1.5], [-2.9, 0], [2.9, 0]]) { const x = meu.x - s * u - c * v, y = meu.y + c * u - s * v, z = piso(x, y, meu.z); if ([[0, 0], [.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([a, b]) => parede(x + a, y + b, z, 1.7)) || rio(x, y) && z < solo(x, y) + .3) continue; Object.assign(eu, { x, y, z, zv: z, rumo: meu.rumo, v: 0 }); dirige = saindo = false; meu.v = 0; pe.gas = pe.freio = 0; corpo.remove('dirige'); boneco.visible = true; meu.freio.visible = false; colhido[2] = 0; return; }
+    colhe(meu.x, meu.y); const s = Math.sin(meu.rumo), c = Math.cos(meu.rumo); for (const [u, v] of [[.2, 1.5], [.2, -1.5], [-2.9, 0], [2.9, 0]]) { const x = meu.x - s * u - c * v, y = meu.y + c * u - s * v, z = piso(x, y, meu.z); if ([[0, 0], [.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([a, b]) => parede(x + a, y + b, z, 1.7)) || bolaPe(x, y, z) || rio(x, y) && z < solo(x, y) + .3) continue; Object.assign(eu, { x, y, z, zv: z, rumo: meu.rumo, v: 0 }); dirige = saindo = false; meu.v = 0; pe.gas = pe.freio = 0; corpo.remove('dirige'); boneco.visible = true; meu.freio.visible = false; colhido[2] = 0; return; }
     saindo = false; diz('Sem espaço para abrir a porta aqui.');
   }
 
-  // ---------- gente das zonas: cada pessoa é um pedaço contínuo de uma malha que o módulo dela reescreve; aqui só se empurra para o lado ----------
-  const gente = new Map(); let tGente = 0;
-  function achaGente() { for (const m of gente.keys()) { let o = m; while (o.parent) o = o.parent; if (o !== cena) gente.delete(m); } cena.traverse(m => { const at = m.geometry?.attributes.position; if (!m.isMesh || m.isInstancedMesh || gente.has(m) || !at || at.usage !== THREE.DynamicDrawUsage || m.geometry.index) return; const V = at.array, l = []; let q = null; for (let i = 0; i < V.length; i += 9) { if (!q || Math.hypot(V[i] - q.x, V[i + 2] - q.z) > 1.1) l.push(q = { i0: i, i1: i, x: V[i], z: V[i + 2], ox: 0, oy: 0, px: NaN }); q.i1 = i + 9; } gente.set(m, l); }); }
+  // ---------- gente das zonas: cada uma anda pelo módulo dela; aqui só se empurra para o lado, depois que ele escreveu a posição ----------
+  // três formas: pedaço contínuo de uma malha reescrita (vert), instâncias (inst: tronco, cabeça e pernas em malhas irmãs) e passo feito no sombreador (calc)
+  const gente = new Map(); let tGente = 0; const nova = () => ({ x: 0, z: 0, ox: 0, oy: 0, px: NaN });
+  function achaGente() {
+    for (const m of gente.keys()) { let o = m; while (o.parent) o = o.parent; if (o !== cena) gente.delete(m); } let F = null;
+    cena.traverse(m => {
+      const g = m.geometry, at = g?.attributes.position; if (!m.isMesh || !at) return;
+      if (m.isInstancedMesh) { if (m.instanceMatrix.usage !== THREE.DynamicDrawUsage || !g.attributes.color || m.count > 200) return; const a = m.instanceMatrix.array; if (gente.has(m)) { F = gente.get(m); return; } if (F && (m.count === F.L.length || m.count === F.L.length * 2) && Math.hypot(a[12] - F.ms[0][0].instanceMatrix.array[12], a[14] - F.ms[0][0].instanceMatrix.array[14]) < .5) { if (!F.ms.some(q => q[0] === m)) F.ms.push([m, m.count / F.L.length]); return; } gente.set(m, F = { tipo: 'inst', ms: [[m, 1]], L: Array.from({ length: m.count }, nova) }); return; }
+      if (gente.has(m)) return;
+      if (g.attributes.aM && g.attributes.aF && g.attributes.aC) { const M = g.attributes.aM.array, C0 = g.attributes.aC.array, f = g.attributes.aF.array, L = []; let q = null; for (let i = 0; i < M.length / 4; i++) { if (!q || C0[i * 3] !== q.x || C0[i * 3 + 2] !== q.z || f[i * 4 + 1] !== q.f) L.push(q = Object.assign(nova(), { i0: i, x: C0[i * 3], y0: C0[i * 3 + 1], z: C0[i * 3 + 2], f: f[i * 4 + 1], M: M.slice(i * 4, i * 4 + 4) })); q.i1 = i + 1; } gente.set(m, { tipo: 'calc', L: L.filter(q => q.M[3] > 0) }); return; }
+      if (at.usage !== THREE.DynamicDrawUsage || g.index) return; const V = at.array, L = []; let q = null; for (let i = 0; i < V.length; i += 9) { if (!q || Math.hypot(V[i] - q.x, V[i + 2] - q.z) > 1.1) L.push(q = Object.assign(nova(), { i0: i, x: V[i], z: V[i + 2] })); q.i1 = i + 9; } gente.set(m, { tipo: 'vert', L });
+    });
+  }
   let freioGente = 1e9;
+  /** x, y: onde o módulo pôs a pessoa. Devolve o quanto mexer agora; `ja` = o empurrão anterior ainda está na malha */
+  function empurra(q, x, y, z, ja, dt, l, s, c, v) {
+    const ax = q.ox, ay = q.oy, U = (X, Y) => -s * (X - l.x) + c * (Y - l.y), W = (X, Y) => -c * (X - l.x) - s * (Y - l.y), noCarro = (u, w) => [l.x - s * u - c * w, l.y + c * u - s * w], cabe = p => !parede(p[0], p[1], z, 1.5); let X = x + ax, Y = y + ay, g = [x, y]; const pertoZ = Math.abs(z - l.z) < 2.2;
+    if (pertoZ) if (dirige) { const u = U(x, y), ida = v >= 0 ? u : -u, w = W(X, Y), L = w < 0 ? -1.75 : 1.75; if (ida > -2.7 && ida < 4.05 + Math.abs(v) * .9 && Math.abs(W(x, y)) < 1.75) { g = noCarro(u, L); if (!cabe(g)) { g = ida > 2.7 && cabe(noCarro(u, -L)) ? noCarro(u, -L) : [X, Y]; } } }
+      else if (Math.hypot(x - l.x, y - l.y) < .95) { const d = Math.hypot(X - l.x, Y - l.y) || 1; g = [l.x + (X - l.x) / d * .95, l.y + (Y - l.y) / d * .95]; if (!cabe(g)) g = [X, Y]; }
+    { const dx = g[0] - X, dy = g[1] - Y, d = Math.hypot(dx, dy), p = d < .004 ? 1 : Math.min(1 - Math.exp(-dt * 7), 4.5 * dt / d); X += dx * p; Y += dy * p; }
+    if (pertoZ) if (dirige) { const u = U(X, Y), w = W(X, Y), ida = v >= 0 ? u : -u; if (Math.abs(u) < 2.4 && Math.abs(w) < 1.22) { const p = [noCarro(u, w < 0 ? -1.22 : 1.22), noCarro(u < 0 ? -2.4 : 2.4, w)]; if (Math.abs(u) > 2 && Math.abs(w) < .8) p.reverse(); const k = p.find(cabe); if (k) [X, Y] = k; } if (Math.abs(w) < 1.35 && ida > 0) freioGente = Math.min(freioGente, ida - 2.95); }
+      else { const dx = X - l.x, dy = Y - l.y, d = Math.hypot(dx, dy) || .01; if (d < .55) { const k = (.55 - d) / d, p = [X + dx * k, Y + dy * k]; if (cabe(p)) [X, Y] = p; else if (!parede(l.x - dx * k, l.y - dy * k, l.z, 1.7)) { l.x -= dx * k; l.y -= dy * k; } } }
+    q.ox = X - x; q.oy = Y - y; q.X = X; q.Y = Y; return [q.ox - ax * ja, q.oy - ay * ja];
+  }
   function desviam(dt) {
-    if ((tGente -= dt) <= 0) { tGente = 1.5; achaGente(); } const l = lugar(), s = Math.sin(l.rumo), c = Math.cos(l.rumo), v = dirige ? l.v : 0; freioGente = 1e9;
-    for (const [m, L] of gente) { const V = m.geometry.attributes.position.array; let mudou = false; for (const q of L) {
-      if (Math.abs(V[q.i0] - l.x) > 45 || Math.abs(-V[q.i0 + 2] - l.y) > 45) continue; const novo = V[q.i0] !== q.px, ja = novo ? 0 : 1; let x = 0, y = 0; for (let k = 0; k < 8; k++) { const i = q.i0 + Math.floor((q.i1 - q.i0) / 9 * (k + .5) / 8) * 9; x += V[i] / 8; y -= V[i + 2] / 8; } x -= q.ox * ja; y -= q.oy * ja;
-      const dx = x - l.x, dy = y - l.y, u = -s * dx + c * dy, w = -c * dx - s * dy; let tx = 0, ty = 0;      // u à frente, w à esquerda
-      if (dirige) { const lim = 2.05 + .5 + Math.max(0, Math.abs(v) * .9), ida = v >= 0 ? u : -u, folga = 1.75; if (ida > -2.7 && ida < lim + 1.5 && Math.abs(w) < folga) { const e = (w < 0 ? -1 : 1) * (folga - Math.abs(w)); tx = -c * e; ty = -s * e; } const wr = w + (q.ox * -c + q.oy * -s); if (Math.abs(wr) < 1.35 && ida > 0) freioGente = Math.min(freioGente, ida - 2.05 - .9); }
-      else { const d = Math.hypot(dx, dy); if (d < .95 && Math.abs(l.z - V[q.i0 + 1]) < 2.5) { const k = (.95 - d) / (d || 1); tx = dx * k; ty = dy * k; } }
-      const e = 1 - Math.exp(-dt * 7), ax = q.ox, ay = q.oy; q.ox += (tx - ax) * e; q.oy += (ty - ay) * e; if (Math.abs(q.ox) + Math.abs(q.oy) < .003) q.ox = q.oy = 0; const px = q.ox - ax * ja, py = q.oy - ay * ja; if (px || py) { for (let i = q.i0; i < q.i1; i += 3) { V[i] += px; V[i + 2] -= py; } mudou = true; } q.px = V[q.i0]; }
-      if (mudou) m.geometry.attributes.position.needsUpdate = true; }
+    if ((tGente -= dt) <= 0) { tGente = 1.5; achaGente(); } const l = lugar(), s = Math.sin(l.rumo), c = Math.cos(l.rumo), v = dirige ? l.v : 0; freioGente = 1e9; const longe = (x, y) => Math.abs(x - l.x) > 45 || Math.abs(y - l.y) > 45;
+    for (const [m, F] of gente) { let mudou = false;
+      if (F.tipo === 'vert') { const V = m.geometry.attributes.position.array; for (const q of F.L) { if (longe(V[q.i0], -V[q.i0 + 2])) continue; const ja = V[q.i0] !== q.px ? 0 : 1; let x = 0, y = 0; for (let k = 0; k < 8; k++) { const i = q.i0 + Math.floor((q.i1 - q.i0) / 9 * (k + .5) / 8) * 9; x += V[i] / 8; y -= V[i + 2] / 8; } const [px, py] = empurra(q, x - q.ox * ja, y - q.oy * ja, V[q.i0 + 1], ja, dt, l, s, c, v); if (px || py) { for (let i = q.i0; i < q.i1; i += 3) { V[i] += px; V[i + 2] -= py; } mudou = true; } q.px = V[q.i0]; } if (mudou) m.geometry.attributes.position.needsUpdate = true; }
+      else if (F.tipo === 'inst') { const A0 = m.instanceMatrix.array; F.L.forEach((q, i) => { const X = A0[i * 16 + 12], Y = -A0[i * 16 + 14]; if (longe(X, Y)) return; const ja = X !== q.px ? 0 : 1, [px, py] = empurra(q, X - q.ox * ja, Y - q.oy * ja, A0[i * 16 + 13], ja, dt, l, s, c, v); if (px || py) { for (const [n, k] of F.ms) for (let j = i * k; j < (i + 1) * k; j++) { n.instanceMatrix.array[j * 16 + 12] += px; n.instanceMatrix.array[j * 16 + 14] -= py; } mudou = true; } q.px = A0[i * 16 + 12]; }); if (mudou) for (const [n] of F.ms) n.instanceMatrix.needsUpdate = true; }
+      else { const a = m.geometry.attributes.aC; for (const q of F.L) { if (longe(q.x, -q.z)) continue; const [dx, , dz, vel] = q.M, L = Math.hypot(dx, dz), t = C.tempo.value * vel + q.f * 2 * L, r = t % (2 * L), k = r < L ? r / L : 2 - r / L, [px, py] = empurra(q, q.x + dx * k, -(q.z + dz * k), q.y0, 1, dt, l, s, c, v); if (px || py) { for (let i = q.i0; i < q.i1; i++) { a.array[i * 3] += px; a.array[i * 3 + 2] -= py; } mudou = true; } } if (mudou) a.needsUpdate = true; } }
   }
 
   // ---------- movimento ----------
@@ -170,7 +191,7 @@ export function criaChao(C) {
     const fundo = fundura(eu.x, eu.y, eu.z), quer = f * (corre ? 6.2 : 2.3) * (fundo > .1 ? Math.max(.3, 1 - fundo * .8) : 1); eu.v += (quer - eu.v) * (1 - Math.exp(-dt * (f ? 7 : 11)));
     if (f > .05) { const r = olha.r - Math.atan2(la, fr); eu.rumo += giro(r - eu.rumo) * (1 - Math.exp(-dt * 11)); if (olha.livre <= 0) olha.r += clamp(giro(r - olha.r), -1.6, 1.6) * dt * .9 * Math.abs(la); }
     const n = Math.ceil(eu.v * dt / .15) || 1, d = eu.v * dt / n; let mx = -Math.sin(eu.rumo) * d, my = Math.cos(eu.rumo) * d;
-    const CORPO = [[.28, 0], [-.28, 0], [0, .28], [0, -.28]], bate = (x, y, z) => { for (const [a, b] of CORPO) { const q = parede(x + a, y + b, z, 1.75); if (q) return [q, x + a, y + b]; } if (rio(x, y) && piso(x, y, z) < solo(x, y) + .3) return 1; if (fundura(x, y, piso(x, y, z)) > 1.15) return 2; return null; };
+    const CORPO = [[.28, 0], [-.28, 0], [0, .28], [0, -.28]], bate = (x, y, z) => { for (const [a, b] of CORPO) { const q = parede(x + a, y + b, z, 1.75); if (q) return [q, x + a, y + b]; } const o = bolaPe(x, y, z); if (o) return [o, x, y]; if (rio(x, y) && piso(x, y, z) < solo(x, y) + .3) return 1; if (fundura(x, y, piso(x, y, z)) > 1.15) return 2; return null; };
     for (let i = 0; i < n && eu.v > .02; i++) { const ja = bate(eu.x, eu.y, eu.z); let q = ja ? null : bate(eu.x + mx, eu.y + my, eu.z); if (q) { if (q === 1) diz('O rio não dá para atravessar a pé.'); if (q === 2) diz('Água funda. Por aqui não dá.'); if (q.length) { const [tx, ty] = lado(q[0], q[1], q[2]), e = mx * tx + my * ty; mx = tx * e; my = ty * e; if (bate(eu.x + mx, eu.y + my, eu.z)) { eu.v = 0; break; } } else { eu.v = 0; break; } } eu.x += mx; eu.y += my; eu.z = piso(eu.x, eu.y, eu.z); }
     eu.zv += (eu.z - eu.zv) * (1 - Math.exp(-dt * 16)); if (Math.abs(eu.z - eu.zv) > 1.5) eu.zv = eu.z;
     // passada: a perna de apoio acompanha o chão, então a fase anda com a distância

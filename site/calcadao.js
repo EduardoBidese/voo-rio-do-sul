@@ -4,7 +4,7 @@
 // Janelas, letreiros (genéricos), mesas, pilaretes, piso tátil, posição exata dos móveis e pessoas são ilustrativos; alturas estimadas pelas fotos.
 import * as THREE from './vendor/three.min.js';
 import { Obra, VIDRO, METAL, TELHA, TINTA, PISO, GRAMA } from './marcos.js';
-import { tubo } from './centro.js';
+import { tubo, contorna } from './centro.js';
 import { janelas } from './cegas.js';
 
 // eixo (OSM way 243336638) e contorno do piso: linhas de fachada dos dois lados e as duas pontas
@@ -353,7 +353,7 @@ function* gente(cena, remendo) {
     const B = new Obra(0, 0, 0, 0); if (!senta) { B.pol(Array.from({ length: 8 }, (_, i) => [.24 * Math.cos(i * .785), .28 * Math.sin(i * .785), .012]), [88, 84, 80]); junta(B, 0, 0); }
   };
   // sentados: bancos redondos, bancos e cadeiras
-  const parado = (x, y, z, t, op) => { poe(x, y, z, t, op); obst(x, y, .45); if (op?.senta) obst(x + .45 * Math.cos(t), y + .45 * Math.sin(t), .25); };
+  const parado = (x, y, z, t, op) => { poe(x, y, z, t, op); contorna(x, y, .34, z, 1.7); obst(x, y, .45); if (op?.senta) obst(x + .45 * Math.cos(t), y + .45 * Math.sin(t), .25); };
   yield;
   for (const [i, [x, y]] of SENTAR.entries()) { yield; const t = [.3, 2.6, 4.2, 1.4, 5.3, 3.4][i % 6]; if (i !== 5 && i !== 3) parado(x + Math.cos(t) * 1.13, y + Math.sin(t) * 1.13, chaoP(x, y) + .02, t, { senta: 1 }); }
   yield;

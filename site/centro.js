@@ -200,6 +200,8 @@ export const montaCentro = chao => ({ obra, poe, bate, troca, placas, solta }) =
 // ---------- rua, calçada, faixas, carros e postes em volta dos pontos ----------
 const PINTA = [[236, 238, 240], [236, 238, 240], [196, 200, 204], [120, 124, 130], [34, 36, 40], [34, 36, 40], [168, 32, 34], [34, 66, 120], [208, 206, 196], [92, 30, 34]];
 export const estacionados = new Map();   // onde há carro parado, para o modo chão (chaofirme.js) bater nele ou entrar
+export const obstaculos = new Map();     // coisa fina ou pessoa parada que só o modo chão contorna: [x, y, raio, base, topo]
+export const contorna = (x, y, r, z, h) => { obstaculos.set(Math.round(x * 5) + '_' + Math.round(y * 5), [x, y, r, z, z + h]); };
 export function carro(G, x, y, a, z, inc, fixo) {   // fixo: { tipo 0 hatch, 1 utilitário, 2 picape, cor }
   const O = new Obra(x, y, a, z), c = fixo ? fixo.cor : PINTA[(rn() * PINTA.length) | 0], t = fixo ? [.3, .75, .95][fixo.tipo] : rn(), L = t < .7 ? 2 : 2.35, h = t < .62 ? 1.45 : t < .85 ? 1.7 : 1.62, cab = t < .85; void inc; if (x || y) estacionados.set(Math.round(x * 5) + '_' + Math.round(y * 5), { x, y, z, a, t: cab ? +(t > .62) : 2 });
   O.frusto([-L, L, -.84, .84], .27, [-L - .02, L + .02, -.87, .87], .55, c); O.frusto([-L - .02, L + .02, -.87, .87], .55, [-L + .06, L - .14, -.78, .78], .86, c);
