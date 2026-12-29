@@ -75,12 +75,12 @@ export function criaChao(C) {
   const noTab = { h: 0, v: 0 }, tabuleiro = (k, x, y) => { const dx = x - k.a[0], dy = y - k.a[1], t = dx * k.ux + dy * k.uy, v = dy * k.ux - dx * k.uy; if (t < -.6 || t > k.l + .6 || Math.abs(v) > k.lado) return null; noTab.h = k.z0 + (k.z1 - k.z0) * clamp(t / k.l, 0, 1); noTab.v = v; return noTab; };
   /** piso para quem está com os pés em z */
   function piso(x, y, z) { let f = solo(x, y); for (const q of perto) { if (x < q.a || x > q.c || y < q.b || y > q.d) continue; if (q.rampa) { const k = tabuleiro(q.rampa, x, y); if (k && k.h > f && k.h <= z + DEGRAU + .15) f = k.h; continue; } const t = q.zt - (q.zb === undefined ? 0 : .13); if (t > f && t <= z + DEGRAU && dentro(q.r, x, y)) f = t; } return f; }
-  function parede(x, y, z, alto) { for (const q of perto) if (q.rampa) { if (x < q.a || x > q.c || y < q.b || y > q.d) continue; const k = tabuleiro(q.rampa, x, y), r = q.rampa; if (!k) continue; if (k.h > z + DEGRAU + .16) { if (r.esq === undefined && Math.abs(k.v) > r.lado - .6) continue; if (q.zb === undefined || z + alto > Math.min(q.zb, k.h - 1.3)) return q; } else if (z > k.h - 1.2 && z < k.h + .9 && (r.esq && k.v > r.lado - .3 || r.dir && k.v < .3 - r.lado || r.ciclo && Math.abs(k.v - r.lado + 3) < .14)) return q; }
+  function parede(x, y, z, alto, fora) { for (const q of perto) if (fora && fora.has(q)) continue; else if (q.rampa) { if (x < q.a || x > q.c || y < q.b || y > q.d) continue; const k = tabuleiro(q.rampa, x, y), r = q.rampa; if (!k) continue; if (k.h > z + DEGRAU + .16) { if (r.esq === undefined && Math.abs(k.v) > r.lado - .6) continue; if (q.zb === undefined || z + alto > Math.min(q.zb, k.h - 1.3)) return q; } else if (z > k.h - 1.2 && z < k.h + .9 && (r.esq && k.v > r.lado - .3 || r.dir && k.v < .3 - r.lado || r.ciclo && Math.abs(k.v - r.lado + 3) < .14)) return q; }
     else if (x >= q.a && x <= q.c && y >= q.b && y <= q.d && q.zt > z + DEGRAU + .13 && !(q.zb !== undefined && z + alto < q.zb) && dentro(q.r, x, y)) return q; return null; }
   /** o que é redondo (pessoa parada, poste, tronco) contra o corpo de quem anda ou contra o retângulo do carro, de cantos arredondados */
-  const daBola = (o, tx, ty) => ({ a: o[0] - o[2], b: o[1] - o[2], c: o[0] + o[2], d: o[1] + o[2], zt: o[4], t: [tx, ty] });
-  function bolaPe(x, y, z) { for (const o of redondos) { const dx = o[0] - x, dy = o[1] - y, r = o[2] + .28; if (dx * dx + dy * dy < r * r && o[3] < z + 1.6 && o[4] > z + .35) { const l = Math.hypot(dx, dy) || 1; return daBola(o, -dy / l, dx / l); } } return null; }
-  function bolaCarro(x, y, rumo, z, L) { const s = Math.sin(rumo), c = Math.cos(rumo), F = .3; for (const o of redondos) { const dx = o[0] - x, dy = o[1] - y; if (Math.abs(dx) > 4 || Math.abs(dy) > 4 || o[3] > z + 1.3 || o[4] < z + .35) continue; const u = -s * dx + c * dy, w = -c * dx - s * dy, pu = u - clamp(u, F - L, L - F), pw = w - clamp(w, F - .86, .86 - F), d = Math.hypot(pu, pw); if (d >= o[2] + F) continue; const nu = d ? pu / d : 1, nw = d ? pw / d : 0, nx = -s * nu - c * nw, ny = c * nu - s * nw; return { q: daBola(o, -ny, nx), X: o[0], Y: o[1], u, v: w }; } return null; }
+  const daBola = (o, tx, ty) => ({ o, a: o[0] - o[2], b: o[1] - o[2], c: o[0] + o[2], d: o[1] + o[2], zt: o[4], t: [tx, ty] });
+  function bolaPe(x, y, z, fora) { for (const o of redondos) { if (fora && fora.has(o)) continue; const dx = o[0] - x, dy = o[1] - y, r = o[2] + .28; if (dx * dx + dy * dy < r * r && o[3] < z + 1.6 && o[4] > z + .35) { const l = Math.hypot(dx, dy) || 1; return daBola(o, -dy / l, dx / l); } } return null; }
+  function bolaCarro(x, y, rumo, z, L, fora) { const s = Math.sin(rumo), c = Math.cos(rumo), F = .3; for (const o of redondos) { const dx = o[0] - x, dy = o[1] - y; if (Math.abs(dx) > 4 || Math.abs(dy) > 4 || o[3] > z + 1.3 || o[4] < z + .35 || fora && fora.has(o)) continue; const u = -s * dx + c * dy, w = -c * dx - s * dy, pu = u - clamp(u, F - L, L - F), pw = w - clamp(w, F - .86, .86 - F), d = Math.hypot(pu, pw); if (d >= o[2] + F) continue; const nu = d ? pu / d : 1, nw = d ? pw / d : 0, nx = -s * nu - c * nw, ny = c * nu - s * nw; return { q: daBola(o, -ny, nx), X: o[0], Y: o[1], u, v: w }; } return null; }
   // postes, placas e troncos: tirados das próprias malhas, uma vez cada, em fatias de 1 ms. Coluna = triângulos seguidos, estreitos e altos, com o pé perto do chão
   const finos = new Map(), aLer = []; let lendo = null;
   const poeFino = (M, x, y, r, z0, z1) => { const k = Math.floor(x / 32) * 1000 + Math.floor(y / 32); (M.get(k) || M.set(k, []).get(k)).push([x, y, r, z0, z1]); };
@@ -151,7 +151,7 @@ export function criaChao(C) {
     return m;
   }
   const PONTOS = [[2.02, .84], [2.02, 0], [2.02, -.84], [.7, .86], [.7, -.86], [-.7, .86], [-.7, -.86], [-2.02, .84], [-2.02, 0], [-2.02, -.84]];
-  function cantos(x, y, rumo, z, L = meu?.L || 2.02) { const s = Math.sin(rumo), c = Math.cos(rumo); for (const [p, v] of PONTOS) { const u = Math.abs(p) > 2 ? Math.sign(p) * L : p, X = x - s * u - c * v, Y = y + c * u - s * v, q = parede(X, Y, z, 1.45); if (q) return { q, X, Y, u, v }; } return bolaCarro(x, y, rumo, z, L); }
+  function cantos(x, y, rumo, z, L = meu?.L || 2.02, fora) { const s = Math.sin(rumo), c = Math.cos(rumo); for (const [p, v] of PONTOS) { const u = Math.abs(p) > 2 ? Math.sign(p) * L : p, X = x - s * u - c * v, Y = y + c * u - s * v, q = parede(X, Y, z, 1.45, fora); if (q) return { q, X, Y, u, v }; } return bolaCarro(x, y, rumo, z, L, fora); }
   /** direção da parede mais perto do ponto que bateu */
   function lado(q, x, y) { if (q.t) return q.t; let m = 1e9, o = [1, 0]; for (let i = 0; i < q.r.length; i++) { const a = q.r[i], b = q.r[(i + 1) % q.r.length], s = [a[0], a[1], b[0], b[1]], [px, py] = noTrecho(s, x, y), d = Math.hypot(px - x, py - y), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < m && l > .05) { m = d; o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; } } return o; }
 
@@ -236,15 +236,35 @@ export function criaChao(C) {
 
   // ---------- movimento ----------
   const k = (...n) => n.some(c => tecla.has(c)) ? 1 : 0;
-  /** encostado em algo: só vale o passo que afasta do meio dele */
-  const afasta = (q, x, y, X, Y) => { const a = (q.a + q.c) / 2, b = (q.b + q.d) / 2; return Math.hypot(X - a, Y - b) > Math.hypot(x - a, y - b); };
+  /** quão fora de um obstáculo está o ponto: do redondo, a distância ao meio; do contorno, à borda (negativa dentro); na mureta do elevado, mais para o eixo */
+  function folga(o, x, y) {
+    if (Array.isArray(o)) return Math.hypot(x - o[0], y - o[1]);
+    if (o.rampa) { const k = tabuleiro(o.rampa, x, y); return k && Math.abs(k.v) > o.rampa.lado - .6 ? -Math.abs(k.v) : Math.hypot(x - (o.a + o.c) / 2, y - (o.b + o.d) / 2); }
+    let m = 1e9; for (let i = 0; i < o.r.length; i++) { const a = o.r[i], b = o.r[(i + 1) % o.r.length], [px, py] = noTrecho([a[0], a[1], b[0], b[1]], x, y); m = Math.min(m, Math.hypot(px - x, py - y)); } return dentro(o.r, x, y) ? -m : m;
+  }
+  /** encostado: dos obstáculos que já se tocam, só se atravessa aquele de que o passo está saindo */
+  const saindoDe = (toca, x, y, X, Y) => toca.size ? new Set([...toca].filter(o => folga(o, X, Y) > folga(o, x, y) - 1e-6)) : null;
+  const OITO = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [Math.cos(i * Math.PI / 4) * .12, Math.sin(i * Math.PI / 4) * .12]);
   function anda(dt) {
     const fr = clamp(k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + mando.sobe, -1, 1), la = clamp(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + mando.gira, -1, 1), f = Math.min(1, Math.hypot(fr, la)), corre = k('ShiftLeft', 'ShiftRight') || TOQUE && f > .92; if (mando.lado || mando.frente) { olha.r -= mando.lado * 2.4 * dt; olha.t = clamp(olha.t + mando.frente * 1.3 * dt, -.9, .45); olha.livre = 1; }
     const fundo = fundura(eu.x, eu.y, eu.z), quer = f * (corre ? 6.2 : 2.3) * (fundo > .1 ? Math.max(.3, 1 - fundo * .8) : 1); eu.v += (quer - eu.v) * (1 - Math.exp(-dt * (f ? 7 : 11)));
     if (f > .05) { const r = olha.r - Math.atan2(la, fr); eu.rumo += giro(r - eu.rumo) * (1 - Math.exp(-dt * 11)); if (olha.livre <= 0) olha.r += clamp(giro(r - olha.r), -1.6, 1.6) * dt * .9 * Math.abs(la); }
     const n = Math.ceil(eu.v * dt / .15) || 1, d = eu.v * dt / n; let mx = -Math.sin(eu.rumo) * d, my = Math.cos(eu.rumo) * d;
-    const CORPO = [[.28, 0], [-.28, 0], [0, .28], [0, -.28]], bate = (x, y, z) => { for (const [a, b] of CORPO) { const q = parede(x + a, y + b, z, 1.75); if (q) return [q, x + a, y + b]; } const o = bolaPe(x, y, z); if (o) return [o, x, y]; if (rio(x, y) && piso(x, y, z) < solo(x, y) + .3) return 1; if (fundura(x, y, piso(x, y, z)) > 1.15) return 2; return null; };
-    for (let i = 0; i < n && eu.v > .02; i++) { const ja = bate(eu.x, eu.y, eu.z); let q = bate(eu.x + mx, eu.y + my, eu.z); if (ja && q && (!q.length || afasta(q[0], eu.x, eu.y, eu.x + mx, eu.y + my))) q = null; if (q) { if (q === 1) diz('O rio não dá para atravessar a pé.'); if (q === 2) diz('Água funda. Por aqui não dá.'); if (q.length) { const [tx, ty] = lado(q[0], q[1], q[2]), e = mx * tx + my * ty; mx = tx * e; my = ty * e; if (bate(eu.x + mx, eu.y + my, eu.z)) { eu.v = 0; break; } } else { eu.v = 0; break; } } eu.x += mx; eu.y += my; eu.z = piso(eu.x, eu.y, eu.z); }
+    const CORPO = [[.28, 0], [-.28, 0], [0, .28], [0, -.28]], solido = (x, y, z, fora) => { for (const [a, b] of CORPO) { const q = parede(x + a, y + b, z, 1.75, fora); if (q) return [q, x + a, y + b]; } const o = bolaPe(x, y, z, fora); return o ? [o, x, y] : null; };
+    const molhado = (x, y, z) => rio(x, y) && piso(x, y, z) < solo(x, y) + .3 ? 1 : fundura(x, y, piso(x, y, z)) > 1.15 ? 2 : null;
+    for (let i = 0; i < n && eu.v > .02; i++) {
+      const toca = new Set(), naAgua = molhado(eu.x, eu.y, eu.z); for (let h; (h = solido(eu.x, eu.y, eu.z, toca));) toca.add(h[0].o || h[0]);
+      const barra = (dx, dy) => solido(eu.x + dx, eu.y + dy, eu.z, saindoDe(toca, eu.x, eu.y, eu.x + dx, eu.y + dy)) || (naAgua ? null : molhado(eu.x + dx, eu.y + dy, eu.z));
+      let q = barra(mx, my);
+      if (q && toca.size && !OITO.some(([a, b]) => !barra(a, b))) q = OITO.some(([a, b]) => !solido(eu.x + a, eu.y + b, eu.z, toca)) ? solido(eu.x + mx, eu.y + my, eu.z, toca) : null;      // preso entre dois: sai deles
+      if (q) {
+        if (q === 1) diz('O rio não dá para atravessar a pé.'); if (q === 2) diz('Água funda. Por aqui não dá.'); if (!q.length) { eu.v = 0; break; }
+        const [tx, ty] = lado(q[0], q[1], q[2]); let e = mx * tx + my * ty;
+        if (q[0].o && Math.abs(e) < .7 * d) e = (e < 0 ? -.7 : .7) * d;      // de frente num poste: contorna por um lado
+        mx = tx * e; my = ty * e; if (barra(mx, my)) { if (q[0].o && !barra(-mx, -my)) { mx = -mx; my = -my; } else { eu.v = 0; break; } }
+      }
+      eu.x += mx; eu.y += my; eu.z = piso(eu.x, eu.y, eu.z);
+    }
     eu.zv += (eu.z - eu.zv) * (1 - Math.exp(-dt * 16)); if (Math.abs(eu.z - eu.zv) > 1.5) eu.zv = eu.z;
     // passada: a perna de apoio acompanha o chão, então a fase anda com a distância
     const c = Math.min(1, eu.v / 6), am = Math.min(1, eu.v / 1.6) * (.52 + .42 * c); eu.fase += eu.v * dt * (2.9 - 1.15 * c); P.forEach(([a, b], i) => { const t = eu.fase + i * Math.PI; a.rotation.z = Math.sin(t) * am + .12 * c; b.rotation.z = -(.06 + Math.max(0, Math.cos(t)) * (.75 + .9 * c)) * Math.min(1, eu.v / 1.2); }); A.forEach(([a, b], i) => { a.rotation.z = Math.sin(eu.fase + i * Math.PI + Math.PI) * am * .85; a.rotation.x = (i ? 1 : -1) * -.07; b.rotation.z = .16 + 1.25 * c; });
@@ -267,9 +287,10 @@ export function criaChao(C) {
     if (freioGente < 1e8 && Math.abs(c.v) > .1) { const lim = freioGente <= .2 ? 0 : Math.sqrt(2 * 11 * (freioGente - .2)); if (Math.abs(c.v) > lim) { c.v = Math.sign(c.v) * Math.max(lim, Math.abs(c.v) - 40 * dt); freia = true; if (lim < 1) diz('Pessoa na frente: o carro parou.', 1); } }
     const lim = Math.min(.58, Math.atan(2.6 * 8.5 / Math.max(1, c.v * c.v))); c.vol += (vir * lim - c.vol) * (1 - Math.exp(-dt * (vir ? 7 : 10))); const n = Math.ceil(Math.abs(c.v) * dt / .22) || 1, d = c.v * dt / n, dr = d * Math.tan(c.vol) / 2.6; let bateu = null;
     for (let i = 0; i < n && Math.abs(c.v) > .01; i++) {
-      const ja = cantos(c.x, c.y, c.rumo, c.z), r = c.rumo + dr, mx = -Math.sin(r) * d, my = Math.cos(r) * d, X = c.x + mx, Y = c.y + my; let q = cantos(X, Y, r, c.z);
-      if (ja && q && afasta(q.q, c.x, c.y, X, Y)) q = null;      // já encostado: só sai
-      if (q) { bateu = q; const [tx, ty] = lado(q.q, q.X, q.Y), ux = mx / Math.abs(d), uy = my / Math.abs(d), co = ux * tx + uy * ty, e = Math.abs(co) > .55 ? co : 0, alvo = Math.atan2(-tx * Math.sign(co || 1) * Math.sign(d), ty * Math.sign(co || 1) * Math.sign(d)), r2 = c.rumo + clamp(giro(alvo - c.rumo), -.05, .05), px = tx * e * Math.abs(d), py = ty * e * Math.abs(d); if (e && !cantos(c.x + px, c.y + py, r2, c.z)) { c.x += px; c.y += py; c.rumo = r2; c.v *= 1 - (1 - Math.abs(co)) * .5 - .012; } else { if (Math.abs(c.v) > 3) c.mer -= clamp(c.v * .008, -.1, .1); c.v = Math.abs(c.v) > 2 ? -c.v * .16 : 0; break; } }
+      const toca = new Set(); for (let h; (h = cantos(c.x, c.y, c.rumo, c.z, undefined, toca));) toca.add(h.q.o || h.q);
+      const barra = (X, Y, r) => cantos(X, Y, r, c.z, undefined, saindoDe(toca, c.x, c.y, X, Y)), r = c.rumo + dr, mx = -Math.sin(r) * d, my = Math.cos(r) * d, X = c.x + mx, Y = c.y + my; let q = barra(X, Y, r);
+      if (q && toca.size && [.12, -.12].every(p => barra(c.x - Math.sin(c.rumo) * p, c.y + Math.cos(c.rumo) * p, c.rumo))) q = cantos(X, Y, r, c.z, undefined, toca);      // preso entre dois: sai deles
+      if (q) { bateu = q; const [tx, ty] = lado(q.q, q.X, q.Y), ux = mx / Math.abs(d), uy = my / Math.abs(d), co = ux * tx + uy * ty, e = Math.abs(co) > .55 ? co : 0, alvo = Math.atan2(-tx * Math.sign(co || 1) * Math.sign(d), ty * Math.sign(co || 1) * Math.sign(d)), r2 = c.rumo + clamp(giro(alvo - c.rumo), -.05, .05), px = tx * e * Math.abs(d), py = ty * e * Math.abs(d); if (e && !barra(c.x + px, c.y + py, r2)) { c.x += px; c.y += py; c.rumo = r2; c.v *= 1 - (1 - Math.abs(co)) * .5 - .012; } else { if (Math.abs(c.v) > 3) c.mer -= clamp(c.v * .008, -.1, .1); c.v = Math.abs(c.v) > 2 ? -c.v * .16 : 0; break; } }
       else { const pz = piso(X, Y, c.z), fx = X - Math.sin(r) * 2 * Math.sign(d), fy = Y + Math.cos(r) * 2 * Math.sign(d), pf = piso(fx, fy, c.z); if (rio(fx, fy) && pf < solo(fx, fy) + .3 && !(rio(c.x, c.y) && c.z < solo(c.x, c.y) + .3)) { c.v = 0; diz('Tem rio na frente.'); break; } if (fundura(fx, fy, pf) > .55 && fundura(fx, fy, pf) > fundo - .02) { c.v = 0; diz('Água funda. O carro não passa.'); break; } c.x = X; c.y = Y; c.rumo = r; c.z = pz; }
     }
     if (fundo > .15 && Math.abs(c.v) > 1) diz('Rua alagada: devagar.', 1);
