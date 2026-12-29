@@ -112,7 +112,7 @@ export function criaChao(C) {
   /** o bloco da malha vem do que o navegador já guardou; onde não há bloco, fica vazio */
   let lista = null; const blocosQueHa = () => lista ||= fetch('dados/malha/indice.json', { cache: 'force-cache' }).then(r => r.json()).then(j => new Set(j.blocos)).catch(e => { lista = null; throw e; });
   async function baixaRuas(i, j) { const k = i + '_' + j, l = []; if (blocos.has(k)) return; blocos.set(k, l); try { if (!(await blocosQueHa()).has(k)) return; const r = await fetch(`dados/malha/${k}.json`, { cache: 'force-cache' }); if (!r.ok) return; for (const [t, w, p, mao, , ...c] of (await r.json()).v) for (let n = 0; n + 3 < c.length; n += 2) l.push([i * 400 + c[n] / 10, j * 400 + c[n + 1] / 10, i * 400 + c[n + 2] / 10, j * 400 + c[n + 3] / 10, w / 20, t, p, mao]); colhido[2] = 0; } catch { blocos.delete(k); } }
-  const baixaEmVolta = (x, y) => Promise.all([-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => baixaRuas(Math.floor(x / 400) + a, Math.floor(y / 400) + b))));
+  const baixaEmVolta = (x, y, n = 1) => Promise.all(Array.from({ length: (2 * n + 1) ** 2 }, (_, i) => baixaRuas(Math.floor(x / 400) + i % (2 * n + 1) - n, Math.floor(y / 400) + Math.floor(i / (2 * n + 1)) - n)));
   const noTrecho = (s, x, y) => { const u = s[2] - s[0], v = s[3] - s[1], t = clamp(((x - s[0]) * u + (y - s[1]) * v) / (u * u + v * v || 1), 0, 1); return [s[0] + u * t, s[1] + v * t]; };
   /** 1 no asfalto, menos em chão batido, calçada e grama */
   const aderencia = (x, y) => { let m = .42; for (const s of ruasPerto) { if (s[5] === 8) continue; const [a, b] = noTrecho(s, x, y); if (Math.hypot(a - x, b - y) < s[4] + .4) m = Math.max(m, s[6] ? .7 : 1); } return m; };
@@ -159,11 +159,12 @@ export function criaChao(C) {
   function lado(q, x, y) { if (q.t) return q.t; let m = 1e9, o = [1, 0]; for (let i = 0; i < q.r.length; i++) { const a = q.r[i], b = q.r[(i + 1) % q.r.length], s = [a[0], a[1], b[0], b[1]], [px, py] = noTrecho(s, x, y), d = Math.hypot(px - x, py - y), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < m && l > .05) { m = d; o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; } } return o; }
 
   async function abre() {
-    const agua = molha(drone.x, drone.y); await baixaEmVolta(drone.x, drone.y); if (C.enchente?.nivel > 0) await agua; const r = acheRua(drone.x, drone.y); if (!r) { if (C.enchente?.nivel > 0) C.avisa('Tudo alagado por aqui. Voe até uma rua seca.'); return false; }
+    const agua = molha(drone.x, drone.y); await baixaEmVolta(drone.x, drone.y); if (C.enchente?.nivel > 0) await agua; let r = acheRua(drone.x, drone.y); if (!(C.enchente?.nivel > 0) && (!r || Math.hypot(r.x - drone.x, r.y - drone.y) > 400)) { await baixaEmVolta(drone.x, drone.y, 5); r = acheRua(drone.x, drone.y) || r; }      // longe de tudo: procura em mais blocos antes de medir
+    if (!r) { if (C.enchente?.nivel > 0) C.avisa('Tudo alagado por aqui. Voe até uma rua seca.'); return false; }
     desce = { t: 0, p: cam.position.clone(), q: cam.quaternion.clone() }; C.modo = 'chao'; corpo.add('chao'); perto0 = cam.near; cam.near = .4; cam.updateProjectionMatrix();
     const longe = !meu || Math.hypot(meu.x - r.x, meu.y - r.y) > 60 || fundura(meu.x, meu.y, meu.z) > .55; if (longe) { meu = novoCarro(r.x, r.y, r.z, r.rumo); }
     Object.assign(eu, { x: r.xp, y: r.yp, z: solo(r.xp, r.yp), v: 0, rumo: r.rumo }); eu.zv = eu.z; olha.r = r.rumo; olha.t = -.16; dirige = false; corpo.remove('dirige'); boneco.visible = true; colhe(eu.x, eu.y);
-    const longeRua = Math.round(Math.hypot(r.x - drone.x, r.y - drone.y)); diz((longeRua > 80 ? `A rua mais próxima fica a ${longeRua} m. ` : '') + (TOQUE ? 'Alavanca esquerda anda, a direita olha. Chegue perto do carro para entrar.' : 'WASD anda, Shift corre, arrastar olha em volta. Perto do carro, E entra.'), 6); return true;
+    const longeRua = Math.round(Math.hypot(r.x - drone.x, r.y - drone.y)); diz((longeRua > 80 ? `A rua ${C.enchente?.nivel > 0 ? 'seca ' : ''}mais próxima fica a ${longeRua} m. ` : '') + (TOQUE ? 'Alavanca esquerda anda, a direita olha. Chegue perto do carro para entrar.' : 'WASD anda, Shift corre, arrastar olha em volta. Perto do carro, E entra.'), 6); return true;
   }
   let perto0 = 1;
   /** saiu do modo por qualquer caminho: devolve a câmera e os botões do voo; os carros ficam na rua */
