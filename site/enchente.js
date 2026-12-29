@@ -33,14 +33,14 @@ function figuras(g) {
 }
 
 export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [] }) {
-  let espera = 0, sup, meio, bacia, passo8, passa, longe, fundo, cheia, estado, malha, baixada, dados, carga, nivel = 0, alvo = 0, veloc = 0, pressa = 1, parado = true, pausa = false, ritmo = 1, curva = null, hora = 0, porHora = 0;
+  let espera = 0, sup, meio, bacia, passo8, falta8, passa, longe, fundo, cheia, estado, malha, baixada, dados, carga, nivel = 0, alvo = 0, veloc = 0, pressa = 1, parado = true, pausa = false, ritmo = 1, curva = null, hora = 0, porHora = 0;
   const supEm = (x, y) => { const a = Math.min(129.9999, Math.max(0, (x + R) / 80)), b = Math.min(129.9999, Math.max(0, (y + R) / 80)), i = a | 0, j = b | 0, f = a - i, g = b - j, k = j * G + i; return (sup[k] * (1 - f) + sup[k + 1] * f) * (1 - g) + (sup[k + G] * (1 - f) + sup[k + G + 1] * f) * g; };
   const textura = (d, w, h, f, t, filtro) => { const x = new THREE.DataTexture(d, w, h, f, t); x.minFilter = x.magFilter = filtro; x.needsUpdate = true; return x; }, metade = THREE.DataUtils.toHalfFloat, inteiro = THREE.DataUtils.fromHalfFloat;
   /** para onde o rio corre em (x, y): o perfil desce nesse sentido; devolve [x, z] da cena, menor que 1 onde quase não há queda */
   const corre = (x, y) => { const a = supEm(x - 160, y) - supEm(x + 160, y), b = supEm(x, y - 160) - supEm(x, y + 160), l = Math.hypot(a, b), k = Math.min(1, l / .06) / (l || 1); return [a * k, -b * k]; };
   function monta(b) {
     const dois = (o, n) => { const v = new Uint16Array(n); for (let k = 0; k < n; k++) v[k] = b[o + k] << 8 | b[o + n + k]; return v; }, C = G * G, Q = N * N; let o = 2 * C + Q;
-    sup = Float32Array.from(dois(0, C), v => v / 100 - 50); bacia = dois(o, Q); passo8 = b.slice(o + 2 * Q, o + 3 * Q); o += 3 * Q; const nb = (b.length - o) / 4; passa = Float32Array.from(dois(o, nb), v => v / 100); longe = Float32Array.from(dois(o + 2 * nb, nb));
+    sup = Float32Array.from(dois(0, C), v => v / 100 - 50); bacia = dois(o, Q); passo8 = b.slice(o + 2 * Q, o + 3 * Q); falta8 = b.slice(o + 3 * Q, o + 4 * Q); o += 4 * Q; const nb = (b.length - o) / 4; passa = Float32Array.from(dois(o, nb), v => v / 100); longe = Float32Array.from(dois(o + 2 * nb, nb));
     fundo = new Float32Array(nb).fill(99); cheia = new Float32Array(nb); estado = new Float32Array(nb * 2); meio = new Uint16Array(Q * 2); const menor = new Float32Array(130 * 130).fill(99);
     for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
       const e = b[2 * C + k], n = bacia[k], d = Z[k] / 50 + zBase - supEm(i * 8 - R, j * 8 - R), h = n ? passa[n - 1] : e === 255 ? TETO : Math.min(TETO, d + e * .05); if (n) fundo[n - 1] = Math.min(fundo[n - 1], d);
@@ -50,27 +50,32 @@ export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [
     uEnchente.uSobe.value = textura(meio, N, N, THREE.RGFormat, THREE.HalfFloatType, THREE.LinearFilter); uEnchente.uPerfil.value = textura(Uint16Array.from(sup, metade), G, G, THREE.RedFormat, THREE.HalfFloatType, THREE.LinearFilter);
     uEnchente.uBacia.value = textura(estado, nb, 1, THREE.RGFormat, THREE.FloatType, THREE.NearestFilter);
     // superfície de 80 em 80 m, só nos quadros que algum dia alagam
-    const max = dados.maximo + .1, pos = new Float32Array(C * 3), flu = new Float32Array(C * 2), v = []; for (let j = 0, k = 0; j < G; j++) for (let i = 0; i < G; i++, k++) { const x = i * 80 - R, y = j * 80 - R; pos[k * 3] = x; pos[k * 3 + 1] = sup[k]; pos[k * 3 + 2] = -y; [flu[k * 2], flu[k * 2 + 1]] = corre(x, y); }
-    for (let j = 0; j < 130; j++) for (let i = 0; i < 130; i++) if (menor[j * 130 + i] < max) { const a = j * G + i; v.push(a, a + 1, a + G + 1, a, a + G + 1, a + G); }
-    malha = poeMalha(pos, flu, v);
+    const max = dados.maximo + .1, pos = [], flu = [], fal = [], v = [], cova = new Set();
+    for (let k = 0; k < Q; k++) if (falta8[k]) { const i = k % N, j = k / N | 0; for (const a of [(i - 1) / 10 | 0, i / 10 | 0]) for (const c of [(j - 1) / 10 | 0, j / 10 | 0]) cova.add(c * 130 + a); }      // onde o relevo está afundado, a malha é de 8 em 8 m
+    for (let j = 0, k = 0; j < G; j++) for (let i = 0; i < G; i++, k++) { const x = i * 80 - R, y = j * 80 - R; pos.push(x, sup[k], -y); flu.push(...corre(x, y)); fal.push(0, 0); }
+    for (let j = 0; j < 130; j++) for (let i = 0; i < 130; i++) if (menor[j * 130 + i] < max) {
+      if (cova.has(j * 130 + i)) { const o = pos.length / 3; for (let b = 0; b < 11; b++) for (let a = 0; a < 11; a++) { const k = (j * 10 + b) * N + i * 10 + a, x = (i * 10 + a) * 8 - R, y = (j * 10 + b) * 8 - R, f = falta8[k] * .05; pos.push(x, supEm(x, y), -y); flu.push(...corre(x, y)); fal.push(f, f + Z[k] / 50 + zBase - supEm(x, y)); if (a < 10 && b < 10) { const q = o + b * 11 + a; v.push(q, q + 1, q + 12, q, q + 12, q + 11); } } continue; }
+      const a = j * G + i; v.push(a, a + 1, a + G + 1, a, a + G + 1, a + G); }
+    malha = poeMalha(new Float32Array(pos), new Float32Array(flu), v, null, new Float32Array(fal));
     // as bacias têm a própria superfície, de 8 em 8 m: um lençol raso que corre pelo chão a partir da passagem e depois sobe por igual até o nível do rio
     const P = [], F = [], B = [], V = [], no = new Map(), ponto = (n, k, w) => { const c = n * Q + k; let q = no.get(c); if (q === undefined) { q = P.length / 3; no.set(c, q); const i = k % N, j = k / N | 0, x = i * 8 - R, y = j * 8 - R; P.push(x, supEm(x, y), -y); F.push(...corre(x, y)); B.push(n, Math.min(TETO, Z[k] / 50 + zBase - supEm(x, y)), w); } else B[q * 3 + 2] = Math.min(B[q * 3 + 2], w); return q; };
     for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const k = j * N + i, c = [k, k + 1, k + N + 1, k + N], ns = c.map(q => bacia[q]); if (!(ns[0] | ns[1] | ns[2] | ns[3])) continue;
       for (const n of new Set(ns)) { if (!n) continue; let w = 1e9; c.forEach((q, a) => { if (ns[a] === n) w = Math.min(w, passo8[q] / 255 * longe[n - 1]); }); const [a, e, f, g] = c.map((q, a) => ponto(n - 1, q, ns[a] === n ? passo8[q] / 255 * longe[n - 1] : w + 8)); V.push(a, e, f, a, f, g); } }
     baixada = poeMalha(new Float32Array(P), new Float32Array(F), V, new Float32Array(B));
   }
-  function poeMalha(pos, flu, v, bac) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aFlu', new THREE.BufferAttribute(flu, 2)); if (bac) g.setAttribute('aBac', new THREE.BufferAttribute(bac, 3)); g.setIndex(v);
+  function poeMalha(pos, flu, v, bac, fal) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aFlu', new THREE.BufferAttribute(flu, 2)); if (bac) g.setAttribute('aBac', new THREE.BufferAttribute(bac, 3)); else g.setAttribute('aFalta', new THREE.BufferAttribute(fal, 2)); g.setIndex(v);
     const m = remendo(new THREE.MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), bac ? 'enchente-bacia' : 'enchente', uEnchente, {
-      vCab: `uniform float uCheia; attribute vec2 aFlu; varying vec2 vFlu;${bac ? ' attribute vec3 aBac; varying vec2 vBac; uniform highp sampler2D uBacia;' : ''}`,
+      vCab: `uniform float uCheia; attribute vec2 aFlu; varying vec2 vFlu;${bac ? ' attribute vec3 aBac; varying vec2 vBac; uniform highp sampler2D uBacia;' : ' attribute vec2 aFalta; varying float vBaixo;'}`,
+      // vBaixo: no relevo afundado a água chega rente ao chão desenhado e alcança o nível do rio 2,5 m depois
       // de longe o chão é desenhado com menos pontos: a água ganha até 1,5 m para ele não furar a superfície
-      vPos: `vFlu = aFlu; ${bac ? 'vec2 sB = texelFetch(uBacia, ivec2(aBac.x + .5, 0), 0).rg; float hB = max(sB.r, min(aBac.y + .3, uCheia)); vBac = vec2(hB - aBac.y, sB.g - aBac.z); transformed.y += hB;' : 'transformed.y += uCheia;'} transformed.y += 1.5 * smoothstep(900., 2600., distance(transformed, cameraPosition));`,
-      fCab: `uniform float uCheia, uAnda; uniform highp sampler2D uSobe; varying vec2 vFlu; float gBeira;${bac ? ' varying vec2 vBac;' : ''}`,
-      // gBeira: metros até a beira da água
-      fCor: `vec2 tS = texture2D(uSobe, (vec2(vWP.x, -vWP.z) + ${R + 4}.) / ${N * 8}.).rg; float fundo = ${bac ? 'vBac.x' : 'uCheia - tS.g'}, pxM = length(fwidth(vWP.xz)); gBeira = fundo / max(fwidth(fundo) / max(pxM, 1e-4), .004); ${bac ? 'gBeira = min(gBeira, vBac.y);' : ''}
+      vPos: `vFlu = aFlu; ${bac ? 'vec2 sB = texelFetch(uBacia, ivec2(aBac.x + .5, 0), 0).rg; float hB = max(sB.r, min(aBac.y + .3, uCheia)); vBac = vec2(hB - aBac.y, sB.g - aBac.z); transformed.y += hB;' : 'vBaixo = aFalta.x * (1. - smoothstep(0., 2.5, uCheia - aFalta.y)); transformed.y += uCheia - vBaixo;'} transformed.y += 1.5 * smoothstep(900., 2600., distance(transformed, cameraPosition));`,
+      fCab: `uniform float uCheia, uAnda; uniform highp sampler2D uSobe; varying vec2 vFlu; float gBeira;${bac ? ' varying vec2 vBac;' : ' varying float vBaixo;'}`,
+      // gBeira: metros até a beira da água. raso: onde o ponto espera além do próprio chão (relevo afundado, baixada), a beira se mede pela espera, para não acabar em degrau
+      fCor: `vec2 tS = texture2D(uSobe, (vec2(vWP.x, -vWP.z) + ${R + 4}.) / ${N * 8}.).rg; float fundo = ${bac ? 'vBac.x' : 'uCheia - vBaixo - tS.g'}, pxM = length(fwidth(vWP.xz)), raso = ${bac ? 'fundo' : 'min(fundo, tS.r > tS.g + .1 ? uCheia - tS.r : fundo)'}; gBeira = raso / max(fwidth(raso) / max(pxM, 1e-4), .004); ${bac ? 'gBeira = min(gBeira, vBac.y);' : ''}
         if (fundo < .4) fundo -= .05 * ru2(vWP.xz * .4) * (1. - 2.5 * fundo);      // desfaz a reta da grade na beira
         vec2 borda = abs(vWP.xz); float ate = ${R}. - max(borda.x, borda.y) + 140. * (ru2(vWP.xz * .009) - .5);      // some aos poucos antes da borda do mapa, em vez de acabar em linha reta
-        if (fundo <= 0. || ${bac ? 'vBac.y <= 0. || tS.r < uCheia' : 'tS.r >= uCheia'}) discard; diffuseColor.a = smoothstep(0., .22, fundo) * (mix(.86, .97, smoothstep(.2, 1.6, fundo)) + .03 * smoothstep(1.2, 3., fundo)) * smoothstep(70., 320., ate)${bac ? ' * smoothstep(0., 5., vBac.y)' : ''};`,
+        if (fundo <= 0. || ${bac ? 'vBac.y <= 0. || tS.r < uCheia' : 'tS.r >= uCheia'}) discard; diffuseColor.a = smoothstep(0., .22, min(fundo, raso)) * (mix(.86, .97, smoothstep(.2, 1.6, fundo)) + .03 * smoothstep(1.2, 3., fundo)) * smoothstep(70., 320., ate)${bac ? ' * smoothstep(0., 5., vBac.y)' : ''};`,
       fLuz: `
         vec3 V = cameraPosition - vWP; float dCam = length(V); V /= dCam; float am = .04 * exp(-dCam / 420.) + .003 * exp(-dCam / 2500.);${LONGE < 1500 ? ` am *= 1. - smoothstep(${LONGE * .6}., ${LONGE}., dCam);` : ''}
         vec2 p = vWP.xz; float e = .35;
@@ -105,7 +110,7 @@ export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [
   }
   return {
     /** devolve a memória (só com o rio normal); o próximo `carrega` traz tudo de volta */
-    solta() { if (nivel || !malha) return; for (const o of [malha, baixada]) { cena.remove(o); o.geometry.dispose(); o.material.dispose(); } for (const k of ['uSobe', 'uPerfil', 'uBacia']) { uEnchente[k].value.dispose(); uEnchente[k].value = null; } malha = baixada = sup = meio = bacia = passo8 = cheia = estado = carga = null; alvo = 0; parado = true; },
+    solta() { if (nivel || !malha) return; for (const o of [malha, baixada]) { cena.remove(o); o.geometry.dispose(); o.material.dispose(); } for (const k of ['uSobe', 'uPerfil', 'uBacia']) { uEnchente[k].value.dispose(); uEnchente[k].value = null; } malha = baixada = sup = meio = bacia = passo8 = falta8 = cheia = estado = carga = null; alvo = 0; parado = true; },
     carrega: () => carga ||= Promise.all([binario('enchente.bin'), baixa('dados/enchentes.json').then(b => b.text())]).then(([b, j]) => { dados = JSON.parse(j); monta(b); return dados; }).catch(e => { carga = null; throw e; }),
     /** leva a água até o nível h da régua (0 = rio normal). Sem `seg`, no passo de quem assiste, em 1x: com `real` ([hora, nível, ...] lidos na ANA) segue a subida daquele ano, de 7 m ao pico, em 45 a 60 s (85 s se durou dias);
         sem ela, sobe por igual em uns 50 s e desce na metade. Com `seg`, em tantos segundos; 0 = na hora */
@@ -129,7 +134,7 @@ export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [
     /** altura da água em (x, y), ou -Infinity no seco */
     agua(x, y) {
       if (!nivel) return -Infinity; const a = Math.min(1299.999, Math.max(0, (x + R) / 8)), b = Math.min(1299.999, Math.max(0, (y + R) / 8)), i = a | 0, j = b | 0, f = a - i, g = b - j, k = j * N + i, mede = c => (inteiro(meio[2 * k + c]) * (1 - f) + inteiro(meio[2 * k + 2 + c]) * f) * (1 - g) + (inteiro(meio[2 * (k + N) + c]) * (1 - f) + inteiro(meio[2 * (k + N) + 2 + c]) * f) * g;
-      if (mede(0) < nivel) return supEm(x, y) + nivel; let h = -Infinity; const d = mede(1);
+      if (mede(0) < nivel) { const af = falta8[k] || falta8[k + 1] || falta8[k + N] || falta8[k + N + 1] ? ((falta8[k] * (1 - f) + falta8[k + 1] * f) * (1 - g) + (falta8[k + N] * (1 - f) + falta8[k + N + 1] * f) * g) * .05 : 0, s = Math.min(1, Math.max(0, (nivel - mede(1) - af) / 2.5)); return supEm(x, y) + nivel - af * (1 - s * s * (3 - 2 * s)); } let h = -Infinity; const d = mede(1);
       for (const q of [k, k + 1, k + N, k + N + 1]) { const n = bacia[q] - 1; if (n < 0 || estado[2 * n + 1] <= passo8[q] / 255 * longe[n]) continue; const s = Math.max(estado[2 * n], Math.min(d + .3, nivel)); if (s > d) h = Math.max(h, supEm(x, y) + s); }
       return h;
     },

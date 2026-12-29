@@ -7,6 +7,8 @@
            É calibração nossa, estimada comparando o relevo com cotas de inundação publicadas; NÃO é o zero oficial da régua e não se mostra na tela
   ligação  de cada ponto até o rio, o caminho que obriga o menor nível (reconstrução morfológica): buraco sem ligação só alaga quando a água passa a borda.
            Nos ribeirões do OpenStreetMap a travessia de aterro de rua (bueiro) fica aberta: passa a cota do leito dos dois lados
+  afundado na margem sul do Jardim América o terreno de 2012 traz nível de rio dentro de ruas e quadras. Só ali (`AFUNDADO`), quem decide a partir de que nível alaga é a altura das ruas
+           na superfície do mesmo levantamento (`falta`). O chão desenhado continua o do relevo.bin: ali o navegador rebaixa a água na chegada, para a fundura ser a de verdade, e a leva ao nível do rio nos 2,5 m seguintes
 Simplificações: a mesma forma de linha d'água em todos os níveis, sem velocidade, sem tempo, sem chuva local e sem rede de drenagem."""
 import gzip, json, sys
 from datetime import datetime
@@ -41,6 +43,26 @@ def rio():
     g = np.arange(-R, R + 1, P); X, Y = np.meshgrid(g, g); m = np.asarray(Image.open(AQUI / "site" / "fotos22" / "agua.webp").convert("L").resize((R // 2, R // 2), Image.BOX)).astype(float) / 255
     L, _ = label(map_coordinates(m, [(R - Y) / 4 - .5, (X + R) / 4 - .5], order=1, mode="nearest") > .6, np.ones((3, 3))); t = np.bincount(L.ravel()); t[0] = 0; return t[L] * 64 > 3e4     # os dois trechos grandes; lagoa não é rio
 
+AFUNDADO = (690, 2640, -430, 40)      # x e y da margem sul do Jardim América; fora desta caixa nada muda
+
+def falta(d, rio):
+    """quantos metros o relevo está abaixo da rua de verdade, na caixa AFUNDADO: superfície menos terreno de 2012 nos pontos de rua lisos (sem copa, telhado nem carro), mediana em 30 m,
+    interpolada entre eles; só onde a maior parte da rua em volta (60 m) está afundada e o terreno fica abaixo de 9,5 m na régua, a menos de 90 m dessa rua, e some no barranco, de 32 a 8 m do rio"""
+    from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+    from scipy.spatial import cKDTree
+    M, S = (np.load(FONTE / "sc" / f"{n}-2012.npy", mmap_mode="r") for n in ("MDT", "MDS")); a0, a1, b0, b1 = AFUNDADO; q = []
+    for nome, linhas in json.loads((D / "ruas.json").read_text(encoding="utf8")):
+        if "Ponte" in nome or "Elevado" in nome: continue
+        for l in linhas:
+            p = np.array(l, float).reshape(-1, 2); u = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; w = np.arange(0, u[-1] + 1, 4)
+            for x, y in zip(np.interp(w, u, p[:, 0]), np.interp(w, u, p[:, 1])):
+                if not (a0 - 60 < x < a1 + 60 and b0 - 60 < y < b1) or rio[round((y + R) / P), round((x + R) / P)]: continue
+                i, j = int((R - y) / 2), int((x + R) / 2); v = np.sort(np.asarray(S[i - 2:i + 3, j - 2:j + 3]).ravel())
+                if v[15] - v[3] < .8: q.append((x, y, v[6] - M[i, j]))      # rua lisa: metade do meio da janela de 10 m quase plana
+    q = np.array(q); pt = q[:, :2]; viz = cKDTree(pt).query_ball_point(pt, 30); k = np.array([len(v) >= 5 for v in viz]); e = np.array([np.median(q[v, 2]) for v in viz])[k]; pt = pt[k]; viz = cKDTree(pt).query_ball_point(pt, 60); e = np.where([e[n] > .4 and len(v) >= 12 and (e[v] > .7).mean() >= .5 for n, v in enumerate(viz)], e, 0)      # rua sozinha com beiral ou caminhão não conta
+    g = np.arange(-R, R + 1, P); X, Y = np.meshgrid(g, g); c = (X >= a0) & (X <= a1) & (Y >= b0) & (Y <= b1); xy = np.c_[X[c], Y[c]]; f = LinearNDInterpolator(pt, e)(xy); f = np.where(np.isnan(f), NearestNDInterpolator(pt, e)(xy), f)
+    f = f * np.clip((90 - cKDTree(pt[e > .7]).query(xy)[0]) / 40, 0, 1); o = np.zeros((N, N)); o[c] = f; b = np.clip((edt(~rio) * P - 8) / 24, 0, 1); o = gaussian_filter(o, 1) * b * b * (3 - 2 * b); o *= np.clip((9.5 - d) / .5, 0, 1); o[~c | (o < .15)] = 0; return o
+
 def liga(d, rio):
     """nível mínimo da régua que leva água do rio a cada ponto; d = chão menos o perfil"""
     from skimage.morphology import reconstruction
@@ -74,12 +96,13 @@ def bacias(d, t):
 
 def grava():
     """enchente.bin (gzip): perfil de 80 em 80 m (131 x 131, cm + 5000, uint16); na grade do relevo, quanto o ponto espera além da própria altura (uint8, 5 cm, 255 = nunca),
-    o número da bacia (uint16) e a distância até a passagem (uint8); por bacia, o nível que abre (cm, uint16) e o comprimento (m, uint16). uint16 = todos os bytes altos, depois os baixos.
+    o número da bacia (uint16) a distância até a passagem (uint8) e quanto o chão desenhado está afundado (uint8, 5 cm); por bacia, o nível que abre (cm, uint16) e o comprimento (m, uint16). uint16 = todos os bytes altos, depois os baixos.
     O navegador soma: alaga em chão - perfil + espera. Quase tudo é zero, por isso o arquivo é pequeno"""
     s = np.round(campo(json.loads((AQUI / "_scripts" / "enchente_perfil.json").read_text(encoding="utf8"))["pontos"])[::10, ::10] * 100 + 5000).astype(np.uint16)
-    d = relevo() - aumenta(s / 100. - 50); t = liga(d, rio()); e = np.clip(np.round((t - d) / .05), 0, 254); e[e < 2] = 0; e[d > MAIOR] = 0; e[(t > MAIOR) & (d <= MAIOR)] = 255
-    I, W, passa, longe = bacias(d, t); e[I > 0] = 0; dois = lambda v: (np.asarray(v, np.uint16) >> 8).astype(np.uint8).tobytes() + (np.asarray(v, np.uint16) & 255).astype(np.uint8).tobytes()
-    b = gzip.compress(dois(s) + e.astype(np.uint8).tobytes() + dois(I) + W.tobytes() + dois(np.round(passa * 100)) + dois(np.round(longe)), 9, mtime=0); (D / "enchente.bin").write_bytes(b)
+    r = rio(); d = relevo() - aumenta(s / 100. - 50); f = np.round(falta(d, r) / .05); alto = d + f * .05; t = liga(alto, r); e = np.clip(np.round((t - d) / .05), 0, 254); e[e < 2] = 0; e[d > MAIOR] = 0; e[(t > MAIOR) & (d <= MAIOR)] = 255
+    I, W, passa, longe = bacias(alto, t); I[f > 0] = 0; W[f > 0] = 0;      # no afundado quem enche aos poucos é a superfície, que começa no chão desenhado
+    e[I > 0] = 0; dois = lambda v: (np.asarray(v, np.uint16) >> 8).astype(np.uint8).tobytes() + (np.asarray(v, np.uint16) & 255).astype(np.uint8).tobytes()
+    b = gzip.compress(dois(s) + e.astype(np.uint8).tobytes() + dois(I) + W.tobytes() + f.astype(np.uint8).tobytes() + dois(np.round(passa * 100)) + dois(np.round(longe)), 9, mtime=0); (D / "enchente.bin").write_bytes(b)
     print("enchente.bin", len(b) // 1024, "KB;", len(passa), "bacias, a mais comprida", round(longe.max()), "m; sobram", round(((t - d > .05) & (t < 14.2) & (I == 0)).sum() * 64 / 1e4, 1), "ha de poças miúdas"); return d, t
 
 def curvas(arq):
