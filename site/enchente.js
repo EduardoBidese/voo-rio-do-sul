@@ -3,7 +3,7 @@
 // Tudo vem de dados/enchente.bin (_scripts/enchente.py) e dados/enchentes.json, carregados só quando o painel abre. Fechada, não desenha nada.
 import * as THREE from './vendor/three.min.js';
 
-const R = 5200, N = 1301, G = 131, TETO = 25, SECO = 5.5;      // SECO: abaixo deste nível a água não sai do leito desenhado em lugar nenhum
+const R = 5200, N = 1301, G = 131, TETO = 25, SECO = 5.5, LONGE = matchMedia('(pointer:coarse)').matches ? 600 : 1500;      // SECO: abaixo deste nível a água não sai do leito desenhado em lugar nenhum; LONGE: até onde a água tem onda (m), menos no celular
 // Alturas em metros na régua. uCheia = nível de agora (0 = sem enchente); uSobe = nível que alaga cada ponto e chão do ponto; uPerfil = altura da água com a régua em zero;
 // uBacia = as baixadas atrás de uma barreira, uma por ponto da textura: altura da água lá dentro e até quantos metros da passagem a frente já andou; uAnda = 1 com a água em movimento
 const uEnchente = { uCheia: { value: 0 }, uAnda: { value: 0 }, uSobe: { value: null }, uPerfil: { value: null }, uBacia: { value: null } }, BACIA = 100;      // em uSobe, BACIA + número = ponto de bacia
@@ -67,19 +67,20 @@ export function criaEnchente({ cena, Z, zBase, remendo, binario, baixa, fora = [
       vPos: `vFlu = aFlu; ${bac ? 'vec2 sB = texelFetch(uBacia, ivec2(aBac.x + .5, 0), 0).rg; float hB = max(sB.r, min(aBac.y + .3, uCheia)); vBac = vec2(hB - aBac.y, sB.g - aBac.z); transformed.y += hB;' : 'transformed.y += uCheia;'} transformed.y += 1.5 * smoothstep(900., 2600., distance(transformed, cameraPosition));`,
       fCab: `uniform float uCheia, uAnda; uniform highp sampler2D uSobe; varying vec2 vFlu; float gBeira;${bac ? ' varying vec2 vBac;' : ''}`,
       // gBeira: metros até a beira da água
-      fCor: `vec2 tS = texture2D(uSobe, (vec2(vWP.x, -vWP.z) + ${R + 4}.) / ${N * 8}.).rg; float fundo = ${bac ? 'vBac.x' : 'uCheia - tS.g'} - .05 * ru2(vWP.xz * .4), pxM = length(fwidth(vWP.xz)); gBeira = fundo / max(fwidth(fundo) / max(pxM, 1e-4), .004); ${bac ? 'gBeira = min(gBeira, vBac.y);' : ''}
+      fCor: `vec2 tS = texture2D(uSobe, (vec2(vWP.x, -vWP.z) + ${R + 4}.) / ${N * 8}.).rg; float fundo = ${bac ? 'vBac.x' : 'uCheia - tS.g'}, pxM = length(fwidth(vWP.xz)); gBeira = fundo / max(fwidth(fundo) / max(pxM, 1e-4), .004); ${bac ? 'gBeira = min(gBeira, vBac.y);' : ''}
+        if (fundo < .4) fundo -= .05 * ru2(vWP.xz * .4) * (1. - 2.5 * fundo);      // desfaz a reta da grade na beira
         if (fundo <= 0. || ${bac ? 'vBac.y <= 0. || tS.r < uCheia' : 'tS.r >= uCheia'}) discard; diffuseColor.a = smoothstep(0., .22, fundo) * mix(.86, .97, smoothstep(.2, 1.6, fundo))${bac ? ' * smoothstep(0., 5., vBac.y)' : ''};`,
       fLuz: `
-        vec3 V = cameraPosition - vWP; float dCam = length(V); V /= dCam; float am = .04 * exp(-dCam / 420.) + .003 * exp(-dCam / 2500.);
+        vec3 V = cameraPosition - vWP; float dCam = length(V); V /= dCam; float am = .04 * exp(-dCam / 420.) + .003 * exp(-dCam / 2500.);${LONGE < 1500 ? ` am *= 1. - smoothstep(${LONGE * .6}., ${LONGE}., dCam);` : ''}
         vec2 p = vWP.xz; float e = .35;
         #define ONDA(q) (ru2((q) * .55 + uTempo * vec2(.35, .2)) + .5 * ru2((q) * 1.7 - uTempo * vec2(.3, .5)))
-        vec3 nA = vec3(0., 1., 0.); if (dCam < 1500.) { float o0 = ONDA(p); nA = normalize(vec3((o0 - ONDA(p + vec2(e, 0.))) * am / e * 6., 1., (o0 - ONDA(p + vec2(0., e))) * am / e * 6.)); }
+        vec3 nA = vec3(0., 1., 0.); if (dCam < ${LONGE}.) { float o0 = ONDA(p); nA = normalize(vec3((o0 - ONDA(p + vec2(e, 0.))) * am / e * 6., 1., (o0 - ONDA(p + vec2(0., e))) * am / e * 6.)); }
         vec3 Rf = reflect(-V, nA); Rf.y = abs(Rf.y); float fr = .025 + .975 * pow(1. - max(dot(V, nA), 0.), 5.);
         vec3 lama = vec3(.209, .162, .079) * (.9 + .2 * ru2(p * .021 + 3.)) * (1. - .93 * uNoite) + vec3(.004, .009, .024) * uNoite;
-        float perto = 1. - smoothstep(120., 600., dCam);      // correnteza: manchas que descem com o rio, em duas camadas que se revezam
+        float perto = 1. - smoothstep(100., 380., dCam);      // correnteza: manchas que descem com o rio, em duas camadas que se revezam
         if (perto > 0.) { float f1 = fract(uTempo * .11), f2 = fract(f1 + .5), c = mix(ru2((p - vFlu * f1 * 20.) * .16), ru2((p - vFlu * f2 * 20.) * .16 + 40.), abs(1. - 2. * f1)); lama *= 1. + perto * (.36 * (c - .5) + .2 * smoothstep(.7, .9, c)); }
         // beira que avança: uma linha estreita de espuma suja
-        float larga = max(1.5, 1.6 * length(fwidth(p))), beira = uAnda * smoothstep(0., .3 * larga, gBeira) * (1. - smoothstep(.5 * larga, larga, gBeira)) * (.35 + .65 * ru2(p * 1.1 + uTempo * .4)) * (1. - smoothstep(500., 1600., dCam));
+        float larga = max(1.5, 1.6 * pxM), beira = uAnda * smoothstep(0., .3 * larga, gBeira) * (1. - smoothstep(.5 * larga, larga, gBeira)) * (1. - smoothstep(500., 1600., dCam)); if (beira > .01) beira *= .35 + .65 * ru2(p * 1.1 + uTempo * .4);
         outgoingLight = mix(lama, pow(ceu(Rf), vec3(2.2)), clamp(fr, 0., .85)) + vec3(1., .9, .7) * pow(max(dot(Rf, SOL), 0.), 260.) * .9 * (1. - uNoite);
         outgoingLight = mix(outgoingLight, vec3(.5, .43, .31) * (1. - .93 * uNoite), .55 * beira);` });
     const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 1.5; o.visible = false; o.matrixAutoUpdate = false; cena.add(o); return o;
