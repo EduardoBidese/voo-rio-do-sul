@@ -283,7 +283,7 @@ export function criaChao(C) {
   }
   function guia(dt) {
     if (meu.manobra) { const c = meu, q = c.manobra, t = Math.min(1, q.t += dt / .9), e = t * t * (3 - 2 * t); c.x = q.x + (q.X - q.x) * e; c.y = q.y + (q.Y - q.y) * e; c.rumo = q.r + q.g * e; c.z = piso(c.x, c.y, c.z); c.v = 0; assentaCarro(c, .3); if (t >= 1) c.manobra = null; return; }
-    const c = meu, gas = Math.max(k('KeyW', 'ArrowUp'), pe.gas), fr = Math.max(k('KeyS', 'ArrowDown'), pe.freio), mao = k('Space'), vir = clamp(k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') - Math.sign(mando.gira) * Math.abs(mando.gira) ** .65, -1, 1), ad = aderencia(c.x, c.y), v0 = c.v;
+    const c = meu, gas = Math.max(k('KeyW', 'ArrowUp'), pe.gas), fr = Math.max(k('KeyS', 'ArrowDown'), pe.freio), mao = k('Space'), vir = clamp(k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') - Math.sign(mando.gira) * Math.abs(mando.gira) ** .85, -1, 1), ad = aderencia(c.x, c.y), v0 = c.v;
     const fundo = fundura(c.x, c.y, c.z), max = (23 * (ad < 1 ? ad * .75 : 1)) * (fundo > .08 ? Math.max(.12, 1 - fundo * 1.9) : 1); let a = 0, freia = false;
     if (saindo) { freia = true; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 16 * dt); if (Math.abs(c.v) < .3) return salta(); }
     else { if (gas) a = c.v < -.2 ? 13 : 7.2 * Math.max(0, 1 - c.v / max) + (c.v > max ? -5 : 0); else if (fr) a = c.v > .3 ? -13 : c.v > -5.5 ? -4.2 : 0; else a = -Math.sign(c.v) * Math.min(Math.abs(c.v) / dt, 1.7 + (1 - ad) * 5); if (c.v > max && !fr) a = Math.min(a, -6); if (mao) a = -Math.sign(c.v) * Math.min(Math.abs(c.v) / dt, 14); freia = !!(mao || fr && c.v > .3 || gas && c.v < -.2); c.v += a * dt; }
