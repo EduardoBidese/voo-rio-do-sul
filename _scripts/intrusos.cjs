@@ -2,14 +2,20 @@
 // uma (as zonas e o que é sempre ligado montam como para o visitante) e lista toda geometria da cena que cai dentro do contorno acima
 // do chão: árvore, palmeira, poste, muro, carro, placa, mesa, o que for. Ficam de fora o relevo e a própria malha dos genéricos.
 //   node _scripts/intrusos.cjs [--check] [saida.json]      --check: sai com erro se houver caso que não esteja em intrusos_aceitos.json
+//   --novos: em vez dessas, as construções dos loteamentos novos (site/novos_dados.js); novos.js é servido sem levantar as casas,
+//   para sobrar só o que é posto em volta delas (quintal, muro, carro, pátio, árvore). --parte=k/n faz só um pedaço dos pontos.
 // Precisa do Chrome com placa de vídeo e do playwright (PLAYWRIGHT=pasta do pacote, se não estiver no caminho do node).
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'C:/Users/epuhl/source/repos/ferramentas/navegador/node_modules/playwright');
 const site = path.join(__dirname, '../site'), porta = process.env.PORTA || '8967', checa = process.argv.includes('--check'), saida = process.argv.slice(2).find(a => a.endsWith('.json'));
-const pecas = JSON.parse(fs.readFileSync(path.join(__dirname, 'predios_faltam.json'), 'utf8')).p.map((p, i) => { const xs = p.c.map(q => q[0]), ys = p.c.map(q => q[1]); return { i, c: p.c, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; });
+const novos = process.argv.includes('--novos'), [parte, partes] = ((process.argv.find(a => a.startsWith('--parte=')) || '').slice(8) || '1/1').split('/').map(Number);
+const lista = novos ? JSON.parse(fs.readFileSync(path.join(site, 'novos_dados.js'), 'utf8').split('export const DADOS = ')[1].trim().replace(/;$/, '')).flatMap(g => g.p.map(([id, z0, zt, ...v]) => ({ c: v.flatMap((x, k) => k % 2 ? [] : [[x, v[k + 1]]]) })))
+  : JSON.parse(fs.readFileSync(path.join(__dirname, 'predios_faltam.json'), 'utf8')).p;
+const pecas = lista.map((p, i) => { const xs = p.c.map(q => q[0]), ys = p.c.map(q => q[1]); return { i, c: p.c, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; });
 const pontos = [];      // de onde olhar: cada peça a menos de 90 m de um ponto
 const so = (process.argv.find(a => a.startsWith('--so=')) || '').slice(5).split(',').filter(Boolean).map(Number);
 for (const p of [...pecas].filter(p => !so.length || so.includes(p.i)).sort((a, b) => a.x - b.x || a.y - b.y)) { let s = pontos.find(s => Math.hypot(s.x - p.x, s.y - p.y) < 90); if (!s) pontos.push(s = { x: p.x, y: p.y, p: [] }); s.p.push(p); }
+pontos.splice(0, pontos.length, ...pontos.filter((_, i) => Math.floor(i * partes / pontos.length) === parte - 1));
 const srv = require('child_process').spawn('python', ['-m', 'http.server', porta, '--bind', '127.0.0.1', '--directory', site], { stdio: 'ignore' });
 
 // roda na página: monta o que há em volta do ponto e varre a cena
@@ -89,15 +95,16 @@ async function olha({ x, y, p }) {
   let erro = 0;
   try {
     const pg = await (await b.newContext({ viewport: { width: 640, height: 360 } })).newPage(); pg.on('pageerror', e => console.log('ERRO', e.message.slice(0, 200)));
+    if (novos) await pg.route('**/novos.js', async rota => { const t = fs.readFileSync(path.join(site, 'novos.js'), 'utf8'), de = /const topo = grande \? galpao\(.*\);/; if (!de.test(t)) throw new Error('novos.js mudou: ajustar o --novos'); await rota.fulfill({ contentType: 'text/javascript', body: t.replace(de, 'const topo = c.zt;') }); });
     const abre = async () => { await pg.goto(`http://127.0.0.1:${porta}/`, { waitUntil: 'commit' }); await pg.waitForSelector('body.pronto', { timeout: 90000 }); await pg.evaluate(() => { voo.render.setAnimationLoop(null); voo.decola(); }); };
     await abre();
     const casos = [], faltou = [];
     for (let k = 0; k < pontos.length; k++) { const s = pontos[k], r = await pg.evaluate(olha, s); casos.push(...r.casos); if (r.faltou.length) faltou.push([Math.round(s.x), Math.round(s.y), r.faltou]); console.log(`${k + 1}/${pontos.length} (${Math.round(s.x)}, ${Math.round(s.y)}) ${s.p.length} peças, ${r.casos.length} casos ${r.faltou}`); }
     if (saida) fs.writeFileSync(saida, JSON.stringify({ casos, faltou }, null, 1));
     const f = path.join(__dirname, 'intrusos_aceitos.json'), aceitos = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : [];
-    const novos = casos.filter(c => !aceitos.some(a => Math.hypot(a.x - c.x, a.y - c.y) < 2 && a.zona === c.zona));
-    console.log('intrusos:', casos.length, '| novos:', novos.length, '| zonas que não montaram:', faltou.length);
-    for (const c of novos) console.log(`  peça ${c.peca} (${c.x}, ${c.y}) ${c.zona}: ${c.alto} m do chão, ${c.acima} m em relação ao telhado${c.raio ? `, ${c.nome}, entra ${c.entra} m, raio ${c.raio}` : ''}`);
-    erro = checa && (novos.length || faltou.length) ? 1 : 0;
+    const restam = casos.filter(c => !aceitos.some(a => Math.hypot(a.x - c.x, a.y - c.y) < 2 && a.zona === c.zona));
+    console.log('intrusos:', casos.length, '| novos:', restam.length, '| zonas que não montaram:', faltou.length);
+    for (const c of restam) console.log(`  peça ${c.peca} (${c.x}, ${c.y}) ${c.zona}: ${c.alto} m do chão, ${c.acima} m em relação ao telhado${c.raio ? `, ${c.nome}, entra ${c.entra} m, raio ${c.raio}` : ''}`);
+    erro = checa && (restam.length || faltou.length) ? 1 : 0;
   } catch (e) { console.log('FALHA', e.message.slice(0, 400)); erro = 1; } finally { await b.close(); srv.kill(); process.exit(erro); }
 })();

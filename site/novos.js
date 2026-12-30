@@ -1,6 +1,6 @@
 // Loteamentos e galpões novos, que o levantamento de 2012 não viu: um grupo por parte (PARTES), carregado quando a câmera chega perto.
 // Contornos e alturas são os do predios.bin (Overture/OSM e Google Open Buildings), em novos_dados.js (_scripts/novos.py).
-// Telhados, janelas, portas, cores, muros, pátios e carros são ilustrativos, sorteados pela posição de cada prédio.
+// Telhados, janelas, portas, cores, muros, pátios, carros e o que há nos quintais (novos_extras.js) são ilustrativos, sorteados pela posição de cada prédio.
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, TELHA, METAL, PISO, GRAMA } from './marcos.js';
 import { patio } from './patio.js';
@@ -8,6 +8,7 @@ import { assentando } from './assenta.js';
 import { criaNaPista, anotaCasas, anotaMuros } from './pista.js';
 import { carro } from './centro.js';
 import { DADOS } from './novos_dados.js';
+import { quintal as enfeita, arco, serra, patioGalpao } from './novos_extras.js';
 
 export const PARTES = DADOS.length;
 
@@ -111,6 +112,21 @@ function telhado(G, [u0, u1, v0, v1], z, incl, cor, m, bei, quatro, oitao) {
   for (let i = 0; i < 4; i++) { if (!quatro && i % 2) continue; const p = q[i], r = q[(i + 1) % 4]; pol([P(...p, ze - .18), P(...r, ze - .18), P(...r, ze), P(...p, ze)], ALVO, TINTA); }
   return { zc, P, a0, a1, b0, b1, bm, h, meia };
 }
+// nos oitões: óculo envidraçado e, nas casas de enxaimel, o madeiramento escuro sobre reboco claro
+function oitoes(O, t, r, z, enxaimel, rn) {
+  const longo = r[1] - r[0] >= r[3] - r[2], alt = t.h - .12, oculo = !enxaimel && rn() < .45;
+  if (!enxaimel && !oculo) return;
+  for (const [a, s] of [[t.a0, -1], [t.a1, 1]]) {
+    const plano = (b0, z0, b1, z1, b2, z2, b3, z3, fora, cor, m = TINTA) => { const ps = [[b0, z0], [b1, z1], [b2, z2], [b3, z3]].map(([b, h]) => t.P(a + s * fora, t.bm + b, z + h)); if ((s > 0) !== longo) ps.reverse(); O.pol(ps, cor, m); };
+    const quad = (b0, b1, z0, z1, fora, cor, m) => plano(b0, z0, b1, z0, b1, z1, b0, z1, fora, cor, m);
+    if (oculo) { const h = alt * .34; quad(-.45, .45, h - .06, h + .66, .025, ALVO); quad(-.37, .37, h, h + .6, .035, [62, 84, 100], VIDRO); quad(-.03, .03, h, h + .6, .045, ALVO); continue; }
+    const mad = [92, 62, 44], m = t.meia * .94;
+    plano(-m, .04, m, .04, .05, alt * .97, -.05, alt * .97, .02, [236, 232, 220]);
+    quad(-m, m, .04, .2, .035, mad); quad(-.07, .07, .04, alt * .96, .035, mad); quad(-m * .5, m * .5, alt * .46, alt * .46 + .13, .035, mad);
+    for (const q of [-.5, .5]) quad(m * q - .06, m * q + .06, .04, alt * .48, .035, mad);
+    for (const q of [-1, 1]) plano(q * m * .5, .2, q * m * .5 + .14, .2, q * .07 + .14, alt * .46, q * .07, alt * .46, .04, mad);
+  }
+}
 // laje com platibanda no contorno
 function laje(G, anel, zt, cor, borda) {
   for (const t of THREE.ShapeUtils.triangulateShape(anel.map(p => new THREE.Vector2(...p)), [])) G.pol(t.map(i => [...anel[i], zt + .02]), cor, TINTA);
@@ -133,11 +149,14 @@ const naParede = (G, f, u0, u1, z0, z1, d, cor, m = TINTA) => { const p = (u, z)
 // tábua ou laje saindo da parede
 const saliencia = (G, f, u0, u1, z0, z1, d0, d1, cor, m = TINTA) => { const p = (u, d) => [f.x + f.ux * u + f.nx * d, f.y + f.uy * u + f.ny * d]; G.prisma([p(u0, d0), p(u0, d1), p(u1, d1), p(u1, d0)], z0, z1, cor, m); };
 
-function muro(G, chao, a, b, alt, cor, grade, livre) {
+function muro(G, chao, a, b, alt, cor, grade, livre, tipo) {
   const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), n = Math.max(1, Math.round(l / 2.4)), px = -dy / l * .09, py = dx / l * .09;
   for (let i = 0; i < n; i++) {
-    const p = [a[0] + dx * i / n, a[1] + dy * i / n], q = [a[0] + dx * (i + 1) / n, a[1] + dy * (i + 1) / n]; if (!livre((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) continue;
+    const p = [a[0] + dx * i / n, a[1] + dy * i / n], q = [a[0] + dx * (i + 1) / n, a[1] + dy * (i + 1) / n]; if (![0, .2, .4, .6, .8, 1].every(s => livre(p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s))) continue;      // o trecho inteiro fora de casa e da pista
+    const q0 = q;
     const zp = chao(...p), zq = chao(...q), z = Math.max(zp, zq), base = Math.min(zp, zq) - .4, v = [[p[0] - px, p[1] - py], [q[0] - px, q[1] - py], [q[0] + px, q[1] + py], [p[0] + px, p[1] + py]];
+    if (tipo === 'viva') { const h = Math.min(alt, 1.35), e = 2.6, w = v.map(([x, y], j) => [x + (j < 2 ? -px : px) * e, y + (j < 2 ? -py : py) * e]); if (w.every(q => livre(...q))) { G.prisma(w, base, z + h - .18 + (i % 3) * .07, [[64, 104, 48], [76, 116, 52], [58, 94, 46]][i % 3]); continue; } }
+    if (tipo === 'ripa') { const m = 9, ex = dx / l * .09, ey = dy / l * .09, madeira = [156, 116, 76]; for (let q = 0; q < m; q++) { const x = p[0] + (q + .5) / m * (q0[0] - p[0]), y = p[1] + (q + .5) / m * (q0[1] - p[1]); G.pol([[x - ex, y - ey, base], [x + ex, y + ey, base], [x + ex, y + ey, z + alt - .12], [x, y, z + alt], [x - ex, y - ey, z + alt - .12]], q % 3 ? madeira : madeira.map(c => c * .86)); } G.pol([[...p, z + alt * .65], [...q0, z + alt * .65], [...q0, z + alt * .65 + .09], [...p, z + alt * .65 + .09]], [110, 80, 54]); continue; }
     if (grade) { G.prisma(v, base, z + .45, cor); const m = 6, ex = dx / l * .03, ey = dy / l * .03; for (let k = 0; k <= m; k++) { const x = p[0] + (q[0] - p[0]) * k / m, y = p[1] + (q[1] - p[1]) * k / m; G.pol([[x - ex, y - ey, z + .4], [x + ex, y + ey, z + .4], [x + ex, y + ey, z + alt], [x - ex, y - ey, z + alt]], ESCURO); } G.pol([[...p, z + alt - .12], [...q, z + alt - .12], [...q, z + alt - .04], [...p, z + alt - .04]], ESCURO); }
     else { G.prisma(v, base, z + alt, cor); G.prisma(v, z + alt, z + alt + .08, ALVO); }
   }
@@ -149,15 +168,25 @@ function casa(c, forma, f, rn, k, ctx) {
   const aneis = forma ? forma.aneis : [c.r], sem = Math.round(c.cx * 13 + c.cy * 7), estilo = andares >= 4 ? 1 : rn() < .55 ? 0 : 2;
   for (const anel of aneis) k.parede(anel, c.z0, c.zt - c.z0, { cor, semente: sem, andares, estilo, terreno: true, vizinhos: ctx.vizinhos(c) });
   let topo = c.zt;
-  if (forma) {
-    const O = new Obra(0, 0, forma.ang, 0), incl = barro ? .34 + rn() * .14 : .18 + rn() * .12, quatro = rn() < .42, bei = Math.max(.12, Math.min(.35 + rn() * .25, c.vao + .1));
-    forma.rets.forEach((r, n) => { const t = telhado(O, r, c.zt - n * .035, incl, cob, mat, bei, quatro && r[1] - r[0] < (r[3] - r[2]) * 2.2 && r[3] - r[2] < (r[1] - r[0]) * 2.2, cor.map(v => v * .97)); topo = Math.max(topo, t.zc); });
+  const rv = sorteio(c.cy, c.cx), v = rv(), moderna = andares <= 2 && c.a > 65 && c.a < 280 && v < .12, enxaimel = !moderna && andares <= 2 && barro && v > .93;
+  if (forma && !moderna) {
+    const O = new Obra(0, 0, forma.ang, 0), incl = enxaimel ? .62 : barro ? .34 + rn() * .14 : .18 + rn() * .12, quatro = rn() < .42 && !enxaimel, bei = Math.max(.12, Math.min(.35 + rn() * .25, c.vao + .1));
+    forma.rets.forEach((r, n) => { const t = telhado(O, r, c.zt - n * .035, incl, cob, mat, bei, quatro && r[1] - r[0] < (r[3] - r[2]) * 2.2 && r[3] - r[2] < (r[1] - r[0]) * 2.2, cor.map(v => v * .97)); topo = Math.max(topo, t.zc);
+      if (n === 0 && !quatro && t.h > 1) oitoes(O, t, r, c.zt - n * .035, enxaimel, rv); });
     // caixa d'água, chaminé da churrasqueira e placa solar
     const [u0, u1, v0, v1] = forma.rets[0];
     if (rn() < .34) { const u = u0 + (u1 - u0) * (.2 + .6 * rn()), v = v0 + (v1 - v0) * (.3 + .4 * rn()); O.caixa(u - .65, u + .65, v - .65, v + .65, c.zt, topo + .25, cor.map(x => x * .9)); O.tronco(u, v, .62, .55, topo + .25, topo + 1.05, 8, [70, 118, 190]); O.tronco(u, v, .58, .1, topo + 1.05, topo + 1.22, 8, [52, 92, 160]); }
     else if (rn() < .35) { const u = u0 + .8, v = v0 + (v1 - v0) * (.25 + .5 * rn()); O.caixa(u - .28, u + .28, v - .28, v + .28, c.zt, topo + .5, [168, 100, 78]); O.caixa(u - .36, u + .36, v - .36, v + .36, topo + .5, topo + .62, CONC); }
     if (rn() < .1 && u1 - u0 > 5 && v1 - v0 > 5) { const lado = u1 - u0 >= v1 - v0, meia = (lado ? v1 - v0 : u1 - u0) / 2, m2 = lado ? (v0 + v1) / 2 : (u0 + u1) / 2, a = lado ? (u0 + u1) / 2 : (v0 + v1) / 2, s = lado ? -1 : 1, z = q => c.zt + meia * incl * (1 - q) + .1;
       const P4 = (x, q) => lado ? [x, m2 + s * meia * q, z(q)] : [m2 + s * meia * q, x, z(q)]; const ps = [P4(a - 1.6, .78), P4(a + 1.6, .78), P4(a + 1.6, .18), P4(a - 1.6, .18)]; O.pol(lado ? ps : ps.reverse(), [30, 42, 70], 3); }
+    G.junta(O);
+  } else if (moderna) {
+    // casa de platibanda: laje, faixa escura no alto, painel de madeira na frente e placas na laje
+    for (const anel of aneis) { laje(G, anel, c.zt, [176, 174, 168], cor); anel.forEach((a, i) => { const b = anel[(i + 1) % anel.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; naParede(G, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, ux: dx / l, uy: dy / l, nx: dy / l, ny: -dx / l }, -l / 2 - .06, l / 2 + .06, c.zt + .38, c.zt + .6, .07, ESCURO); }); }
+    topo = c.zt + .6;
+    if (f && f.l > 4.5) { const w = Math.min(2.2, f.l * .3), s = rv() < .5 ? -1 : 1, u0 = s * (f.l / 2 - .2), u1 = u0 - s * w, a = Math.min(u0, u1), b = a + w, madeira = [168, 122, 80]; saliencia(G, f, a, b, piso - .5, c.zt + .72, 0, .16, madeira); for (let u = a + .18; u < b - .1; u += .26) naParede(G, f, u, u + .05, piso - .2, c.zt + .66, .175, madeira.map(q => q * .7)); }
+    const O = new Obra(0, 0, forma ? forma.ang : 0, 0), r = forma?.rets[0];
+    if (r && rv() < .65) for (let u = r[0] + .9; u + 1.1 < r[1] - .5 && u < r[0] + 6; u += 1.35) O.pol([[u, r[2] + .8, c.zt + .1], [u + 1.1, r[2] + .8, c.zt + .1], [u + 1.1, r[2] + 2.7, c.zt + .5], [u, r[2] + 2.7, c.zt + .5]], [30, 42, 70], 3);
     G.junta(O);
   } else laje(G, c.r, c.zt, [168, 166, 158], cor.map(v => v * .92));
 
@@ -175,6 +204,10 @@ function casa(c, forma, f, rn, k, ctx) {
     const gar = -Math.sign(u || 1) * (larg / 2 - 1.8);
     if (f.l > 7.5 && Math.abs(gar - u) > 2.4 && rn() < .6) {
       const zg = Math.max(c.z0, Math.min(chao(f.x + f.ux * gar + f.nx * .4, f.y + f.uy * gar + f.ny * .4), c.zt - 2.4)), cg = rn() < .5 ? [206, 208, 206] : [96, 98, 102];
+      if (rv() < .3 && f.d > 5.5) {      // pergolado sobre a entrada da garagem
+        const prof = Math.min(4.6, f.d - 1.2), livre = [gar - 1.55, gar + 1.55].every(s => { const x = f.x + f.ux * s + f.nx * prof, y = f.y + f.uy * s + f.ny * prof; return !P.emCasa(x, y, .3) && !P.naPista(x, y, .8); });
+        if (livre) { const mad = [132, 94, 62]; for (const s of [-1.55, 1.47]) { saliencia(G, f, gar + s, gar + s + .08, zg - .6, zg + 2.55, prof - .14, prof - .06, mad); saliencia(G, f, gar + s, gar + s + .1, zg + 2.45, zg + 2.6, 0, prof, mad); } for (let d = .5; d < prof; d += .55) saliencia(G, f, gar - 1.65, gar + 1.65, zg + 2.6, zg + 2.68, d, d + .12, mad); }
+      }
       naParede(G, f, gar - 1.35, gar + 1.35, zg - .3, zg + 2.3, .07, cg, METAL); for (let i = 1; i < 6; i++) naParede(G, f, gar - 1.35, gar + 1.35, zg + i * .37, zg + i * .37 + .04, .085, cg.map(v => v * .75));
       if (rn() < .45 && f.d > 5.5) { const x = f.x + f.ux * gar + f.nx * 3.1, y = f.y + f.uy * gar + f.ny * 3.1; if (!P.emCasa(x, y, 1) && !P.naPista(x, y, 2.6)) carro(T, x, y, Math.atan2(f.ny, f.nx) + (rn() < .5 ? Math.PI : 0), chao(x, y) + .1, 0, { tipo: rn() * 3 | 0, cor: CARROS[rn() * CARROS.length | 0] }); }
     }
@@ -205,7 +238,12 @@ function galpao(c, forma, f, rn, k, ctx) {       // paredes de chapa sobre rodap
     for (let u = -l / 2 + .15; u < l / 2; u += 12) naParede(G, g, u - .06, u + .06, piso, zt, .1, [110, 114, 118], METAL);      // condutores
   });
   let topo = zt;
-  if (forma) {
+  const rv = sorteio(c.cy, c.cx), v = rv(), tipo = v < .22 ? arco : v < .36 && c.a > 600 && forma?.rets.length === 1 ? serra : null;
+  if (forma && tipo) {
+    const O = new Obra(0, 0, forma.ang, 0);
+    forma.rets.forEach((r, n) => { topo = Math.max(topo, tipo(O, r, zt - n * .04, cob, c1)); });
+    G.junta(O);
+  } else if (forma) {
     const O = new Obra(0, 0, forma.ang, 0);
     forma.rets.forEach((r, n) => {
       const t = telhado(O, r, zt - n * .04, .16, cob, METAL, Math.max(.12, Math.min(.35, c.vao + .1)), false, c1); topo = Math.max(topo, t.zc);
@@ -249,7 +287,7 @@ export const montaNovos = ({ chao, so }) => function* (k) {
     const vizinhos = c => P.perto(c.cx, c.cy).filter(o => o !== c && o.x0 < c.x1 + 2 && o.x1 > c.x0 - 2 && o.y0 < c.y1 + 2 && o.y1 > c.y0 - 2).map(o => ({ r: o.r, topo: o.zt }));
     const ctx = { G, T, chao, P, vizinhos };
     let t = performance.now(), n = 0; anotaCasas(P.casas.map(c => c.r));
-    const muros = [];
+    const muros = [], ocupado = []; Object.assign(ctx, { muros, ocupado });
     for (const c of P.casas) {
       const rn = sorteio(...c.r[0]), H = c.r.map(p => chao(...p)).sort((a, b) => a - b);
       c.piso = Math.max(c.z0, Math.min(H[H.length >> 1], c.zt - 2.6));
@@ -273,17 +311,20 @@ export const montaNovos = ({ chao, so }) => function* (k) {
         if (longe > .8 && longe < 14) { const w = grande ? Math.min(f.l, 14) / 2 : 1.3, p = (u, d) => [f.x + f.ux * u + f.nx * d, f.y + f.uy * u + f.ny * d]; yield* patio(pisos, chao, [p(-w, 0), p(w, 0), p(w, longe), p(-w, longe)], grande ? CONC : [164, 158, 146], { sobe: .11 + (n % 7) * .006, fora, borda: 0 }); }
         if (grande && f.d > 8) for (let u = -Math.min(f.l, 20) / 2; u < Math.min(f.l, 20) / 2; u += 2.6) { const x = f.x + f.ux * u + f.nx * (f.d - 2.6), y = f.y + f.uy * u + f.ny * (f.d - 2.6); if (!fora(x, y) && !P.emCasa(x, y, 1)) { const z = chao(x, y) + .2; pisos.pol([[x, y, z], [x + f.ux * .12, y + f.uy * .12, z], [x + f.ux * .12 + f.nx * 2.2, y + f.uy * .12 + f.ny * 2.2, chao(x + f.nx * 2.2, y + f.ny * 2.2) + .2], [x + f.nx * 2.2, y + f.ny * 2.2, chao(x + f.nx * 2.2, y + f.ny * 2.2) + .2]].reverse(), ALVO); } }
       }
+      const rx = sorteio(c.cx + 991, c.cy - 577);
+      if (grande) yield* patioGalpao(c, f, rx, k, ctx, pisos, lote); else enfeita(c, f, rx, k, ctx);
       // muro do lote: a frente (com vão para entrar) e um dos lados
       if (!grande && rn() < .62) {
         const cor = MUROS[rn() * MUROS.length | 0], grade = rn() < .4, alt = grade ? 1.7 : 1.1 + rn() * .9, livre = (x, y) => !P.emCasa(x, y, .25) && !P.naPista(x, y, 1.5);
+        const qt = rx(), tipo = qt < .16 ? 'viva' : qt < .28 ? 'ripa' : null;
         const lados = lote.map((a, j) => [a, lote[(j + 1) % 4]]);
         const dist = ([a, b]) => f ? ((a[0] + b[0]) / 2 - f.x) * f.nx + ((a[1] + b[1]) / 2 - f.y) * f.ny : 0, fr = lados.reduce((a, b) => dist(b) > dist(a) ? b : a), j = lados.indexOf(fr), L = Math.hypot(fr[1][0] - fr[0][0], fr[1][1] - fr[0][1]);
         const em = s => [fr[0][0] + (fr[1][0] - fr[0][0]) * s, fr[0][1] + (fr[1][1] - fr[0][1]) * s], vao = Math.min(.34, 1.7 / L), meio = .5 + (rn() - .5) * .3;
-        for (const [a, b] of [[fr[0], em(meio - vao)], [em(meio + vao), fr[1]], lados[(j + 1) % 4]]) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .8) continue; muro(G, chao, a, b, alt, cor, grade, livre); muros.push([a[0], a[1], b[0], b[1], .2]); }
+        for (const [a, b] of [[fr[0], em(meio - vao)], [em(meio + vao), fr[1]], lados[(j + 1) % 4]]) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .8) continue; muro(G, chao, a, b, alt, cor, grade, livre, tipo); muros.push([a[0], a[1], b[0], b[1], .2]); }
       }
-      if (!grande) for (let a = 0, na = rn() * 3 | 0; a < na; a++) {
+      if (!grande) for (let a = 0, na = rn() * 3.6 | 0; a < na; a++) {
         const [x, y] = O.mundo(u0 + 1 + (u1 - u0 - 2) * rn(), v0 + 1 + (v1 - v0 - 2) * rn());
-        if (!P.emCasa(x, y, 1.6) && !P.naPista(x, y, 2.5)) k.arvore(x, y, { altura: 3.4 + rn() * 3.6, cor: [[62, 92, 44], [78, 108, 48], [54, 82, 42], [96, 116, 50]][rn() * 4 | 0], leve: true });
+        if (![0, 1, 2, 3, 4, 5, 6, 7].some(q => P.emCasa(x + Math.cos(q * Math.PI / 4) * 2.2, y + Math.sin(q * Math.PI / 4) * 2.2, .3)) && !P.naPista(x, y, 2.5) && !ocupado.some(([a, b, r]) => Math.hypot(x - a, y - b) < r + 1)) k.arvore(x, y, { altura: 3.4 + rn() * 3.6, cor: [[62, 92, 44], [78, 108, 48], [54, 82, 42], [96, 116, 50]][rn() * 4 | 0], leve: true });
       }
       n++;
       if (n % 40 === 0) { yield; yield* assentando(G, chao, k.bateP); yield; k.poe(G); G = ctx.G = new Obra(0, 0, 0, 0); yield; }      // em pedaços: a obra inteira de uma vez segura o quadro
