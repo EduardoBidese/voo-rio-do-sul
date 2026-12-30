@@ -283,13 +283,13 @@ export function criaChao(C) {
   }
   function guia(dt) {
     if (meu.manobra) { const c = meu, q = c.manobra, t = Math.min(1, q.t += dt / .9), e = t * t * (3 - 2 * t); c.x = q.x + (q.X - q.x) * e; c.y = q.y + (q.Y - q.y) * e; c.rumo = q.r + q.g * e; c.z = piso(c.x, c.y, c.z); c.v = 0; assentaCarro(c, .3); if (t >= 1) c.manobra = null; return; }
-    const c = meu, gas = Math.max(k('KeyW', 'ArrowUp'), pe.gas), fr = Math.max(k('KeyS', 'ArrowDown'), pe.freio), mao = k('Space'), vir = clamp(k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') - mando.gira, -1, 1), ad = aderencia(c.x, c.y), v0 = c.v;
+    const c = meu, gas = Math.max(k('KeyW', 'ArrowUp'), pe.gas), fr = Math.max(k('KeyS', 'ArrowDown'), pe.freio), mao = k('Space'), vir = clamp(k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') - Math.sign(mando.gira) * Math.abs(mando.gira) ** .85, -1, 1), ad = aderencia(c.x, c.y), v0 = c.v;
     const fundo = fundura(c.x, c.y, c.z), max = (23 * (ad < 1 ? ad * .75 : 1)) * (fundo > .08 ? Math.max(.12, 1 - fundo * 1.9) : 1); let a = 0, freia = false;
     if (saindo) { freia = true; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 16 * dt); if (Math.abs(c.v) < .3) return salta(); }
     else { if (gas) a = c.v < -.2 ? 13 : 7.2 * Math.max(0, 1 - c.v / max) + (c.v > max ? -5 : 0); else if (fr) a = c.v > .3 ? -13 : c.v > -5.5 ? -4.2 : 0; else a = -Math.sign(c.v) * Math.min(Math.abs(c.v) / dt, 1.7 + (1 - ad) * 5); if (c.v > max && !fr) a = Math.min(a, -6); if (mao) a = -Math.sign(c.v) * Math.min(Math.abs(c.v) / dt, 14); freia = !!(mao || fr && c.v > .3 || gas && c.v < -.2); c.v += a * dt; }
     // alguém à frente: o carro freia sozinho a tempo
     if (freioGente < 1e8 && Math.abs(c.v) > .1) { const lim = freioGente <= .2 ? 0 : Math.sqrt(2 * 11 * (freioGente - .2)); if (Math.abs(c.v) > lim) { c.v = Math.sign(c.v) * Math.max(lim, Math.abs(c.v) - 40 * dt); freia = true; if (lim < 1) diz('Pessoa na frente: o carro parou.', 1); } }
-    const lim = Math.min(.58, Math.atan(2.6 * 8.5 / Math.max(1, c.v * c.v))); c.vol += (vir * lim - c.vol) * (1 - Math.exp(-dt * (vir ? 7 : 10))); const n = Math.ceil(Math.abs(c.v) * dt / .22) || 1, d = c.v * dt / n, dr = d * Math.tan(c.vol) / 2.6; let bateu = null;
+    const lim = Math.min(.74, Math.atan(2.6 * 14 / Math.max(1, c.v * c.v))); c.vol += (vir * lim - c.vol) * (1 - Math.exp(-dt * (vir ? 7 : 10))); const n = Math.ceil(Math.abs(c.v) * dt / .22) || 1, d = c.v * dt / n, dr = d * Math.tan(c.vol) / 2.6; let bateu = null;
     for (let i = 0; i < n && Math.abs(c.v) > .01; i++) {
       const toca = new Set(); for (let h; (h = cantos(c.x, c.y, c.rumo, c.z, undefined, toca));) toca.add(h.q.o || h.q);
       const barra = (X, Y, r) => cantos(X, Y, r, c.z, undefined, saindoDe(toca, c.x, c.y, X, Y)), r = c.rumo + dr, mx = -Math.sin(r) * d, my = Math.cos(r) * d, X = c.x + mx, Y = c.y + my; let q = barra(X, Y, r);
