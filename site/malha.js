@@ -7,6 +7,7 @@ import { Obra, VIDRO, METAL } from './marcos.js';
 import { naFila, livreTunel } from './tunel.js';
 import { livreParque } from './parque.js';
 import { naSede } from './sede.js';
+import { dadosBR, beiraBR, zebraBR, obrasBR, atlasBR, foraBR, FAIXA } from './br.js';
 import { semCarro, cheioBairros, zonaMontada, zonaMontadaEm, versaoZonas, zonaEntrando } from './bairros.js';
 
 const TIPOS = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'track', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'];
@@ -61,8 +62,12 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
           float asf = smoothstep(.5 - fw.r, .5 + fw.r, t.r), cal = smoothstep(.5 - fw.g, .5 + fw.g, t.g);
           alfa = max(asf, cal); if (alfa < .02) discard;
           cor = mix(vec3(.431, .427, .416), vec3(.667, .647, .608), cal * (1. - asf));
+        } else if (vM > 7.5) {      // beira da BR-470: brita, grama, grama rala na borda e o acostamento
+          float n1 = ru2(vWP.xz * .9), n2 = mix(.5, ru2(vWP.xz * 6.3), pt);
+          cor = vM < 8.5 ? mix(vec3(.50, .47, .42), vec3(.66, .62, .54), n2) : vM < 10.5 ? mix(vec3(.30, .37, .17), vec3(.50, .50, .28), n1) * (.86 + .28 * n2) : mix(vec3(.475, .465, .445), vec3(.495, .485, .462), n2 * pt + .5 * (1. - pt));
+          if (vM > 9.5 && vM < 10.5 && ru2(vWP.xz * 2.3) + .7 * ru2(vWP.xz * 6.1) < .86) discard;
         } else cor = vM < 1.5 ? vec3(.88, .71, .235) : vM < 2.5 ? vec3(.914, .906, .875) : vM < 3.5 ? vec3(.60, .34, .27) : vM < 4.5 ? vec3(.616, .541, .424) : vM < 5.5 ? vec3(.553, .529, .486) : vec3(.431, .427, .416);
-        cor = pow(cor, vec3(2.2)) * (.84 + .22 * ru2(vWP.xz * .28) + .10 * ru2(vWP.xz * 1.9) + pt * .16 * (h21(floor(vWP.xz * 18.)) - .5));
+        cor = pow(cor, vec3(2.2)) * (.84 + .22 * ru2(vWP.xz * .28) + .10 * ru2(vWP.xz * 1.9) + pt * (vM > 7.5 ? .04 : .16) * (h21(floor(vWP.xz * 18.)) - .5));
         diffuseColor = vec4(cor, alfa * some);` });
     m.userData.u = u; return m;
   }
@@ -140,7 +145,11 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       else for (const [v0, v1] of [[-borda, -meia], [meia, borda]]) viga(s0, s1, v0, v1, -.2, 0, ASF);
       if (!P.s && P.w >= 6 && i % 2 === 0) viga(s0, s1, -.08, .08, -.01, .015, AMARELO);
       if (!raso) G.regs.push(registra(contorno(s0, s1, -borda, borda), alto + .15, baixo));
-      for (const e of [-1, 1]) {      // guarda-corpo: barra contínua, mureta e montante
+      const br = P.n === 'Rodovia Ingo Hering' && foraBR(...em((s0 + s1) / 2));
+      if (br) for (const e of [-1, 1]) {      // BR-470: barreira de concreto e linha de borda no tabuleiro
+        const v = e * (borda - .2); viga(s0, s1, v - .22, v + .22, 0, .42, CONC); viga(s0, s1, v - .12, v + .12, .42, .85, [188, 184, 176]); viga(s0, s1, e * FAIXA - .075, e * FAIXA + .075, -.01, .02, [232, 231, 223]);
+        G.regs.push(registra(contorno(s0, s1, v - .2, v + .2), alto + 1.1, baixo));
+      } else for (const e of [-1, 1]) {      // guarda-corpo: barra contínua, mureta e montante
         const v = e * (borda - .1), c = lado((s0 + s1) / 2, v), z = piso((s0 + s1) / 2, v);
         viga(s0, s1, v - .06, v + .06, .98, 1.1, ACO); viga(s0, s1, v - .1, v + .1, 0, .3, CONC);
         O.caixa(c[0] - .06, c[0] + .06, c[1] - .06, c[1] + .06, z, z + 1, ACO);
@@ -318,6 +327,8 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
         const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; noEixo(a[0], a[1], ux, uy, -.4, l + .4, -w.w / 2, w.w / 2, piso === 2 ? 4 : 5);
       }
     }
+    const aberto = (x, y) => foraBR(x, y) && !emArea(x, y) && !reservado(x, y);
+    beiraBR(D, noEixo, aberto);
     yield* trechos(2); remenda(4);
     for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) { if (celulas[j * 50 + i]) for (const t of celula(x0 + i * 8, y0 + j * 8, .02)) for (let n = 0; n < 3; n++) vert(t.p[n][0], t.p[n][1], t.z[n], 0); if (i === 49 && cansou()) { yield; marco = performance.now(); } }
     yield* trechos(1); remenda(5); remenda(6, 7);
@@ -339,17 +350,27 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     yield; marco = performance.now();
     /** dentro da pista de uma rua que cruza esta: ali não passa linha de eixo, mesmo sem nó de cruzamento perto */
     const noutra = (x, y, ux, uy) => (grade.get(Math.floor(x / 20) * 4096 + Math.floor(y / 20)) || []).some(s => { if (s.w.ar || s.w.w < 4 || Math.abs(s.ux * ux + s.uy * uy) > .8) return false; const t = (x - s.ax) * s.ux + (y - s.ay) * s.uy; return t > 0 && t < s.l && Math.abs((y - s.ay) * s.ux - (x - s.ax) * s.uy) < s.w.w / 2 - .3; });
+    /** o ponto está dentro da pista de outra rua? (não conta a ponta: a continuação da mesma rua não apaga a linha) */
+    const sobre = (w, x, y) => (grade.get(Math.floor(x / 20) * 4096 + Math.floor(y / 20)) || []).some(s => { if (s.w === w || s.w.ar) return false; const t = (x - s.ax) * s.ux + (y - s.ay) * s.uy; return t > .6 && t < s.l - .6 && Math.abs((y - s.ay) * s.ux - (x - s.ax) * s.uy) < s.w.w / 2 - .25; });
+    zebraBR(noEixo, dentro);
     for (const w of D.ways) {
       if (cansou()) { yield; marco = performance.now(); }
-      const trunk = w.t.startsWith('trunk'); if (w.ar || w.w < 7 || w.piso) continue;
+      const trunk = w.t.startsWith('trunk'); if (w.ar || w.w < 7 && !trunk || w.piso) continue;
       const dupla = !w.mao && (trunk || w.t === 'primary' || w.t === 'secondary'); let ac = 0;
       for (let i = 0; i + 1 < w.p.length; i++) {
         const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
         const cabe = (s, e) => { const x = a[0] + ux * (s + e) / 2, y = a[1] + uy * (s + e) / 2; return dentro(x, y) && !emArea(x, y, .9) && !pertoJunta(x, y, 1.5) && !perto(onde, x, y, 3.6) && !noutra(x, y, ux, uy) && !noPredio(x, y); };
         /** trechos [s, e] de `cheio` metros a cada `passo`, com a fase contada desde o começo da via */
         const trechos = (passo, cheio, f) => { for (let s = -(ac % passo); s < l; s += passo) { const s0 = Math.max(0, s), e = Math.min(l, s + cheio); if (e - s0 > .5 && cabe(s0, e)) f(s0, e); } };
-        if (trunk) trechos(8, 8, (s, e) => { for (const v of [-w.w / 2 + .35, w.w / 2 - .5]) noEixo(a[0], a[1], ux, uy, s, e, v, v + .15, 2); });
+        if (trunk) {      // bordas; na BR-470 a linha fica na beira da faixa e o resto é acostamento, e ela não atravessa outra pista que sai quase junto
+          const br = w.t === 'trunk' && w.mao < 2 && w.w >= 9 && foraBR(a[0], a[1]) && foraBR(b[0], b[1]);
+          for (const k of [1, -1]) {
+            const v = br ? k * FAIXA - .075 : k > 0 ? w.w / 2 - .5 : -w.w / 2 + .35, noutraBeira = (s, e) => { const u = (s + e) / 2; return sobre(w, a[0] + ux * u - uy * v, a[1] + uy * u + ux * v); };
+            trechos(br ? 4 : 8, br ? 4 : 8, (s, e) => { if (noutraBeira(s, e)) return; noEixo(a[0], a[1], ux, uy, s, e, v, v + .15, 2); if (br) noEixo(a[0], a[1], ux, uy, s, e, k > 0 ? v + .17 : v - (w.w / 2 - FAIXA + .35), k > 0 ? v + w.w / 2 - FAIXA + .55 : v - .02, 11); });
+          }
+        }
         if (w.mao > 1 && w.w >= 9 && (trunk || w.t === 'primary' || w.t === 'secondary' || w.t === 'tertiary')) trechos(6, 3, (s, e) => { for (let k = 1; k < w.mao; k++) { const v = w.w * (k / w.mao - .5); noEixo(a[0], a[1], ux, uy, s, e, v - .07, v + .07, 2); } });      // divisas entre faixas (w.mao = número de faixas)
+        if (w.w < 7) { ac += l; continue; }
         if (!w.mao) { if (dupla) trechos(8, 8, (s, e) => { for (const v of [-.21, .07]) noEixo(a[0], a[1], ux, uy, s, e, v, v + .14, 1); }); else trechos(6, 3, (s, e) => noEixo(a[0], a[1], ux, uy, s, e, -.08, .08, 1)); }
         ac += l;
       }
@@ -440,6 +461,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
       O.tronco(x, y, .045, .045, z - .4, z + 2.62 + e.r.length * .3, 6, [150, 154, 158], METAL);
       e.r.forEach(([n, a], i) => { const h = z + 2.75 + i * .3, c = nome(n); for (const f of [a + Math.PI / 2, a - Math.PI / 2]) quadro(x + Math.cos(f) * .05, y + Math.sin(f) * .05, h, f, 1.9, .27, ['nome', c]); });
     }
+    const brs = obrasBR(O, D, { chao, registra, dentro, vago, folga, rn, toque, fora: (x, y) => !!emArea(x, y) || reservado(x, y) }, quadro);
     yield; marco = performance.now();
 
     // 4) postes e carros estacionados (ilustrativos), só fora das áreas que já os têm
@@ -486,7 +508,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
 
     // 5) malha dos objetos e atlas de nomes e ícones do bloco
     if (O.p.length || quadros.length) {
-      const W = Q.atlas, cw = W / 2, ch = W / 16, ico = W / 8, H = ico + ch * Math.ceil(usados.size / 2 || 1), c2 = telas.pop() || document.createElement('canvas'); c2.width = W; c2.height = H; B.tela = c2;      // atlas desenhado no processador: na placa de vídeo ele engasgava o voo
+      const W = Q.atlas, cw = W / 2, ch = W / 16, ico = W / 8, y0br = ico + ch * Math.ceil(usados.size / 2 || 1), H = y0br + ico * Math.ceil(brs.length / 8), c2 = telas.pop() || document.createElement('canvas'); c2.width = W; c2.height = H; B.tela = c2;      // atlas desenhado no processador: na placa de vídeo ele engasgava o voo
       const c = c2.getContext('2d', { willReadFrequently: true }), F = '"Barlow Semi Condensed","Arial Narrow",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       const poligono = (cx, cy, r, n, a0, cor) => { c.fillStyle = cor; c.beginPath(); for (let i = 0; i < n; i++) c.lineTo(cx + r * Math.cos(a0 + i * 2 * Math.PI / n), cy + r * Math.sin(a0 + i * 2 * Math.PI / n)); c.fill(); };
       const m = ico / 2, ret = (x, y, l, h, cor) => { c.fillStyle = cor; c.fillRect(2 * ico + x * ico, y * ico, l * ico, h * ico); };
@@ -498,13 +520,14 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
         const x = (i % 2) * cw, y = ico + (i >> 1) * ch; c.fillStyle = '#1f4f9a'; c.fillRect(x, y, cw, ch); c.strokeStyle = '#fff'; c.lineWidth = W / 340; c.strokeRect(x + ch * .1, y + ch * .1, cw - ch * .2, ch * .8);
         c.fillStyle = '#fff'; c.font = `700 ${ch * .62}px ${F}`; c.fillText(D.nomes[n], x + cw / 2, y + ch * .54, cw - ch * .5);
       }
+      atlasBR(c, brs, y0br, ico, 8);
       yield; marco = performance.now();
       const P2 = [], N2 = [], U = [], C2 = [], I = [];
       // sólidos (postes, semáforos, abrigos): coordenadas da Obra, cor linear e a célula branca do atlas
       for (let i = 0; i < O.p.length / 3; i++) { P2.push(O.p[3 * i] - x0, O.p[3 * i + 1], O.p[3 * i + 2] + y0); N2.push(O.n[4 * i] / 127, O.n[4 * i + 1] / 127, O.n[4 * i + 2] / 127); U.push(5.5 * ico / W, 1 - .5 * ico / H); C2.push((O.k[4 * i] / 255) ** 2.2, (O.k[4 * i + 1] / 255) ** 2.2, (O.k[4 * i + 2] / 255) ** 2.2); I.push(i); }
       for (const [x, y, z, a, l, h, [tipo, i]] of quadros) {
         const rx = -Math.sin(a) * l / 2, ry = Math.cos(a) * l / 2, n = P2.length / 3;
-        const [px, py, pw, ph] = tipo === 'ico' ? [i * ico, 0, ico, ico] : [(i % 2) * cw, ico + (i >> 1) * ch, cw, ch];
+        const [px, py, pw, ph] = tipo === 'ico' ? [i * ico, 0, ico, ico] : tipo === 'br' ? [(i % 8) * ico, y0br + (i >> 3) * ico, ico, ico] : [(i % 2) * cw, ico + (i >> 1) * ch, cw, ch];
         for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P2.push(x + rx * s - x0, z + t * h / 2, -(y + ry * s - y0)); N2.push(Math.cos(a), 0, -Math.sin(a)); U.push((px + (s + 1) / 2 * pw) / W, 1 - (py + (1 - t) / 2 * ph) / H); C2.push(1, 1, 1); }
         I.push(n, n + 1, n + 2, n, n + 2, n + 3);
       }
@@ -583,6 +606,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
         return;
       }
       if (aquece) { if (++quadros < 4) return; esfria(); }
+      if (!dadosBR()) return;
       pontes();
       // velocidade da câmera (suavizada); salto de viagem instantânea não conta
       if (ant && Math.hypot(x - ant[0], y - ant[1]) / dt < 400) { const k = Math.min(1, dt * 3); vx += ((x - ant[0]) / dt - vx) * k; vy += ((y - ant[1]) / dt - vy) * k; } else vx = vy = 0;
