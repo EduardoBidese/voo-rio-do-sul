@@ -45,6 +45,7 @@ export const MODULOS = {
   z21: ['Z21', () => import('./z21.js')],                    // Boa Vista: Rua Guanabara, escola João Custódio da Luz e Praça Idalício Elias Vieira
   z27: ['Z27', () => import('./z27.js')],                    // Progresso: Rua Benedito Novo, ginásio e escola
   z23: ['Z23', () => import('./z23.js')],                    // Canta Galo: Rodovia Ingo Hering, escola e galpões
+  novos: ['Novos', () => import('./novos.js')],            // loteamentos e galpões que o levantamento de 2012 não viu, um grupo por parte (PARTES)
 };
 
 let ZONAS = [], VIZ = new Map();
