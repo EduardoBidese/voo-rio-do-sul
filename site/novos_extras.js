@@ -32,6 +32,23 @@ function vaga(c, ctx, r, dx, dy, rn, degrau) {
   return null;
 }
 
+// colisão dos muros e cercas: um contorno fino a cada até três trechos seguidos na mesma cota (um por trecho pesaria à toa)
+export function barreira(k, meia) {
+  let c = null;
+  const fecha = () => {
+    if (!c) return; const [ax, ay] = c.a, [bx, by] = c.b, l = Math.hypot(bx - ax, by - ay) || 1, px = -(by - ay) / l * meia, py = (bx - ax) / l * meia;
+    k.bateP([[ax - px, ay - py], [bx - px, by - py], [bx + px, by + py], [ax + px, ay + py]], c.z); c = null;
+  };
+  return {
+    fecha,
+    poe(a, b, z) {
+      k.muro?.(a, b);      // só a conferência (_scripts/novos_check.cjs) escuta
+      if (c && (c.n >= 3 || Math.hypot(a[0] - c.b[0], a[1] - c.b[1]) > .05 || Math.abs(z - c.z) > .35)) fecha();
+      if (!c) c = { a, b, z, n: 1 }; else { c.b = b; c.z = Math.max(c.z, z); c.n++; }
+    },
+  };
+}
+
 // prisma de duas águas sobre um retângulo alinhado a (ux, uy): paredes, oitões e telhado
 function chale(G, x, y, ux, uy, a, b, z0, z1, h, parede, cob, mat) {
   const q = ret(x, y, ux, uy, a, b), e = ret(x, y, ux, uy, a + .25, b + .3), m = (p, s) => [(p[0] + s[0]) / 2, (p[1] + s[1]) / 2];
@@ -142,6 +159,7 @@ export function serra(O, [u0, u1, v0, v1], z, cor, oitao) {
 
 /** pátio de galpão: carros nas vagas, silo ou caixa d'água, contêiner, paletes e cerca */
 export function* patioGalpao(c, f, rn, k, ctx, pisos, lote) {
+  const cerca = barreira(k, .1);
   const { G, T, chao, P } = ctx, dx = f ? -f.nx : 0, dy = f ? -f.ny : 1, u = [-dy, dx], cores = [[232, 234, 236], [190, 194, 200], [36, 38, 42], [150, 34, 34], [38, 68, 118]];
   if (f && f.d > 8) for (let s = -Math.min(f.l, 30) / 2 + 1.3; s < Math.min(f.l, 30) / 2; s += 2.6) {
     const x = f.x + f.ux * s + f.nx * (f.d - 2.6 + 1.1), y = f.y + f.uy * s + f.ny * (f.d - 2.6 + 1.1);
@@ -178,9 +196,13 @@ export function* patioGalpao(c, f, rn, k, ctx, pisos, lote) {
       const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n;
       if (P.emCasa(x, y, .3) || P.naPista(x, y, 1.2)) { ant = null; continue; }
       const z = chao(x, y); G.tronco(x, y, .05, .05, z - .2, z + 1.9, 5, [120, 126, 130], METAL);
-      if (ant && [.25, .5, .75].every(s => { const a = x + (ant[0] - x) * s, b = y + (ant[1] - y) * s; return !P.emCasa(a, b, .3) && !P.naPista(a, b, 1.2); })) for (const h of [.4, .9, 1.4, 1.82]) G.pol([[ant[0], ant[1], ant[2] + h], [x, y, z + h], [x, y, z + h + .04], [ant[0], ant[1], ant[2] + h + .04]], [132, 138, 142], METAL);
+      if (ant && [.25, .5, .75].every(s => { const a = x + (ant[0] - x) * s, b = y + (ant[1] - y) * s; return !P.emCasa(a, b, .3) && !P.naPista(a, b, 1.2); })) {
+        cerca.poe([ant[0], ant[1]], [x, y], Math.max(z, ant[2]) + 1.86);
+        for (const h of [.4, .9, 1.4, 1.82]) G.pol([[ant[0], ant[1], ant[2] + h], [x, y, z + h], [x, y, z + h + .04], [ant[0], ant[1], ant[2] + h + .04]], [132, 138, 142], METAL);
+      }
       ant = [x, y, z];
     }
+    cerca.fecha();
     ctx.muros.push([a[0], a[1], b[0], b[1], .15]);
   }
 }

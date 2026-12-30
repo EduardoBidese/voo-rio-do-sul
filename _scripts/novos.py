@@ -5,6 +5,8 @@ substitui. Os grupos estão em _scripts/novos_grupos.json (caixa de cada um e or
 import gzip, json, re
 from pathlib import Path
 import numpy as np
+from shapely.geometry import Polygon, LineString
+from shapely.ops import unary_union
 
 AQUI = Path(__file__).resolve().parent
 SITE = AQUI.parent / "site"
@@ -39,7 +41,24 @@ for n in ind:
         p = [(i * 400 + c[m] / 10, j * 400 + c[m + 1] / 10) for m in range(0, len(c), 2)]
         vias += [(a, d, w / 10) for a, d in zip(p, p[1:])]
 
-cx = np.array([px[off[i]:off[i + 1]].mean() if nn[i] else 1e9 for i in range(N)]); cy = np.array([py[off[i]:off[i + 1]].mean() if nn[i] else 1e9 for i in range(N)])
+com = nn > 0
+def extremo(u, v, vazio):
+    s = np.full(N, vazio); s[com] = u.reduceat(v, off[:-1][com]); return s
+bx0, bx1, by0, by1 = extremo(np.minimum, px, 1e9), extremo(np.maximum, px, -1e9), extremo(np.minimum, py, 1e9), extremo(np.maximum, py, -1e9)
+
+def maior(g):
+    ps = [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and not q.is_empty]
+    return max(ps, key=lambda q: q.area) if ps else None
+def aparado(r, pista, outros):
+    """o contorno sem o que passa do meio-fio e sem o que outra construção já ocupa; None = sobrou pouco, não vale desenhar"""
+    P = Polygon(r).buffer(0); Q = P
+    for tira in (pista, outros):
+        if tira is not None and Q.intersection(tira).area > (.3 if tira is pista else 4): Q = maior(Q.difference(tira))
+        if Q is None: return None
+    if Q is P: return r
+    Q = maior(Q.simplify(.2))
+    if Q is None or Q.area < max(10, .4 * P.area): return None
+    return [(round(x, 1), round(y, 1)) for x, y in Q.exterior.coords[:-1]]
 lista, usados = [], set()
 for g in json.loads((AQUI / "novos_grupos.json").read_text(encoding="utf-8")):
     ids = []
@@ -50,12 +69,27 @@ for g in json.loads((AQUI / "novos_grupos.json").read_text(encoding="utf-8")):
     pts = np.array([p for i in ids for p in anel(i)]); x0, y0 = pts.min(0) - 25; x1, y1 = pts.max(0) + 25
     ruas = [[round(a[0], 1), round(a[1], 1), round(d[0], 1), round(d[1], 1), w] for a, d, w in vias
             if max(a[0], d[0]) > x0 and min(a[0], d[0]) < x1 and max(a[1], d[1]) > y0 and min(a[1], d[1]) < y1]
-    casas = [[i, round(base[i] / 50 - 50, 2), round(base[i] / 50 - 50 + alt[i] / 100, 2)] + [round(v, 1) for p in anel(i) for v in p] for i in ids]
+    pista = unary_union([LineString([(a, b), (c, d)]).buffer(w / 2 + .1, quad_segs=2) for a, b, c, d, w in ruas]) if ruas else None
+    # os vizinhos que continuam genéricos, pela caixa do contorno (e não pelo centro: galpão grande encosta com o centro longe)
+    meus = set(ids); perto = np.zeros(N, bool)
+    for i in ids:
+        r = np.array(anel(i)); (a0, b0), (a1, b1) = r.min(0) - 20, r.max(0) + 20; perto |= (bx0 < a1) & (bx1 > a0) & (by0 < b1) & (by1 > b0)
+    viz = [k for k in np.flatnonzero(perto & com) if k not in meus]
+    # do maior para o menor: cada uma cede o que já é de outra
+    feitas, casas = {}, []
+    alheios = [Polygon(anel(k)).buffer(0) for k in viz if nn[k] >= 3]
+    for i in sorted(ids, key=lambda i: -area(anel(i))):
+        P = Polygon(anel(i)).buffer(0)
+        outros = [q for q in list(feitas.values()) + alheios if q.intersects(P) and q.intersection(P).area > 4]
+        r = aparado(anel(i), pista, unary_union(outros) if outros else None)
+        if r is None: continue
+        feitas[i] = Polygon(r).buffer(0)
+        casas.append([i, round(base[i] / 50 - 50, 2), round(base[i] / 50 - 50 + alt[i] / 100, 2)] + [round(float(v), 1) for p in r for v in p])
+    casas.sort(key=lambda c: c[0])
     # os vizinhos que continuam genéricos: muro, árvore, carro e beiral não podem entrar neles
-    meus = set(ids); C = np.array([np.mean(anel(i), axis=0) for i in ids]); o = []
-    for k in np.flatnonzero((cx > x0) & (cx < x1) & (cy > y0) & (cy < y1)):
-        if k not in meus and ((C - (cx[k], cy[k])) ** 2).sum(1).min() < 45 ** 2:
-            o.append([round(base[k] / 50 - 50 + alt[k] / 100, 2)] + [round(v, 1) for p in anel(k) for v in p])
+    # as que não vão ser desenhadas também contam como vizinhas
+    viz += [i for i in ids if i not in feitas]
+    o = [[round(base[k] / 50 - 50 + alt[k] / 100, 2)] + [round(float(v), 1) for p in anel(k) for v in p] for k in viz]
     lista.append({"g": g["g"], "p": casas, "o": o, "r": ruas})
 
 (SITE / "novos_dados.js").write_text("// gerado por _scripts/novos.py: por grupo, p = [índice no predios.bin, base, topo, x, y, …] o = vizinhos genéricos [topo, x, y, …] e r = ruas [x0, y0, x1, y1, largura]\n"

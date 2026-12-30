@@ -8,7 +8,7 @@ import { assentando } from './assenta.js';
 import { criaNaPista, anotaCasas, anotaMuros } from './pista.js';
 import { carro } from './centro.js';
 import { DADOS } from './novos_dados.js';
-import { quintal as enfeita, arco, serra, patioGalpao } from './novos_extras.js';
+import { quintal as enfeita, barreira, arco, serra, patioGalpao } from './novos_extras.js';
 
 export const PARTES = DADOS.length;
 
@@ -26,7 +26,7 @@ const sorteio = (x, y) => { let s = (Math.imul(Math.round(x * 5), 73856093) ^ Ma
 
 // prédios e ruas de cada parte, e uma grade de 12 m para "tem prédio aqui?"
 const PARTE = [];
-function parte(i) {
+export function parte(i) {
   if (PARTE[i]) return PARTE[i];
   const d = DADOS[i], grade = new Map(), poe = c => { for (let gx = Math.floor((c.x0 - 6) / 12); gx <= Math.floor((c.x1 + 6) / 12); gx++) for (let gy = Math.floor((c.y0 - 6) / 12); gy <= Math.floor((c.y1 + 6) / 12); gy++) { const q = gx * 65536 + gy; (grade.get(q) || grade.set(q, []).get(q)).push(c); } }, casas = d.p.map(([id, z0, zt, ...v]) => {
     const r = []; for (let k = 0; k < v.length; k += 2) r.push([v[k], v[k + 1]]); if (area2(r) < 0) r.reverse();
@@ -44,6 +44,7 @@ function parte(i) {
   for (const c of casas) {
     c.vao = 2; const viz = new Set(); for (const p of [...c.r, [c.cx, c.cy]]) for (const o of perto(...p)) if (o !== c && o.x0 < c.x1 + 1 && o.x1 > c.x0 - 1 && o.y0 < c.y1 + 1 && o.y1 > c.y0 - 1) viz.add(o);
     for (const o of viz) { for (const p of c.r) c.vao = Math.min(c.vao, ateLado(p, o.r)); for (const p of o.r) c.vao = Math.min(c.vao, ateLado(p, c.r)); }
+    for (const p of beira(c.r)) for (const q of d.r) { const ux = q[2] - q[0], uy = q[3] - q[1], t = Math.max(0, Math.min(1, ((p[0] - q[0]) * ux + (p[1] - q[1]) * uy) / (ux * ux + uy * uy || 1))); c.vao = Math.min(c.vao, Math.max(0, Math.hypot(p[0] - q[0] - ux * t, p[1] - q[1] - uy * t) - q[4] / 2)); }      // nem sobre a rua
   }
   return PARTE[i] = { casas, emCasa, perto, ruas: d.r, naPista: criaNaPista(d.r) };
 }
@@ -53,7 +54,12 @@ export const semCarroNovos = (x, y, so) => daParte(so, x, y, .6);
 export function pintaNovos() {}
 
 // ---------- forma: o contorno vira de um a cinco retângulos no eixo do prédio, um telhado em cada ----------
-function retangulos(c) {
+const aoAnel = (p, r) => r.reduce((m, a, k) => { const b = r[(k + 1) % r.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.min(m, Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)); }, 1e9);
+const beira = r => r.flatMap((a, i) => { const b = r[(i + 1) % r.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .6) || 1; return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
+// quanto as paredes da forma se afastam do contorno do mapa (que é o que o drone e o carro batem), para fora e para dentro
+const segue = (c, aneis, naPista) => aneis.every(an => beira(an).every(p => (dentro(c.r, ...p) || aoAnel(p, c.r) < .8) && !naPista(...p, -.25))) && beira(c.r).every(p => aneis.some(an => dentro(an, ...p)) || aneis.some(an => aoAnel(p, an) < 1.2));
+export function formaDe(c, naPista) { for (const tol of [1.3, .8, .45]) { const f = retangulos(c, tol); if (f && segue(c, f.aneis, naPista)) return f; } return null; }
+function retangulos(c, fina) {
   let ang = 0, maior = 1e18;                       // o eixo do menor retângulo envolvente
   c.r.forEach((a, i) => {
     const b = c.r[(i + 1) % c.r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1) return;
@@ -61,7 +67,7 @@ function retangulos(c) {
     const A = (Math.max(...U) - Math.min(...U)) * (Math.max(...V) - Math.min(...V)); if (A < maior - .5) { maior = A; ang = t; }
   });
   const co = Math.cos(ang), se = Math.sin(ang), P = c.r.map(p => [p[0] * co + p[1] * se, -p[0] * se + p[1] * co]);
-  const cortes = (k, tol = 1.3) => { const v = P.map(p => p[k]).sort((a, b) => a - b), g = [[v[0]]]; for (const x of v.slice(1)) x - g.at(-1)[0] < tol ? g.at(-1).push(x) : g.push([x]); return g.length > 9 ? cortes(k, tol * 1.6) : g.map((q, i) => i === 0 ? q[0] : i === g.length - 1 ? q.at(-1) : q.reduce((a, b) => a + b) / q.length); };      // no máximo 8 faixas: a busca cresce com a quarta potência
+  const cortes = (k, tol = fina) => { const v = P.map(p => p[k]).sort((a, b) => a - b), g = [[v[0]]]; for (const x of v.slice(1)) x - g.at(-1)[0] < tol ? g.at(-1).push(x) : g.push([x]); return g.length > 9 ? cortes(k, tol * 1.6) : g.map((q, i) => i === 0 ? q[0] : i === g.length - 1 ? q.at(-1) : q.reduce((a, b) => a + b) / q.length); };      // no máximo 8 faixas: a busca cresce com a quarta potência
   const U = cortes(0), V = cortes(1), nu = U.length - 1, nv = V.length - 1;
   if (nu < 1 || nv < 1) return null;
   const cheia = []; let tot = 0;
@@ -147,13 +153,17 @@ function frente(anel, ruas) {
 // retângulo na parede: u ao longo (do meio), z, d para fora
 const naParede = (G, f, u0, u1, z0, z1, d, cor, m = TINTA) => { const p = (u, z) => [f.x + f.ux * u + f.nx * d, f.y + f.uy * u + f.ny * d, z]; G.pol([p(u0, z0), p(u1, z0), p(u1, z1), p(u0, z1)], cor, m); };
 // tábua ou laje saindo da parede
-const saliencia = (G, f, u0, u1, z0, z1, d0, d1, cor, m = TINTA) => { const p = (u, d) => [f.x + f.ux * u + f.nx * d, f.y + f.uy * u + f.ny * d]; G.prisma([p(u0, d0), p(u0, d1), p(u1, d1), p(u1, d0)], z0, z1, cor, m); };
+let pista = () => false;      // a da parte que está sendo montada
+const avanca = (f, u0, u1, d) => [u0, (u0 + u1) / 2, u1].some(u => pista(f.x + f.ux * u + f.nx * d, f.y + f.uy * u + f.ny * d, -.4));
+// aba, toldo ou laje fina que passaria do meio-fio não sai
+const saliencia = (G, f, u0, u1, z0, z1, d0, d1, cor, m = TINTA) => { if (d1 > .2 && z1 - z0 < 1.1 && avanca(f, u0, u1, d1)) return; const p = (u, d) => [f.x + f.ux * u + f.nx * d, f.y + f.uy * u + f.ny * d]; G.prisma([p(u0, d0), p(u0, d1), p(u1, d1), p(u1, d0)], z0, z1, cor, m); };
 
-function muro(G, chao, a, b, alt, cor, grade, livre, tipo) {
+function muro(G, chao, a, b, alt, cor, grade, livre, tipo, bate) {
   const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), n = Math.max(1, Math.round(l / 2.4)), px = -dy / l * .09, py = dx / l * .09;
   for (let i = 0; i < n; i++) {
     const p = [a[0] + dx * i / n, a[1] + dy * i / n], q = [a[0] + dx * (i + 1) / n, a[1] + dy * (i + 1) / n]; if (![0, .2, .4, .6, .8, 1].every(s => livre(p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s))) continue;      // o trecho inteiro fora de casa e da pista
     const q0 = q;
+    bate.poe(p, q, Math.max(chao(...p), chao(...q)) + alt);
     const zp = chao(...p), zq = chao(...q), z = Math.max(zp, zq), base = Math.min(zp, zq) - .4, v = [[p[0] - px, p[1] - py], [q[0] - px, q[1] - py], [q[0] + px, q[1] + py], [p[0] + px, p[1] + py]];
     if (tipo === 'viva') { const h = Math.min(alt, 1.35), e = 2.6, w = v.map(([x, y], j) => [x + (j < 2 ? -px : px) * e, y + (j < 2 ? -py : py) * e]); if (w.every(q => livre(...q))) { G.prisma(w, base, z + h - .18 + (i % 3) * .07, [[64, 104, 48], [76, 116, 52], [58, 94, 46]][i % 3]); continue; } }
     if (tipo === 'ripa') { const m = 9, ex = dx / l * .09, ey = dy / l * .09, madeira = [156, 116, 76]; for (let q = 0; q < m; q++) { const x = p[0] + (q + .5) / m * (q0[0] - p[0]), y = p[1] + (q + .5) / m * (q0[1] - p[1]); G.pol([[x - ex, y - ey, base], [x + ex, y + ey, base], [x + ex, y + ey, z + alt - .12], [x, y, z + alt], [x - ex, y - ey, z + alt - .12]], q % 3 ? madeira : madeira.map(c => c * .86)); } G.pol([[...p, z + alt * .65], [...q0, z + alt * .65], [...q0, z + alt * .65 + .09], [...p, z + alt * .65 + .09]], [110, 80, 54]); continue; }
@@ -194,7 +204,7 @@ function casa(c, forma, f, rn, k, ctx) {
     // porta, toldo ou varanda, degrau e, nos sobrados, sacada
     const larg = Math.min(f.l, 16), u = (rn() < .5 ? -1 : 1) * Math.max(0, larg / 2 - 1.2) * (.3 + .6 * rn()), zs = chao(f.x + f.ux * u + f.nx * .4, f.y + f.uy * u + f.ny * .4), zp = Math.max(c.z0, Math.min(zs, c.zt - 2.4));
     naParede(G, f, u - .56, u + .56, zp, zp + 2.28, .09, ALVO); naParede(G, f, u - .46, u + .46, zp, zp + 2.18, .12, PORTA); naParede(G, f, u + .24, u + .32, zp + 1.02, zp + 1.1, .14, [200, 180, 110], METAL);
-    const varanda = rn() < .42 && f.l > 5 && f.d > 2.2;
+    const varanda = rn() < .42 && f.l > 5 && f.d > 2.2 && !avanca(f, u - 2.2, u + 2.2, Math.min(1.9, f.d - .8));
     if (varanda) {
       const a = Math.max(-f.l / 2 + .15, u - 2.2), b = Math.min(f.l / 2 - .15, u + 2.2), prof = Math.min(1.9, f.d - .8);
       saliencia(G, f, a, b, zp + 2.5, zp + 2.66, 0, prof, cob, mat); for (const q of [a + .12, b - .12]) saliencia(G, f, q - .08, q + .08, zp - .2, zp + 2.5, prof - .2, prof - .04, ALVO); saliencia(G, f, a, b, zp - .6, zp + .04, 0, prof, CONC);
@@ -282,7 +292,7 @@ function caminhao(G, x, y, a, z, rn) {
 
 export const montaNovos = ({ chao, so }) => function* (k) {
   for (const i of so === undefined ? DADOS.map((_, n) => n) : [so]) {
-    const P = parte(i), T = new Obra(0, 0, 0, 0), pisos = new Obra(0, 0, 0, 0);
+    const P = parte(i), T = new Obra(0, 0, 0, 0), pisos = new Obra(0, 0, 0, 0); pista = P.naPista;
     let G = new Obra(0, 0, 0, 0);
     const vizinhos = c => P.perto(c.cx, c.cy).filter(o => o !== c && o.x0 < c.x1 + 2 && o.x1 > c.x0 - 2 && o.y0 < c.y1 + 2 && o.y1 > c.y0 - 2).map(o => ({ r: o.r, topo: o.zt }));
     const ctx = { G, T, chao, P, vizinhos };
@@ -291,13 +301,13 @@ export const montaNovos = ({ chao, so }) => function* (k) {
     for (const c of P.casas) {
       const rn = sorteio(...c.r[0]), H = c.r.map(p => chao(...p)).sort((a, b) => a - b);
       c.piso = Math.max(c.z0, Math.min(H[H.length >> 1], c.zt - 2.6));
-      const forma = retangulos(c), aneis = forma ? forma.aneis : [c.r], f = frente(aneis.reduce((a, b) => Math.abs(area2(b)) > Math.abs(area2(a)) ? b : a), P.ruas);
+      const forma = formaDe(c, P.naPista), aneis = forma ? forma.aneis : [c.r], f = frente(aneis.reduce((a, b) => Math.abs(area2(b)) > Math.abs(area2(a)) ? b : a), P.ruas);
       const andares = Math.round((c.zt - c.piso) / 3), grande = c.a >= 420 && c.zt - c.piso < 10.5 || c.a >= 1100;
       // o que o drone bate é o contorno do mapa (e é ele que tira o prédio genérico do mesmo lugar)
       const topo = grande ? galpao(c, forma, f, rn, k, ctx) : andares >= 3 && c.a > 190 ? predio(c, forma, f, rn, k, ctx) : casa(c, forma, f, rn, k, ctx);
       k.bateP(c.r, topo);
       const mx = c.r.reduce((s, p) => s + p[0], 0) / c.r.length, my = c.r.reduce((s, p) => s + p[1], 0) / c.r.length;
-      if (!dentro(c.r, mx, my)) k.bateP([[mx - .2, my - .2], [mx + .2, my - .2], [mx + .2, my + .2], [mx - .2, my + .2]], c.z0);      // contorno em L: o meio fica fora dele, e é pelo meio que o genérico sai
+      if (!dentro(c.r, mx, my)) k.bateP([[mx - .2, my - .2], [mx + .2, my - .2], [mx + .2, my + .2], [mx - .2, my + .2]], -1e9);      // contorno em L: o meio fica fora dele, e é pelo meio que o genérico sai
 
       // o lote: grama ou piso em volta (a foto do chão aqui é de antes da obra), muro na frente e árvore no fundo
       const fora = (x, y) => P.naPista(x, y, 1.4), m = grande ? 5.5 : 2.6 + rn() * 1.6;
@@ -320,7 +330,7 @@ export const montaNovos = ({ chao, so }) => function* (k) {
         const lados = lote.map((a, j) => [a, lote[(j + 1) % 4]]);
         const dist = ([a, b]) => f ? ((a[0] + b[0]) / 2 - f.x) * f.nx + ((a[1] + b[1]) / 2 - f.y) * f.ny : 0, fr = lados.reduce((a, b) => dist(b) > dist(a) ? b : a), j = lados.indexOf(fr), L = Math.hypot(fr[1][0] - fr[0][0], fr[1][1] - fr[0][1]);
         const em = s => [fr[0][0] + (fr[1][0] - fr[0][0]) * s, fr[0][1] + (fr[1][1] - fr[0][1]) * s], vao = Math.min(.34, 1.7 / L), meio = .5 + (rn() - .5) * .3;
-        for (const [a, b] of [[fr[0], em(meio - vao)], [em(meio + vao), fr[1]], lados[(j + 1) % 4]]) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .8) continue; muro(G, chao, a, b, alt, cor, grade, livre, tipo); muros.push([a[0], a[1], b[0], b[1], .2]); }
+        for (const [a, b] of [[fr[0], em(meio - vao)], [em(meio + vao), fr[1]], lados[(j + 1) % 4]]) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .8) continue; const bate = barreira(k, tipo === 'viva' ? .24 : .1); muro(G, chao, a, b, alt, cor, grade, livre, tipo, bate); bate.fecha(); muros.push([a[0], a[1], b[0], b[1], .2]); }
       }
       if (!grande) for (let a = 0, na = rn() * 3.6 | 0; a < na; a++) {
         const [x, y] = O.mundo(u0 + 1 + (u1 - u0 - 2) * rn(), v0 + 1 + (v1 - v0 - 2) * rn());
