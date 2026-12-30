@@ -476,6 +476,8 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
     };
     const CORES = [[236, 238, 240], [236, 238, 240], [200, 204, 208], [128, 132, 138], [36, 38, 42], [36, 38, 42], [158, 34, 36], [38, 68, 120], [208, 204, 190], [92, 32, 36]];
     const paradas = D.onibus.map(b => [b.x, b.y]);
+    // carro parado de rua que corre colada na BR-470 não pode cair na pista dela
+    const naBR = (x, y) => D.ways.some(t => !t.ar && t.t.startsWith('trunk') && t.p.some((q, i) => { if (!i) return false; const p = t.p[i - 1], dx = q[0] - p[0], dy = q[1] - p[1], k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - p[0] - dx * k, y - p[1] - dy * k) < t.w / 2 + 1; }));
     for (const w of D.ways) {
       if (w.ar || w.w < 7 || w.piso === 2 || !w.urb || w.t.startsWith('trunk') || w.t.endsWith('link')) continue;
       const comCarro = w.w >= 7.5, chance = (w.w >= 9 ? .16 : .1) * Q.densidade; let falta = 6, sp = 12;
@@ -485,7 +487,7 @@ export function criaMalha({ cena, chao, remendo, topoPredio, registra, aniso, to
         for (; comCarro && falta < l; falta += 5.6) for (const e of [-1, 1]) {
           const x = a[0] + ux * falta - uy * e * (w.w / 2 - 1.05), y = a[1] + uy * falta + ux * e * (w.w / 2 - 1.05);
           if (rn() > chance) continue; const r1 = rn(), r2 = rn(), r3 = rn();      // sorteados antes das conferências: refazer o bloco não muda a cor dos outros
-          if (!dentro(x, y) || emArea(x, y) || pertoJunta(x, y, 7) || perto(onde, x, y, 7) || perto(paradas, x, y, 14) || reservado(x, y, 7) || semCarro(x, y) || !vago(x, y, 1.6)) continue;
+          if (!dentro(x, y) || emArea(x, y) || pertoJunta(x, y, 7) || perto(onde, x, y, 7) || perto(paradas, x, y, 14) || reservado(x, y, 7) || semCarro(x, y) || naBR(x, y) || !vago(x, y, 1.6)) continue;
           instCarro(x, y, ang + (e > 0 && !w.mao ? Math.PI : 0), esc.set(.92 + r1 * .14, .92 + r2 * .22, 1)); const c = CORES[r3 * CORES.length | 0]; cc.push(c[0] / 255, c[1] / 255, c[2] / 255);
         }
         falta -= l;

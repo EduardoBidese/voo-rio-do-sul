@@ -2,7 +2,7 @@
 // O relevo é uma grade de 8 m: escava() abre a passagem nele e montaTunel() refaz o aterro da rodovia por cima.
 import * as THREE from './vendor/three.min.js';
 import { Obra } from './marcos.js';
-import { carro, tubo, matObjeto, contorna } from './centro.js';
+import { tubo, matObjeto, contorna } from './centro.js';
 import { uNoite } from './noite.js';
 import { lampadas } from './lampadas.js';
 
@@ -29,7 +29,11 @@ export const caminhoChao = () => curva(PONTOS), caminhoOeste = () => curva([...O
 let trilha; export const naFila = (x, y, r = 5.5) => { trilha ||= [...caminhoChao(), ...caminhoOeste(), ...caminhoCentro()]; return trilha.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r); };
 
 const sv = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, asa = a => VAO + .55 + Math.max(0, Math.abs(a) - MEIO) * .42;
-const sup = (a, b) => { const t = antes(...doTunel(a, b)), e = BR + .25 - Math.max(0, Math.abs(a) - 7.6) * (Math.abs(a) > MEIO ? .92 : .22) + (Math.abs(a) > MEIO ? .92 * 2.4 - .22 * 2.4 : 0), f = sv(1.25 - Math.abs(b) / 38); return Math.max(t + .06, t + (e - t) * f); };
+// eixo da BR-470 por cima do túnel (a no eixo do túnel, em função de b), pelo traçado de dados/vias.json: a rodovia faz curva ali; perto das bocas fica reto
+const EIXO_BR = [[-45, 16.5], [-31, 9.6], [-16, 4.6], [-6, 2.2], [0, 1], [9, -.1], [26, -.2], [40, 1], [52, 3]];
+const eixoBR = b => { let i = 1; while (i < EIXO_BR.length - 1 && EIXO_BR[i][0] < b) i++; const [p, q] = EIXO_BR[i - 1], [r, t] = EIXO_BR[i]; return (q + (t - q) * (b - p) / (r - p)) * sv((Math.abs(b) - 5) / 9); };
+const COROA = 7.6, sup = (a, b) => { const u = a - eixoBR(b), fora = Math.max(0, Math.abs(u) - COROA), t = antes(...doTunel(a, b)), t0 = antes(...doTunel(a - Math.max(-COROA, Math.min(COROA, u)), b)),     // a coroa é plana de lado a lado, na cota do eixo
+  e = BR + .25 - fora * (Math.abs(u) > MEIO ? .92 : .22) + (Math.abs(u) > MEIO ? .92 * 2.4 - .22 * 2.4 : 0), f = sv((38 - Math.abs(b)) / 28); return Math.max(t + .06, t0 + (e - t0) * f); };
 const ruido = (x, y) => .5 + .22 * Math.sin(x * .55 + y * .31) + .18 * Math.sin(y * .47 - x * .23 + 2) + .1 * Math.sin(x * 1.7 + y * 1.3 + 1);
 
 /** capim, moitas e árvores da encosta, para a mesma copa instanciada da cidade: [x, y, altura, raio, r, g, b, z]; posições ilustrativas */
@@ -86,9 +90,10 @@ export function montaTunel({ cena, chao, remendo, registra, sinais }) {
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(VP), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(VN), 3)); g.setAttribute('aCor', new THREE.BufferAttribute(new Uint8Array(VC), 3, true)); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, remendo(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 'malha-chao', {}, { vCab: 'attribute vec3 aCor; varying vec3 vCorM;', vPos: 'vCorM = aCor;', fCab: 'varying vec3 vCorM;',
       fCor: 'float perto = 1. - smoothstep(25., 110., distance(vWP, cameraPosition)); float n = .62 + .46 * ru3(vWP * .75) + .3 * ru3(vWP * 2.6) * perto + .28 * (ru3(vWP * 9.) - .5) * perto * perto; diffuseColor.rgb = pow(vCorM * mix(1., n, .75), vec3(2.2));' })); m.receiveShadow = true; m.matrixAutoUpdate = false; cena.add(m); }
-  // pista da BR por cima, com faixas e defensas
-  for (let j = -19; j < 19; j++) { const b = j * 2, f = (x0, x1, d, c) => T.pol([[x0, b, sup(x0, b) + d], [x1, b, sup(x1, b) + d], [x1, b + 2, sup(x1, b + 2) + d], [x0, b + 2, sup(x0, b + 2) + d]], c); f(-7, 7, .05, [120, 116, 108]); f(-5.6, 5.6, .08, [98, 97, 95]); for (const x of [-4.9, 4.9]) f(x - .09, x + .09, .11, [236, 236, 230]); for (const x of [-.18, .18]) f(x - .07, x + .07, .11, [226, 180, 54]);
-    for (const x of [-7.2, 7.2]) { if (Math.abs(b) < 30) { const z = sup(x, b), z2 = sup(x, b + 2); T.caixa(x - .06, x + .06, b - .06, b + .06, z - .3, z + .72, [150, 152, 154]); for (const h of [.42, .58]) tubo(T, [x, b, z + h], [x, b + 2, z2 + h], .07, .07, [196, 198, 200], 4); } } }
+  // pista da BR por cima, com faixas e defensas, na curva da rodovia
+  for (let j = -19; j < 19; j++) { const b = j * 2, c0 = eixoBR(b), c1 = eixoBR(b + 2), P = (x, c, y, d) => [c + x, y, sup(c + x, y) + d], f = (x0, x1, d, c) => T.pol([P(x0, c0, b, d), P(x1, c0, b, d), P(x1, c1, b + 2, d), P(x0, c1, b + 2, d)], c); f(-7, 7, .05, [120, 116, 108]); f(-5.6, 5.6, .08, [98, 97, 95]); for (const x of [-4.9, 4.9]) f(x - .09, x + .09, .11, [236, 236, 230]); for (const x of [-.18, .18]) f(x - .07, x + .07, .11, [226, 180, 54]);
+    for (const x of [-7.2, 7.2]) { if (Math.abs(b) < 30) { const p = P(x, c0, b, 0), q = P(x, c1, b + 2, 0); T.caixa(p[0] - .06, p[0] + .06, b - .06, b + .06, p[2] - .3, p[2] + .72, [150, 152, 154]); for (const h of [.42, .58]) tubo(T, [p[0], b, p[2] + h], [q[0], b + 2, q[2] + h], .07, .07, [196, 198, 200], 4);
+      registra([[p[0] - .14, b], [p[0] + .14, b], [q[0] + .14, b + 2], [q[0] - .14, b + 2]].map(v => doTunel(...v)), Math.max(p[2], q[2]) + .8, Math.min(p[2], q[2]) - .5); } } }
   // arco corrugado: anéis claros e escuros, e o vão nas duas bocas
   const N = 18, arco = (r = 0) => Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI * i / N; return [(VAO + r) * Math.cos(t), (ALT + r) * Math.sin(t) ** .8]; }), A0 = arco(), A1 = arco(-.1);
   for (let k = 0; k < 50; k++) { const a = -MEIO + k * .4, b = a + .4, P = k % 2 ? A0 : A1, Q = k % 2 ? A1 : A0, z0 = piso(a), z1 = piso(b); for (let i = 0; i < N; i++) T.pol([[a, P[i][0], z0 + P[i][1]], [a, P[i + 1][0], z0 + P[i + 1][1]], [b, Q[i + 1][0], z1 + Q[i + 1][1]], [b, Q[i][0], z1 + Q[i][1]]], k % 2 ? chapa : chapa2); }
@@ -133,8 +138,12 @@ export function montaTunel({ cena, chao, remendo, registra, sinais }) {
   // postes das bocas (ilustrativos): entre a pista e o muro; a lâmpada acende e faz poça no chão pelo noite.js
   for (const e of [-1, 1]) for (const f of [-1, 1]) { const x = e * 15.5, y = f * 6.5, z = piso(x), P = [160, 163, 166]; T.tronco(x, y, .11, .08, z - .3, z + 6.2, 7, P); tubo(T, [x, y, z + 6.1], [x, y - f * 1.3, z + 6.35], .05, .05, P, 5); T.caixa(x - .18, x + .18, y - f * 1.65 - .28, y - f * 1.65 + .28, z + 6.24, z + 6.42, [120, 122, 126]); contorna(...doTunel(x, y), .2, z - 1, 6); lampadas.push([...doTunel(x, y - f * 1.65), z + 6.22]); }
   for (const a of [-6, 6]) lampadas.push([...doTunel(a, 0), piso(a) + ALT - .5, .5]);
-  const G = new Obra(0, 0, 0, 0); for (const [x, y, d, t, c] of [[2.8, -26, -1, 0, [236, 238, 240]], [2.8, 14, -1, 1, [34, 66, 120]], [-2.8, -9, 1, 2, [168, 32, 34]], [-2.8, 27, 1, 0, [34, 36, 40]]]) carro(G, ...doTunel(x, y), ANG + d * Math.PI / 2, sup(x, y) + .1, 0, { tipo: t, cor: c });
-  const mat = matObjeto(remendo); cena.add(T.malha(mat), G.malha(mat));
-  // o que bate: arco livre no meio, aterro cheio dos lados
-  for (let j = -19; j < 19; j++) { const b = j * 2, r = [[-MEIO, b], [MEIO, b], [MEIO, b + 2], [-MEIO, b + 2]].map(q => doTunel(...q)), t = Math.max(sup(0, b), sup(0, b + 2)) + .1; registra(r, t, b >= -4 && b < 4 ? piso(0) + (Math.abs(b + 1) < 3 ? ALT - .15 : ALT - 1.3) : undefined); }
+  const mat = matObjeto(remendo); cena.add(T.malha(mat));
+  // o que bate. Embaixo: o arco livre no meio e o aterro cheio dos lados, sempre abaixo do asfalto. Por cima: o tabuleiro em rampas contínuas
+  // na curva da BR (o mesmo formato dos elevados), que o carro sobe sem degrau
+  for (let j = -19; j < 19; j++) { const b = j * 2, c0 = eixoBR(b), c1 = eixoBR(b + 2), vao = b >= -4 && b < 4 ? piso(0) + (Math.abs(b + 1) < 3 ? ALT - .15 : ALT - 1.3) : undefined;
+    const baixo = Math.min(...[-MEIO, -5, 0, 5, MEIO].flatMap(a => [sup(a, b), sup(a, b + 1), sup(a, b + 2)])) - .2;
+    registra([[-MEIO, b], [MEIO, b], [MEIO, b + 2], [-MEIO, b + 2]].map(q => doTunel(...q)), vao === undefined ? baixo : Math.max(baixo, vao + .1), vao);
+    const z0 = sup(c0, b) + .08, z1 = sup(c1, b + 2) + .08;
+    registra(Object.assign([[c0 - COROA, b], [c0 + COROA, b], [c1 + COROA, b + 2], [c1 - COROA, b + 2]].map(q => doTunel(...q)), { rampa: { a: doTunel(c0, b), b: doTunel(c1, b + 2), z0, z1, lado: COROA } }), Math.max(z0, z1), vao); }
 }
