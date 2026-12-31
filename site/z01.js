@@ -9,6 +9,7 @@ import { laje, carro, tubo } from './centro.js';
 import { foraCaminho } from './avenidas.js';
 import { naFoto } from './patio.js';
 import { criaNaPista } from './pista.js';
+import { torreDet } from './torres.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
 // cotas [topo, contorno x,y,...] em metros (contorno anti-horário)
@@ -357,6 +358,11 @@ function predio(G, p, chao, rn, letreiros) {
   let base = Math.max(chao(cx, cy), Math.min(zmax - .3, zmin + 1.6)), topo = op.n ? base + op.n * 3.15 + .3 : p.topo;
   if (tipo === 'casa') topo = Math.min(topo, base + 6.4);
   topo = Math.max(topo, base + 3.1); p.zt = topo; p.base = base;
+  if ((tipo === 'res' || tipo === 'sob') && topo - base >= 17) {      // prédio alto: volumes e sacadas em torres.js
+    const T = torreDet(G, { id: p.id, r, base, topo }, chao, naPista, (x, y, z) => !dentroDeAlgum(x, y, z, p)), f = T.frente;
+    if (op.s !== undefined && f.L > 4) { const h = Math.min(.7, (f.L - .5) / 8); letreiros.push([f.w, (f.L - h * 8) / 2, Math.min(f.ze + 2.45, base + 2.6), h * 8, h, op.s, .17]); }
+    p.col = T.colisao; p.zt = T.zt; return;
+  }
   if (op.pilotis) { pilotis(G, p, base, chao); }
   const H = topo - base, nf = Math.max(1, Math.round((H - .2) / 3.15)), fh = (H - .1) / nf, det = C[op.det], telha = TELHAS[op.telha], vid = op.vidro || VID;
   if (op.pilotis) laje(G, r, base + 3.4, topo, cor);
@@ -387,7 +393,7 @@ function predio(G, p, chao, rn, letreiros) {
         w.placa(u + .25, u + l - .25, za, zb, .075, [56, 70, 80], VIDRO); for (const s of [u + .25, u + l * .6, u + l - .25]) w.placa(s - .045, s + .045, za, zb, .09, ALU, METAL); w.placa(u + .25, u + l - .25, zb - .5, zb - .43, .09, ALU, METAL);
         w.caixa(u + .2, u + l - .2, ze - .15, ze + .25, 0, .12, [112, 108, 100]);
         if (op.arcos) continue;
-        else if (!op.m && rn() < .35) { const c = TOLDOS[rn() * TOLDOS.length | 0]; if (!naPista(...mundoP(w, u + l / 2, 1.2), .1)) G.pol([w.p(u + .3, zb + .05, .08), w.p(u + .3, zb - .45, 1), w.p(u + l - .3, zb - .45, 1), w.p(u + l - .3, zb + .05, .08)], c); } }
+        else if (!op.m && rn() < .35) { const c = TOLDOS[rn() * TOLDOS.length | 0]; if (p.id !== 13157 && !naPista(...mundoP(w, u + l / 2, 1.2), .1)) G.pol([w.p(u + .3, zb + .05, .08), w.p(u + .3, zb - .45, 1), w.p(u + l - .3, zb - .45, 1), w.p(u + l - .3, zb + .05, .08)], c); } }
       if (op.m && ![.1, .5, .9].some(f => naPista(...mundoP(w, L * f, 1.3), .1)) && H > 4) { w.caixa(.03, L - .03, zt - .05, zt + .14, 0, 1.25, [190, 188, 182]); w.placa(.03, L - .03, zt - .1, zt + .2, 1.27, BR); }
     } else if (op.t === 'gar' && ehFrente && L > 3.4) { w.placa(L / 2 - 1.5, L / 2 + 1.5, ze, ze + 2.5, .07, ALU, METAL); for (let z = ze + .4; z < ze + 2.4; z += .4) w.placa(L / 2 - 1.5, L / 2 + 1.5, z, z + .04, .09, [140, 142, 144]); }
     else if (!op.pilotis && !op.curvo && tipo !== 'galpao' && tipo !== 'aleta' && tipo !== 'cego' && L > 2.6) { const n = Math.floor(L / 3.3); for (let i = 0; i < n; i++) { const u = (i + .5) * L / n; if (!livre(u, ze + 1.5)) continue; if (i === (n >> 1) && ehFrente) { w.placa(u - .62, u + .62, ze, ze + 2.35, .07, [100, 70, 46]); w.caixa(u - .8, u + .8, ze + 2.4, ze + 2.55, 0, .25, BR); } else if (base + 2.4 - ze > 1.9) janela(w, u - .65, u + .65, ze + .95, ze + 2.2); else if (tipo === 'casa' && ze + 2.3 < topo) janela(w, u - .65, u + .65, ze + .95, ze + 2.2); } }
@@ -587,7 +593,7 @@ export const montaZ01 = ({ chao }) => function* ({ poe, bate, bateP, troca, solt
   for (const p of lista) {
     if (!p.cor) { bateP(p.r, -1e9); continue; }
     const G = qual(...p.m); predio(G, p, chao, rn, letreiros); if (p.tipo === 'coc') colegio(G, p, chao);
-    if (p.op.curvo) { bateP(p.r, p.base3); bateP(encolhe(p.r, 2.2), p.zt + .75); } else bateP(p.r, p.zt + (p.zt - p.topo > .1 ? 0 : .75)); if (p.id === 12478) bateP([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a, b].map((v, k) => contorno(p.id).reduce((s, q) => s + q[k], 0) / (P[p.id].length >> 1) + v * .5)), -1e9);   // contorno em L: o recuo tira o centro do genérico de dentro
+    if (p.col) for (const [q, z] of p.col) bateP(q, z); else if (p.op.curvo) { bateP(p.r, p.base3); bateP(encolhe(p.r, 2.2), p.zt + .75); } else bateP(p.r, p.zt + (p.zt - p.topo > .1 ? 0 : .75)); if (p.id === 12478) bateP([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a, b].map((v, k) => contorno(p.id).reduce((s, q) => s + q[k], 0) / (P[p.id].length >> 1) + v * .5)), -1e9);   // contorno em L: o recuo tira o centro do genérico de dentro
     if (performance.now() - t > 5) { yield; t = performance.now(); }
   }
   yield;

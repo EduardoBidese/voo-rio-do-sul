@@ -265,7 +265,102 @@ function obra(G, p, chao, rn) {
 }
 
 // -------- os que têm forma própria (chave = número na zona) --------
+// -------- Fundação Cultural: galpões de telha com empenas em degraus, pintura em onda (azul-marinho, azul, amarelo e laranja), letreiro comprido,
+// pátio com toldo, grade azul e caixa-d'água laranja em torre azul (vistos em fotos de licença livre, só para olhar; medidas aproximadas, sem logotipos) --------
+const FC = { LAR: [228, 122, 50], AM: [238, 184, 40], AZ: [30, 92, 180], MAR: [46, 66, 108], CAPA: [34, 70, 158], TELHA1: [164, 94, 66], TELHA2: [138, 82, 60], VID: [46, 60, 76] };
+/** faixas pintadas numa face a→b (anti-horário): marinho embaixo, onda azul, amarelo (a cor da laje) e, com `alto`, laranja em cima. Devolve a parede */
+function pinta(G, chao, a, b, base, topo, alto) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), w = G.par(a[0], a[1], (b[0] - a[0]) / L, (b[1] - a[1]) / L), n = Math.max(1, Math.ceil(L / 1.4));
+  const s0 = (a[0] + a[1]) * .9, navy = s => base + 1.15 + .3 * Math.sin(s * .33 + 1), azul = s => base + 2.25 + .65 * Math.sin(s * .36), lar = s => base + alto + .45 * Math.sin(s * .29 + 2);
+  const tira = (u0, u1, z00, z01, z10, z11, d, cor) => w.o.pol([w.p(u0, z00, d), w.p(u1, z01, d), w.p(u1, z11, d), w.p(u0, z10, d)], cor);
+  for (let i = 0; i < n; i++) {
+    const u0 = i * L / n, u1 = (i + 1) * L / n, p = s0 + u0, q = s0 + u1, g0 = chao(...mundo(w, u0, .3)) - .4, g1 = chao(...mundo(w, u1, .3)) - .4;
+    tira(u0, u1, g0, g1, azul(p), azul(q), .03, FC.AZ); tira(u0, u1, g0, g1, navy(p), navy(q), .045, FC.MAR);
+    if (alto) tira(u0, u1, lar(p), lar(q), topo, topo, .035, FC.LAR);
+  }
+  return w;
+}
+function janelaAzul(w, u0, u1, z0, z1) { w.placa(u0 - .12, u1 + .12, z0 - .12, z1 + .12, .06, FC.CAPA); w.placa(u0, u1, z0, z1, .09, FC.VID, VIDRO); const n = Math.max(1, Math.round((u1 - u0) / .5)); for (let i = 1; i < n; i++) { const u = u0 + (u1 - u0) * i / n; w.placa(u - .025, u + .025, z0, z1, .1, FC.CAPA); } w.placa(u0, u1, (z0 + z1) / 2 - .025, (z0 + z1) / 2 + .025, .1, FC.CAPA); }
+/** empena em degraus: três blocos cada vez mais estreitos, com capa azul, e os pináculos nas pontas */
+function degraus(w, u0, u1, z, alt, cor = FC.LAR) {
+  const m = (u0 + u1) / 2, L = u1 - u0;
+  [1, .66, .34].forEach((k, i) => { const a = m - L * k / 2 + .05, b = m + L * k / 2 - .05, z0 = z + i * alt - (i ? 0 : .3), z1 = z + (i + 1) * alt; w.caixa(a, b, z0, z1, -.3, .07, cor); w.caixa(a - .08, b + .08, z1, z1 + .16, -.38, .15, FC.CAPA); });
+  for (const u of [u0 + .3, u1 - .3]) w.caixa(u - .28, u + .28, z, z + alt + .55, -.34, .12, FC.CAPA);
+}
+function galpaoFC(G, p, chao, rn, L) {     // os galpões do fundo (contorno do levantamento)
+  const r = p.r, zs = r.map(q => chao(...q)), base = Math.max(...zs) - .1, topo = base + 6.4;
+  laje(G, r, Math.min(...zs) - 2, topo, FC.AM); laje(G, r, topo, topo + .05, FC.TELHA2); p.base = base; p.topo = topo;
+  const sul = x => -1620 + (x - 213) * (3 / 31);
+  // telhados de duas águas, cumeeira norte-sul
+  for (const [x0, x1, y0, y1] of [[211, 221.6, -1619, -1600], [211, 219, -1600, -1574.5], [221.6, 232.8, -1617.6, -1599], [232.8, 244, -1616.8, -1599]]) {
+    const O = new Obra((x0 + x1) / 2, (y0 + y1) / 2, Math.PI / 2, topo), lx = (y1 - y0) / 2, ly = (x1 - x0) / 2;
+    O.aguas2(-lx, lx, -ly, ly, .06, ly * .48, FC.TELHA1, TELHA, .12, FC.LAR); O.caixa(-lx, lx, -.12, .12, ly * .48 - .02, ly * .48 + .14, FC.TELHA2); G.junta(O);
+  }
+  // as outras faces: pintura, janelas e portas
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; if (l < 1.5 || a[1] < -1615 && b[1] < -1615) continue;
+    const w = pinta(G, chao, a, b, base, topo, 4.1), patio = ux < -.5 || uy > .5;
+    w.caixa(0, l, topo - .12, topo + .2, -.1, .16, FC.CAPA);
+    for (let u = 1.2; u + 1.3 < l; u += 3.4) { if (dentroDeAlgum(...mundo(w, u + .65, .7), base + 2, p)) continue; janelaAzul(w, u, u + 1.3, base + 1.45, base + 2.75); if (patio && u < 2) w.placa(u + 1.9, u + 2.9, chao(...mundo(w, u + 2.4, .3)), base + 2.35, .08, [38, 40, 48]); }
+  }
+  // frente sul (a rua): empenas em degraus, uma por água
+  const A = [213, sul(213)], B = [246, sul(246)], w = pinta(G, chao, A, B, base, topo, 5.1), l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  for (const [u0, u1] of [[0, 9], [9, 20.2], [20.2, l - 1.8]]) { degraus(w, u0, u1, topo, .95); for (let u = u0 + 1.2; u + 1 < u1 - .4; u += 3.1) { janelaAzul(w, u, u + 1.1, base + 1.5, base + 2.9); janelaAzul(w, u + .1, u + 1, base + 4.45, base + 5.55); } }
+  p.zt = topo + 2.7;
+}
+function esquinaFC(G, p, chao, rn, L) {    // o galpão da esquina, do letreiro
+  const x0 = 244, x1 = 266.2, q = [[x0, -1617], [x1, -1616], [265.6, -1598], [x0, -1598]], base = Math.max(...q.map(v => chao(...v))) - .1, topo = base + 6.4;
+  laje(G, q, Math.min(...q.map(v => chao(...v))) - 2, topo, FC.AM); laje(G, q, topo, topo + .05, [112, 108, 104]); p.base = base; p.topo = topo; p.zt = topo + 2.6; p.extra = [[q, topo + 2.6]];
+  { const O = new Obra((x0 + 265.6) / 2, -1603, 0, topo), lx = (265.6 - x0) / 2; O.aguas2(-lx + .15, lx - .3, -5, 5, .06, 2.3, FC.TELHA1, TELHA, .1, FC.LAR); G.junta(O); }
+  // sul: letreiro sobre o amarelo
+  const s = pinta(G, chao, q[0], q[1], base, topo, 0), ls = Math.hypot(x1 - x0, 1);
+  s.caixa(0, ls, topo - .1, topo + .65, -.25, .08, FC.AM); s.caixa(-.05, ls + .05, topo + .65, topo + .82, -.3, .16, FC.CAPA);
+  for (const u of [.35, ls * .33, ls * .66, ls - .35]) s.caixa(u - .3, u + .3, topo + .65, topo + 1.25, -.32, .14, FC.CAPA);
+  s.caixa(ls - 17.2, ls - 2.2, base + 4.2, base + 6.15, .02, .14, [200, 204, 210]); L.push([s, ls - 16.4, base + 4.42, 13.4, 1.5, 2, .15]);
+  for (let u = 1.5; u + 2 < ls; u += 3.7) janelaAzul(s, u, u + 1.9, base + 1.35, base + 2.55);
+  // leste (a avenida): empena alta em degraus na metade norte
+  const e = pinta(G, chao, q[1], q[2], base, topo, 0), le = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]);
+  e.o.pol([e.p(8.2, base + 4.2, .04), e.p(le, base + 5.3, .04), e.p(le, topo, .04), e.p(8.2, topo, .04)], FC.LAR); degraus(e, 7.8, le, topo, 1);
+  e.caixa(0, 7.8, topo - .1, topo + .55, -.25, .08, FC.AM); e.caixa(-.05, 7.8, topo + .55, topo + .72, -.3, .16, FC.CAPA); e.caixa(.05, .65, topo + .55, topo + 1.2, -.32, .14, FC.CAPA);
+  for (const u of [10, 13.6]) janelaAzul(e, u, u + 1.6, base + 4.1, base + 5.6);
+  for (const u of [1, 4.2, 9.8, 13.4]) janelaAzul(e, u, u + 1.7, base + 1.35, base + 3.4);
+  e.ar(12.4, base + 2.2);
+  // norte (o pátio)
+  const n = pinta(G, chao, q[2], q[3], base, topo, 3.9); for (let u = 2; u + 1.4 < 21; u += 3.6) { if (Math.abs(u - 10) < 2) n.placa(u, u + 1.4, chao(...mundo(n, u + .7, .3)), base + 2.4, .08, [38, 40, 48]); else janelaAzul(n, u, u + 1.4, base + 1.4, base + 2.7); }
+  // toldo branco do pátio, sobre pilares
+  const T = [[223, -1599], [265, -1598], [265, -1591.8], [223, -1592.8]], zt = base + 3.55;
+  G.pol([[223, -1598.9, zt], [265, -1598, zt], [265, -1591.8, zt - .45], [223, -1592.8, zt - .45]], [222, 224, 226], METAL);
+  G.pol([[223, -1592.8, zt - .57], [265, -1591.8, zt - .57], [265, -1598, zt - .12], [223, -1598.9, zt - .12]], [178, 182, 186], METAL);
+  for (let u = 0; u <= 1.001; u += 1 / 8) { const x = 223.4 + 41.3 * u, y = -1592.9 + u * 1; G.caixa(x - .09, x + .09, y - .09, y + .09, chao(x, y) - .3, zt - .5, FC.CAPA); }
+  p.extra.push([T, zt]);
+}
+function patioFC(G, p, chao) {             // a construção térrea ao norte do portão
+  const r = p.r, zs = r.map(v => chao(...v)), base = Math.max(...zs) - .1, topo = base + 3.5;
+  laje(G, r, Math.min(...zs) - 2, topo, FC.AM); p.base = base; p.topo = topo; p.zt = topo + .45;
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1.5) continue;
+    const w = pinta(G, chao, a, b, base - .5, topo, 0); w.caixa(-.1, l + .1, topo - .45, topo + .45, -.15, .5, FC.CAPA);
+    for (let u = 1.4; u + 1.4 < l; u += 3.6) { janelaAzul(w, u, u + 1.4, base + 1.2, base + 2.55); if (u % 2 > 1) w.ar(u + 2.1, base + 2.2); }
+  }
+  laje(G, r, topo, topo + .1, [120, 122, 128]);
+}
+function portaoFC(G, p, chao) {            // no lugar de um "prédio" do levantamento que não existe: a grade azul, o bloco do pátio e a caixa-d'água
+  const x = 266, y0 = -1598, y1 = -1579.2, z = chao(x, (y0 + y1) / 2); p.zt = -1e9;
+  for (let y = y0; y <= y1 + .01; y += (y1 - y0) / 6) G.caixa(x - .09, x + .09, y - .09, y + .09, chao(x, y) - .3, chao(x, y) + 2.7, FC.CAPA);
+  for (let y = y0 + .2; y < y1; y += .26) G.caixa(x - .02, x + .02, y - .02, y + .02, chao(x, y) - .1, chao(x, y) + 2.35, FC.AZ);
+  for (const h of [.18, 2.3]) tubo(G, [x, y0, chao(x, y0) + h], [x, y1, chao(x, y1) + h], .05, .05, FC.CAPA, 4);
+  p.extra = [[[[x - .12, y0], [x + .12, y0], [x + .12, y1], [x - .12, y1]], z + 2.7]];
+  { const bx = 259.5, by = -1586.5, g = chao(bx, by); G.caixa(bx - .3, bx + .3, by - 1.35, by + 1.35, g - .3, g + 2.2, [150, 152, 150]); G.caixa(bx - .45, bx + .45, by - 1.5, by + 1.5, g - .3, g + .35, [120, 122, 122]); p.extra.push([[[bx - .45, by - 1.5], [bx + .45, by - 1.5], [bx + .45, by + 1.5], [bx - .45, by + 1.5]], g + 2.2]); }
+  const tx = 219.5, ty = -1571.5, g = chao(tx, ty), H = 10, P = (k, h) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k % 4], e = 1.75 - .5 * h / H; return [tx + q[0] * e, ty + q[1] * e, g + h]; };
+  for (let k = 0; k < 4; k++) { tubo(G, P(k, -.4), P(k, H), .16, .13, FC.AZ, 5); for (let h = .4; h < H - 1; h += 3.1) { tubo(G, P(k, h), P(k + 1, h + 3.1), .06, .06, FC.AZ, 3); tubo(G, P(k + 1, h), P(k, h + 3.1), .06, .06, FC.AZ, 3); tubo(G, P(k, h + 3.1), P(k + 1, h + 3.1), .07, .07, FC.AZ, 3); } }
+  G.caixa(tx - 1.9, tx + 1.9, ty - 1.9, ty + 1.9, g + H, g + H + .35, FC.CAPA);
+  for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) { const A = [tx + a[0] * 1.85, ty + a[1] * 1.85], B = [tx + b[0] * 1.85, ty + b[1] * 1.85]; tubo(G, [...A, g + H + 1.3], [...B, g + H + 1.3], .04, .04, [170, 176, 190], 3); for (let t = 0; t < 1; t += .25) { const q = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]; tubo(G, [...q, g + H + .35], [...q, g + H + 1.3], .035, .035, [170, 176, 190], 3); } }
+  G.tronco(tx, ty, 1.4, 1.4, g + H + .35, g + H + 3.3, 14, FC.LAR); G.tronco(tx, ty, 1.45, .25, g + H + 3.3, g + H + 3.75, 14, [204, 108, 44]); G.tronco(tx, ty, .04, .02, g + H + 3.75, g + H + 5.4, 4, [90, 92, 96], METAL);
+  p.extra.push([[[tx - 1.9, ty - 1.9], [tx + 1.9, ty - 1.9], [tx + 1.9, ty + 1.9], [tx - 1.9, ty + 1.9]], g + H + 3.75]);
+}
+
 const FORMA = {
+  0: patioFC, 1: portaoFC, 2: esquinaFC, 243: galpaoFC,
   // Colégio Sinodal Ruy Barbosa: fachada cinza de dois andares, esquadrias vermelhas, faixa branca com o nome e portal de entrada
   5(G, p, chao, rn, L) {
     const K = corpo(G, p, chao, 6.6, [112, 116, 122], LAJ), { faces, base, topo } = K, verm = [178, 52, 72];
@@ -603,7 +698,7 @@ export const montaZ04 = ({ chao }) => function* ({ poe, assenta, bateP, troca, s
       if (p.tipo === 'z') { bateP(p.r, -1e9); continue; }     // não existe mais: só tira o genérico
       (FORMA[p.i] || (p.tipo === 'g' || p.tipo === 'a' ? galpao : p.tipo === 'o' ? obra : comum))(G, p, chao, rn, LETREIROS);
       if (p.i === 9) p.zt = Math.max(p.zt, p.topo + 3);
-      bateP(p.r, p.zt);
+      bateP(p.r, p.zt); for (const [q, z] of p.extra || []) bateP(q, z);
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }
       if (performance.now() - marco > 5) { yield; marco = performance.now(); }
     }
