@@ -8,7 +8,7 @@
 import { paredeEmGrade } from './grade.js';
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
-import { frenteCooperativa, noContorno } from './mercados.js';
+import { frenteCooperativa, ladoDaFrente, noContorno } from './mercados.js';
 import { criaNaPista } from './pista.js';
 
 // [-1, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, letreiro]
@@ -147,6 +147,7 @@ function galpaoLiso(chao, faces, p, zmin, topo) {
   for (const f of [...faces].sort((a, b) => b.frente - a.frente || b.L - a.L)) {
     const { w, L } = f;
     w.placa(0, L, zmin - 1.6, topo, 0, p.cor); w.placa(0, L, topo - .18, topo, .012, p.cor.map(c => c * .8));
+    if (noContorno(p.r, 1575, 575) && ladoDaFrente(w.ux, w.uy, L)) continue;
     if (L < 3.2 || !(f.rua || f.frente || [11, 13, 17].some(d => { const q = w.p(L / 2, 0, d); return naPista(q[0], q[1], .5); }))) continue;
     const chaoEm = u => { const q = w.p(u, 0, .4); return chao(q[0], q[1]); };
     let cima = -1e9;                                    // até onde vai o que há no térreo

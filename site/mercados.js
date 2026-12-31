@@ -109,7 +109,7 @@ export function mercadoPublico(G, chao, bateP) {
 
 // ---------- atacarejo da BR-470: galpão de chapa clara, marquise em pilares, faixa na platibanda e pátio de estacionamento ----------
 const R_BR = [[1871.4, 939.6], [1812, 885.8], [1858, 835.6], [1850.2, 828.4], [1867.2, 809.8], [1934.6, 870.8]];
-const PATIOS = [[1, 3, 34, 2, 66], [4, 2, 14, 2, 88]];   // [lado do contorno, de, até (para fora), u0, u1]
+const PATIOS = [[1, 3, 34, 2, 66], [4, 2, 14, 79, 90]];   // [lado do contorno, de, até (para fora), u0, u1]; o segundo começa depois do laço da via de serviço (que vai até u 78)
 const TOTEM = [1853, 807];
 const noPatio = (x, y) => PATIOS.some(([i, d0, d1, u0, u1]) => { const a = R_BR[i], b = R_BR[(i + 1) % 6], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, u = (x - a[0]) * ux + (y - a[1]) * uy, d = (x - a[0]) * uy - (y - a[1]) * ux; return u > u0 - 1 && u < u1 + 1 && d > d0 - 3 && d < d1 + 1; });
 const dentro = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
@@ -235,8 +235,10 @@ export function atacarejoBudag(G, r, chao) {
   return H + .6;
 }
 // por cima do galpão que a zona já desenha: frente branca com marquise e vitrines nos lados voltados para a rodovia
+// lado voltado para a rodovia (sudeste), que a frente nova cobre: a zona não põe ali as vitrines e toldos do galpão
+export const ladoDaFrente = (ux, uy, L) => L > 7 && ux > .55 && uy > .55;
 export function frenteCooperativa(G, r, chao, bateP) {
-  const frentes = lados(G, r).filter(({ a, b, L }) => L > 7 && (b[1] - a[1]) / L > .55 && (a[0] - b[0]) / L < -.55);
+  const frentes = lados(G, r).filter(({ w, L }) => ladoDaFrente(w.ux, w.uy, L));
   const maior = frentes.reduce((m, f) => !m || f.L > m.L ? f : m, null);
   for (const f of frentes) {
     const { w, L, a, b } = f, base = Math.max(chao(...a), chao(...b)) + .15, zz = Math.min(chao(...a), chao(...b)) - .6;
