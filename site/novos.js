@@ -3,6 +3,7 @@
 // Telhados, janelas, portas, cores, muros, pátios, carros e o que há nos quintais (novos_extras.js) são ilustrativos, sorteados pela posição de cada prédio.
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, TELHA, METAL, PISO, GRAMA } from './marcos.js';
+import { atacarejoCanoas } from './mercados.js';
 import { patio } from './patio.js';
 import { assentando } from './assenta.js';
 import { criaNaPista, anotaCasas, anotaMuros } from './pista.js';
@@ -304,7 +305,7 @@ export const montaNovos = ({ chao, so }) => function* (k) {
       const forma = formaDe(c, P.naPista), aneis = forma ? forma.aneis : [c.r], f = frente(aneis.reduce((a, b) => Math.abs(area2(b)) > Math.abs(area2(a)) ? b : a), P.ruas);
       const andares = Math.round((c.zt - c.piso) / 3), grande = c.a >= 420 && c.zt - c.piso < 10.5 || c.a >= 1100;
       // o que o drone bate é o contorno do mapa (e é ele que tira o prédio genérico do mesmo lugar)
-      const topo = grande ? galpao(c, forma, f, rn, k, ctx) : andares >= 3 && c.a > 190 ? predio(c, forma, f, rn, k, ctx) : casa(c, forma, f, rn, k, ctx);
+      const topo = c.id === 16948 ? atacarejoCanoas(G, c.r, chao) : grande ? galpao(c, forma, f, rn, k, ctx) : andares >= 3 && c.a > 190 ? predio(c, forma, f, rn, k, ctx) : casa(c, forma, f, rn, k, ctx);
       k.bateP(c.r, topo);
       const mx = c.r.reduce((s, p) => s + p[0], 0) / c.r.length, my = c.r.reduce((s, p) => s + p[1], 0) / c.r.length;
       if (!dentro(c.r, mx, my)) k.bateP([[mx - .2, my - .2], [mx + .2, my - .2], [mx + .2, my + .2], [mx - .2, my + .2]], -1e9);      // contorno em L: o meio fica fora dele, e é pelo meio que o genérico sai

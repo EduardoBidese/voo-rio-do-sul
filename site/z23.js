@@ -8,6 +8,7 @@
 import { paredeEmGrade } from './grade.js';
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
+import { frenteCooperativa, noContorno } from './mercados.js';
 import { criaNaPista } from './pista.js';
 
 // [-1, tipo, parede, telhado, altura, andares, marcas, forma, lado da frente, contorno anti-horário, número na zona, letreiro]
@@ -454,6 +455,7 @@ export const montaZ23 = ({ chao }) => function* ({ poe, bateP, troca, solta, par
     for (const p of lista) {
       if (celula(p) !== c) continue;
       FORMA[p.tipo](G, p, chao, rn, LETREIROS);
+      if (noContorno(p.r, 1575, 575)) frenteCooperativa(G, p.r, chao, bateP);
       bateP(p.r, p.zt);
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }
       if (performance.now() - marco > 4) { yield; marco = performance.now(); }

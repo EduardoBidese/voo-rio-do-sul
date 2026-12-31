@@ -7,6 +7,7 @@
 // As linhas "const D", "MUROS", "CERCA", "OCOS", "MATA" e "CARROS" são geradas por cache/bairros/Z03/gen.py (não editar à mão).
 import * as THREE from './vendor/three.min.js';
 import { Obra, VIDRO, TELHA, METAL, PISO, TINTA, GRAMA } from './marcos.js';
+import { mercadoPublico, CONTORNO_MP } from './mercados.js';
 import { carro, tubo } from './centro.js';
 import { anotaCasas, anotaMuros, criaNaPista } from './pista.js';
 
@@ -153,22 +154,6 @@ function ginasio(G, p, chao, placas) {          // Ginásio Municipal Artenir We
   w.caixa(cx - 6.2, cx + 6.2, 4, 5.7, .32, .46, [232, 234, 236]); letreiro(placas, w, cx, 4.08, 12, 1, .48);
   G.junta(O); return base + H + h;
 }
-function mercado(G, p, chao, placas) {          // Mercado Público Flávio José dos Santos: galpão de duas águas com cobertura verde e entrada de madeira a leste
-  const r = p[7], c = caixaDe(r), base = chao(...meio(r)) + .1, H = 3.7, VERDE = [58, 116, 84], PAR = [226, 222, 210], TABUA = [84, 58, 42];
-  const O = new Obra(c.x, c.y, c.ang, base), L = c.L / 2, W = c.W / 2;
-  O.caixa(-L, L, -W, W, -1.6, H, PAR);
-  for (const [w, len] of O.faces(-L, L, -W, W)) { w.placa(0, len, -.3, .9, .02, [120, 90, 70]); const n = Math.floor(len / 3.6); for (let i = 0; i < n; i++) { const u = (i + .5) * len / n; w.placa(u - 1.2, u + 1.2, .5, 2.6, .05, VID, VIDRO); w.caixa(u - 1.35, u + 1.35, 2.6, 2.75, 0, .2, MADEIRA); } for (let i = 0; i <= n; i++) w.caixa(i * len / n - .12, i * len / n + .12, -.4, H, 0, .15, MADEIRA); }
-  O.aguas2(-L, L, -W, W, H, 3, VERDE, METAL, 1, TABUA);
-  for (const s of [-1, 1]) { const y = s * (W + .95), q = [[-L - 1, y, H - .55], [L + 1, y, H - .55], [L + 1, y, H + .1], [-L - 1, y, H + .1]]; O.pol(s < 0 ? q : q.reverse(), [44, 92, 66]); }
-  // letreiro nas duas águas compridas e varanda de entrada na ponta leste
-  for (const s of [-1, 1]) { const w = s < 0 ? O.par(-L, -W - 1, 1, 0) : O.par(L, W + 1, -1, 0); letreiro(placas, w, L, H - .55, 9, 0, .06); }
-  const e = O.mundo(L, 0)[0] > O.mundo(-L, 0)[0] ? 1 : -1;
-  for (const y of [-W + 1, -2, 2, W - 1]) O.caixa(e * (L + 3) - .1, e * (L + 3) + .1, y - .1, y + .1, -1, 2.95, MADEIRA);
-  for (let x = .3; x < 3.6; x += .55) O.caixa(e * (L + x) - .08, e * (L + x) + .08, -W + .8, W - .8, 3.05, 3.18, MADEIRA);
-  for (const y of [-W + 1, W - 1]) O.caixa(Math.min(e * L, e * (L + 3.6)), Math.max(e * L, e * (L + 3.6)), y - .08, y + .08, 2.95, 3.08, MADEIRA);
-  const w = e > 0 ? O.par(L, -W, 0, 1) : O.par(-L, W, 0, -1); w.placa(0, 2 * W, 2.5, H, .045, TABUA); w.placa(W - 2, W + 2, -.1, 2.5, .08, ESC); w.empena(W - 3.2, W + 3.2, 3.3, 1.5, .02, .25, MADEIRA);
-  G.junta(O); return base + H + 3;
-}
 function lojaRotula(G, p, chao, placas) {            // loja de roupas na rótula: base escura, vitrine alta e platibanda azul-acinzentada que contorna o prédio
   const r = p[7], base = chao(...meio(r)) + .2, zm = Math.min(...r.map(q => chao(...q))), AZ = [58, 92, 138], AZ2 = [46, 72, 112], m = meio(r);
   const fora = d => r.map(([x, y]) => { const l = Math.hypot(x - m[0], y - m[1]) || 1; return [x + (x - m[0]) / l * d, y + (y - m[1]) / l * d]; });
@@ -297,7 +282,7 @@ function lojaRosa(G, p, chao, rn, placas) {
   const t = predio(G, p, chao, rn, placas), r = p[7], [q, ux, uy, L] = frenteDe(r, p[5]), w = G.par(q[0], q[1], ux, uy), base = chao(...meio(r));
   w.placa(0, L * .36, base - .3, base + 2.55, .09, [196, 46, 96]); w.placa(.6, L * .36 - .6, base + .3, base + 2.2, .11, VID, VIDRO); return t;
 }
-const ESPECIAL = { 12285: rustico, 12273: verde, 12272: mercadoAzul, 16900: doisTons, 12375: lojaRosa, 12309: ginasio, 16836: mercado, 17204: lojaRotula, 17206: chale, 12299: torre, 12300: torre, 12144: educacao, 12317: cac, 12311: cac, 17215: pousada, 16892: redondo, 16823: igreja, 16811: bar };
+const ESPECIAL = { 12285: rustico, 12273: verde, 12272: mercadoAzul, 16900: doisTons, 12375: lojaRosa, 12309: ginasio, 17204: lojaRotula, 17206: chale, 12299: torre, 12300: torre, 12144: educacao, 12317: cac, 12311: cac, 17215: pousada, 16892: redondo, 16823: igreja, 16811: bar };
 // letreiros sobre prédios comuns: índice -> [placa, largura]
 const NOMES = { 12143: [12, 9], 12260: [14, 4.5] };
 
@@ -343,6 +328,7 @@ export const montaZ03 = ({ chao }) => function* ({ poe, assenta, bateP, troca, s
     for (const p of D) {
       if (celula(p) !== c) continue;
       if (p[1] === 'z') { bateP(p[7], -1e9); continue; }     // demolido: só tira o genérico
+      if (p[0] === 16836) { const topo = mercadoPublico(G, chao, bateP); bateP(CONTORNO_MP, topo); for (const [x, y] of CONTORNO_MP) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); } continue; }
       const f = ESPECIAL[p[0]], topo = f ? (f === doisTons ? f(G, p, chao, rn) : f === lojaRosa || f === mercadoAzul ? f(G, p, chao, rn, PLACAS) : f(G, p, chao, PLACAS, rn)) : predio(G, p, chao, rn, PLACAS), nome = NOMES[p[0]];
       if (nome) { const [q, ux, uy, L] = frenteDe(p[7], p[5]), base = chao(...meio(p[7])); letreiro(PLACAS, G.par(q[0], q[1], ux, uy), L / 2, base + 2.75, Math.min(nome[1], L - .3), nome[0], .2); }
       bateP(p[7], topo);

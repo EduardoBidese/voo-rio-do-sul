@@ -6,6 +6,7 @@
 import * as THREE from './vendor/three.min.js';
 import { patio, naFoto } from './patio.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
+import { superDomBosco, noContorno } from './mercados.js';
 import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set([]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
 
@@ -344,7 +345,8 @@ export const montaZ14 = ({ chao }) => function* ({ poe, bateP, troca, solta, par
     for (const p of lista) {
       if (celula(p) !== c) continue;
       if (p.tipo === 'z') { bateP(p.r, -1e9); continue; }
-      (FORMA[p.n] || (p.tipo === 'a' ? abrigo : p.tipo === 'p' ? plano : p.tipo === 't' ? alto : p.tipo === 's' ? galpao : casa))(G, p, chao, rn);
+      if (noContorno(p.r, 1730, -220)) p.zt = superDomBosco(G, p.r, chao);
+      else (FORMA[p.n] || (p.tipo === 'a' ? abrigo : p.tipo === 'p' ? plano : p.tipo === 't' ? alto : p.tipo === 's' ? galpao : casa))(G, p, chao, rn);
       bateP(p.r, p.zt);
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }
       if (performance.now() - marco > 4) { yield; marco = performance.now(); }

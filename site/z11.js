@@ -7,6 +7,7 @@
 // "VERDE_Z", "PORTOES", "REIVINDICA", "CARROS" e "PISCINAS" são geradas por cache/bairros/Z11/gen.py.
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
+import { atacarejoBudag, noContorno } from './mercados.js';
 import { carro } from './centro.js';
 import { patio, chaoPlano, naFoto } from './patio.js';
 import { criaNaPista } from './pista.js';
@@ -384,7 +385,8 @@ export const montaZ11 = ({ chao }) => function* ({ poe, bateP, troca, solta, par
     for (const p of lista) {
       if (celula(p) !== c) continue;
       if (p.tipo === 'z') { bateP(p.r, -1e9); continue; }     // não existe (mais) ou virou parte de outro: só tira o genérico
-      (FORMA[p.forma] || (p.tipo === 'a' ? arcada : p.tipo === 'p' ? plano : p.tipo === 'g' ? barracao : p.tipo === 'x' ? puxado : p.tipo === 'n' ? tenda : casa))(G, p, chao, rn, LETREIROS);
+      if (noContorno(p.r, 70, -1600)) p.zt = atacarejoBudag(G, p.r, chao);
+      else (FORMA[p.forma] || (p.tipo === 'a' ? arcada : p.tipo === 'p' ? plano : p.tipo === 'g' ? barracao : p.tipo === 'x' ? puxado : p.tipo === 'n' ? tenda : casa))(G, p, chao, rn, LETREIROS);
       if (p.tipo === 'p' && p.mc.includes('F')) enfeiteTelhado(G, p, inscrito(p.r), .05);
       bateP(p.r, p.zt);
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }

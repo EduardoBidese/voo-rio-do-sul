@@ -7,6 +7,7 @@
 // "REIVINDICA" são geradas por cache/bairros/Z15/gen.py.
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, VIDRO, METAL, PISO, TELHA, GRAMA } from './marcos.js';
+import { frenteEstrada, noContorno } from './mercados.js';
 import { patio, naFoto } from './patio.js';
 import { criaNaPista } from './pista.js';
 const NA_FOTO = new Set(["e|1960.0,204.0|5","e|2151.0,177.0|5","e|2228.0,-106.0|5","e|2267.0,73.0|4","e|2332.0,-83.0|6","e|2407.0,-220.0|4","e|2469.0,116.0|4","e|2474.0,-230.0|7","e|2493.5,197.0|4","e|2518.0,-244.0|4","e|2542.0,-245.0|4","e|2543.0,-189.0|4","e|2600.0,-241.0|4","e|2604.0,-200.0|12","e|2612.5,-125.5|5","e|2619.0,-105.5|4","e|2674.5,-106.0|7","g|2132.5,174.0|4","g|2179.5,31.0|4","g|2376.0,-207.0|4","g|2565.0,-180.5|4","g|2583.0,-205.0|4","g|2584.0,-225.0|4","g|2639.0,-51.0|4","g|2639.0,-85.0|6","g|2640.0,-120.0|8","r|2053.0,-145.5|4","r|2212.0,-88.0|9","r|2279.5,-182.2|4","r|2323.0,-97.0|4","r|2392.0,-256.0|4","r|2431.5,-245.0|4","r|2442.5,-243.0|4","r|2452.0,-101.5|13","r|2480.0,-94.5|11","r|2520.0,-189.0|4","r|2565.0,-66.0|4"]);   // placas que a ortofoto de 2022 mostra melhor: gerado por cache/cidade/patios_foto.py
@@ -413,6 +414,7 @@ export const montaZ15 = ({ chao }) => function* ({ poe, bateP, troca, solta, par
     for (const p of lista) {
       if (celula(p) !== c) continue;
       if (p.nome >= 0 || p.tipo === 'a') FORMA[p.tipo](G, p, chao, rn, LETREIROS); else comum(G, p, chao, rn, parede);
+      if (noContorno(p.r, 2300, -240)) frenteEstrada(G, chao);
       bateP(p.r, p.zt);
       for (const [x, y] of p.r) { cx[0] = Math.min(cx[0], x); cx[1] = Math.max(cx[1], x); cx[2] = Math.min(cx[2], y); cx[3] = Math.max(cx[3], y); }
       if (performance.now() - marco > 4) { yield; marco = performance.now(); }
