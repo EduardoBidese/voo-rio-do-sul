@@ -170,7 +170,7 @@ function* loja(G, D, chao, it) {
     const p = Math.min(tipo === 'hotel' ? 2.2 : 1.1, livre), a = Math.max(.1, porta - 2), b = Math.min(L - .1, porta + 2);
     if (p >= .4) {
       Wd.caixa(a, b, testaZ - .14, testaZ - .03, .07, p, tipo === 'farmacia' || tipo === 'clinica' ? [236, 238, 236] : [86, 90, 98]);
-      if (tipo === 'hotel' && p > 1.5) for (const u of [a + .12, b - .12]) { const [x, y] = em(u, p - .12); D.tronco(x, y, .07, .07, piso(u, p - .12) - .2, testaZ - .14, 8, ACO, METAL); colide(u, p - .12, .1, .1, testaZ); }
+      if (tipo === 'hotel' && p > (zona ? 1.2 : 1.5)) for (const u of [a + .12, b - .12]) { const [x, y] = em(u, p - .12); D.tronco(x, y, .07, .07, piso(u, p - .12) - .2, testaZ - .14, 8, ACO, METAL); colide(u, p - .12, .1, .1, testaZ); }
     }
   }
   yield;

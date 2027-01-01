@@ -343,11 +343,14 @@ def main():
 
     # comércio em prédio de zona que não tinha vitrine do tipo: o trecho de parede (medido no prédio montado) que vira loja
     alturas_corte = {}
+    nas_zonas = []      # meio de cada trecho que virou loja: ali a bandeira sobre a mesma parede sai
     for tipo, ax, ay, bx, by, F, Tp, zz, rc, *h in json.loads((RAIZ / '_scripts' / 'comercio_terreo.json').read_text(encoding='utf8')):
         a, b = np.array((ax, ay)), np.array((bx, by))
         itens.append((tipo, 'zona', a, b, F, Tp, zz, rc, True, True))
+        nas_zonas.append((a + b) / 2)
         if h:
             alturas_corte[(ax, ay)] = h
+    itens = [it for it in itens if it[1] != 'placa' or not any(np.hypot(*((it[2] + it[3]) / 2 - m)) < 2 for m in nas_zonas)]
     # uma parte (zona) por quadro de 500 m
     partes = {}
     for it in itens:

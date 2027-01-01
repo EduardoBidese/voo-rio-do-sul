@@ -61,7 +61,7 @@ export function criaZonas({ lista, cena, cam, render, chao, remendo, kit, regist
       z.vida = await fatiado(z, () => mod['vida' + nome]({ cena: grupo, chao, remendo, registra: guarda, topoPredio: mundo.topo, toque, so: z.so }), f => { mundo.poe(regs); return f(); });
       // placa de vídeo: malhas e texturas sobem aos poucos e os programas compilam sem travar
       const malhas = []; grupo.traverse(m => { if (m.isMesh) malhas.push(m); });
-      if (z.m !== 'comercio' && z.m !== 'postos') { recorta(malhas, z.caixa); await cede(); }
+      if (z.m !== 'comercio' && z.m !== 'postos') { await fatiado(z, () => recorta(malhas, z.caixa)); await cede(); }
       await fatiado(z, () => afina(malhas));
       for (const m of malhas) {
         for (const v of Object.values(m.material)) if (v?.isTexture) { await cede(); render.initTexture(v); }   // textura grande e malha em quadros separados
