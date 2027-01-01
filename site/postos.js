@@ -27,9 +27,10 @@ const DADOS = [
 {"n":"Posto 14","a":26,"cor":0,"cob":[2011.5,-326,8,23,4.8,2,1],"loja":[2031.3,-322,12,11,2,116],"tot":[1987,-322],"piso":[[1979.3,-321.5],[2029.1,-297.2],[2036.4,-312.1],[2042.5,-324.5],[2036.9,-327.3],[1992.7,-349.6],[1991.4,-346.9]],"rm":[[2004.3,-331.9],[2031.7,-327.1],[2036.6,-319.7]],"carros":2,"oleo":[2000.5,-332,10,9],"cal":[1993,-326],"r":[[3.75,1952.3,-238.8,1972.6,-317.5],[3.75,2035.0,-347.3,2042.0,-385.8],[5.0,2075.4,-267.1,2014.1,-297.9],[5.0,2014.1,-297.9,1972.6,-317.5],[5.0,1972.6,-317.5,1900.5,-352.7],[5.0,1970.1,-378.7,1987.8,-369.8],[5.0,1987.8,-369.8,2035.0,-347.3],[5.0,2035.0,-347.3,2115.6,-305.8]],"fr":1.7,"chao":[[[2029.1,-297.2],[2036.4,-312.1],[2042.5,-324.5],[2036.9,-327.3],[1992.7,-349.6],[1991.4,-346.9],[1979.3,-321.5]]]},
 {"n":"Posto 15","a":46,"cor":4,"cob":[-2010.5,-2722,15,26,5.8,2,1],"loja":[-1997.5,-2736,18,9,0],"tot":[-2023,-2712],"piso":[[-2027.0,-2716.0],[-2013.0,-2702.0],[-1993.0,-2718.0],[-1983.0,-2732.0],[-1998.0,-2745.0],[-2012.0,-2734.0]],"rm":[[-2004.9,-2716.0],[-1994.1,-2729.6],[-2009.5,-2744.8]],"carros":0,"fechado":1,"parados":[[-1988.5,-2726,46],[-2001,-2714,136]],"r":[[5.5,-1990.6,-2646.3,-2011.4,-2667.6],[5.5,-2011.4,-2667.6,-2030.0,-2684.7],[5.5,-2030.0,-2684.7,-2048.9,-2702.2],[5.5,-2048.9,-2702.2,-2061.2,-2712.8],[5.5,-2061.2,-2712.8,-2071.2,-2721.5]],"fr":1.2},
 {"n":"Posto 16","a":193.6,"cor":6,"cob":[576.6,-983,13,9.5,4.5,1,1],"loja":[580.5,-972.3,23,7.4,3,180],"tot":[587.6,-988],"piso":[[565.0,-976.0],[590.0,-976.0],[596.0,-985.3],[567.0,-999.2],[564.5,-995.0]],"rm":[[581.4,-978.2]],"carros":2,"anexo":[592,-979.5,8,7,6.5,25],"r":[[3.75,437.9,-974.6,544.4,-968.6],[3.75,544.4,-968.6,548.8,-968.3],[3.75,548.8,-968.3,555.3,-968.0],[5.0,660.9,-962.5,621.7,-981.5],[5.0,621.7,-981.5,617.6,-983.5],[5.0,617.6,-983.5,573.5,-1005.2],[4.5,555.3,-968.0,554.6,-953.7],[4.5,554.6,-953.7,550.6,-869.7],[4.5,557.0,-992.7,555.3,-968.0],[4.5,573.5,-1005.2,567.8,-1002.8],[4.5,567.8,-1002.8,562.8,-999.5],[4.5,562.8,-999.5,559.6,-996.4],[4.5,559.6,-996.4,557.0,-992.7],[4.5,557.0,-992.7,557.4,-999.8],[4.5,557.4,-999.8,557.4,-1001.1],[4.5,557.4,-1001.1,557.6,-1005.9],[4.5,557.6,-1005.9,557.5,-1009.1],[4.5,557.5,-1009.1,556.2,-1014.1],[5.0,573.5,-1005.2,565.8,-1009.0],[5.0,565.8,-1009.0,564.4,-1009.7],[5.0,564.4,-1009.7,556.2,-1014.1],[5.0,556.2,-1014.1,546.6,-1019.1],[5.0,546.6,-1019.1,539.6,-1023.7]],"fr":0.8},
-{"n":"Posto 17","a":290,"cor":0,"cob":[571.8,-3212,8,7,4.4,1,1],"loja":[564.2,-3214.7,8,6,1],"tot":[573,-3205],"piso":[[560.0,-3219.0],[566.0,-3202.0],[576.0,-3204.0],[580.0,-3219.0]],"rm":[[570.6,-3216.8]],"carros":1,"r":[[5.0,559.5,-3141.7,570.9,-3174.3],[5.0,570.9,-3174.3,595.0,-3238.6],[5.0,595.0,-3238.6,605.7,-3264.8]],"fr":1.2},
+{"n":"Posto 17","a":290,"cor":0,"cob":[571.8,-3212,8,7,4.4,1,1],"loja":[564.2,-3214.7,8,6,1],"tot":[574.9,-3203.4],"piso":[[560.0,-3219.0],[566.0,-3202.0],[576.0,-3204.0],[580.0,-3219.0]],"rm":[[570.6,-3216.8]],"carros":1,"r":[[5.0,559.5,-3141.7,570.9,-3174.3],[5.0,570.9,-3174.3,595.0,-3238.6],[5.0,595.0,-3238.6,605.7,-3264.8]],"fr":1.2},
 {"n":"Posto 18","a":206,"cor":4,"cob":[1788,-231.5,15,11,4.6,1,2],"loja":[1780.5,-213.5,14,9,1],"tot":[1777,-239],"piso":[[1768.0,-212.0],[1785.0,-203.0],[1791.0,-214.0],[1803.0,-233.0],[1783.0,-244.0]],"rm":[[1784.3,-222.8]],"carros":2,"cal":[1797,-226],"r":[[4.5,1748.5,-274.7,1763.3,-267.4],[4.5,1763.3,-267.4,1776.2,-261.1],[4.5,1776.2,-261.1,1807.6,-325.3],[4.5,1749.6,-206.2,1749.4,-191.4],[3.75,1776.2,-261.1,1815.2,-241.8],[3.75,1815.2,-241.8,1873.0,-213.4],[4.5,1749.6,-206.2,1734.9,-175.9],[4.5,1776.2,-261.1,1749.6,-206.2]],"fr":1.7,"chao":[[[1785.0,-203.0],[1791.0,-214.0],[1791.14,-214.22],[1789.41,-215.0],[1791.02,-218.54],[1793.23,-217.53],[1803.0,-233.0],[1783.0,-244.0],[1768.0,-212.0]]]},
 {"n":"Posto 19","a":134,"cor":5,"cob":[259.3,-1325.4,15,10,4.8,1,2],"loja":[266.7,-1318.2,14,7,0],"tot":[250,-1334.5],"piso":[[247.0,-1325.0],[264.0,-1308.0],[277.0,-1321.0],[258.0,-1341.0],[249.0,-1335.0]],"rm":[[262.6,-1322.4]],"carros":2,"telha":1,"r":[[5.0,203.8,-1311.4,227.1,-1329.6],[3.75,227.1,-1329.6,244.8,-1313.9],[3.75,244.8,-1313.9,246.1,-1311.2],[3.75,246.1,-1311.2,246.4,-1307.9],[3.75,246.4,-1307.9,249.8,-1278.7],[3.75,249.8,-1278.7,253.4,-1269.1],[4.5,322.0,-1310.8,276.0,-1347.5],[3.0,267.0,-1376.3,263.0,-1373.1],[3.0,263.0,-1373.1,258.5,-1371.5],[3.0,258.5,-1371.5,253.3,-1371.0],[3.0,253.3,-1371.0,248.6,-1371.6],[3.0,276.0,-1347.5,270.6,-1348.6],[3.0,270.6,-1348.6,265.1,-1349.1],[3.0,265.1,-1349.1,255.1,-1348.7],[5.0,263.8,-1357.3,259.8,-1353.1],[5.0,259.8,-1353.1,255.1,-1348.7],[5.0,246.5,-1344.9,249.9,-1349.4],[5.0,249.9,-1349.4,253.1,-1354.0],[5.0,253.1,-1354.0,254.9,-1358.4],[5.0,254.9,-1358.4,256.3,-1364.1],[5.0,255.1,-1348.7,246.5,-1344.9],[5.0,267.2,-1384.9,267.0,-1379.4],[5.0,267.0,-1379.4,267.0,-1376.3],[5.0,263.8,-1357.3,256.3,-1364.1],[5.0,248.6,-1371.6,154.5,-1459.9],[5.0,227.1,-1329.6,233.6,-1334.7],[5.0,233.6,-1334.7,240.0,-1339.8],[5.0,240.0,-1339.8,246.5,-1344.9],[5.0,267.0,-1376.3,267.3,-1371.3],[5.0,267.3,-1371.3,267.1,-1366.2],[5.0,267.1,-1366.2,266.0,-1361.8],[5.0,266.0,-1361.8,263.8,-1357.3],[4.5,276.0,-1347.5,271.2,-1351.4],[4.5,271.2,-1351.4,268.7,-1353.4],[4.5,268.7,-1353.4,263.8,-1357.3],[5.0,256.3,-1364.1,248.6,-1371.6]],"fr":1.4},
+{"n":"Posto 20","a":35,"cor":1,"cob":[-3718.0,-3866.7,15,24,4.9,2,1],"loja":[-3717.2,-3888.7,14,9,0],"tot":[-3718.0,-3842.3],"piso":[[-3746.8,-3858.8],[-3716.4,-3837.5],[-3695.0,-3866.5],[-3711.9,-3880.7],[-3707.8,-3888.2],[-3720.9,-3897.4]],"rm":[],"carros":2,"cam":1,"cal":[-3702.3,-3863.0],"r":[[5.5,-3711.8,-3803.6,-3809.5,-3868.8]],"fr":1.7},
 ];
 
 const RAD = Math.PI / 180;
@@ -54,7 +55,7 @@ const PELE = [[232, 190, 156], [196, 142, 104], [134, 92, 66]];
 // ---------- atlas das placas ----------
 const REG = {};
 for (let i = 0; i < 8; i++) { REG['faixa' + i] = [0, i * 64, 512, 64]; REG['posto' + i] = [512, i * 64, 256, 64]; REG['topo' + i] = [768, i * 64, 256, 64]; }
-Object.assign(REG, { conv: [0, 512, 512, 96], lava: [512, 512, 512, 96], oleo: [0, 608, 512, 96], cal: [512, 608, 256, 96], preco: [0, 704, 256, 320], luz: [262, 710, 52, 52] });
+Object.assign(REG, { conv: [0, 512, 512, 96], lava: [512, 512, 512, 96], oleo: [0, 608, 512, 96], cal: [512, 608, 256, 96], preco: [0, 704, 256, 320], luz: [262, 710, 52, 52], bomba: [320, 704, 160, 224], forro: [256, 840, 64, 64], gela: [480, 704, 544, 160], prat: [480, 864, 544, 160] });
 function* atlas() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), rgb = v => `rgb(${v.join(',')})`;
   yield; g.textAlign = 'center'; g.textBaseline = 'middle'; const F = 'Montserrat,Arial,sans-serif';
@@ -69,6 +70,19 @@ function* atlas() {
   yield; g.fillStyle = '#eceee8'; g.fillRect(0, 704, 256, 320);
   yield; ['GASOLINA', 'ADITIVADA', 'ETANOL', 'DIESEL'].forEach((t, i) => { const y = 704 + i * 80; g.fillStyle = '#23272d'; g.fillRect(8, y + 8, 240, 64); txt(t, 128, y + 24, 24, '#fff', 224); g.fillStyle = '#e8a23a'; for (let j = 0; j < 4; j++) g.fillRect(62 + j * 36 + (j > 1 ? 6 : 0), y + 42, 26, 22); });   // sem valor nenhum
   g.fillStyle = '#fffdf0'; g.fillRect(256, 704, 64, 64);
+  const ret = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); }; let r = 11; const rn = n => (r = r * 16807 % 2147483647) % n;
+  // face da bomba: visor sem valor nenhum, três produtos e teclado
+  yield; ret(320, 704, 160, 224, '#e9ebe6'); ret(330, 712, 140, 80, '#1d252c');
+  for (const [t, y] of [['TOTAL', 732], ['LITROS', 770]]) { txt(t, 362, y - 8, 14, '#c9d2d6', 60); ret(396, y - 18, 68, 26, '#0c1a12'); for (let i = 0; i < 4; i++) ret(402 + i * 15 + (i > 1 ? 4 : 0), y - 6, 10, 4, '#86e39a'); }
+  ['#d89a2c', '#3f8a54', '#3a3f46'].forEach((c, i) => { ret(330 + i * 48, 800, 44, 40, c); ret(338 + i * 48, 808, 28, 6, '#fff'); ret(342 + i * 48, 820, 20, 4, '#e8e8e4'); });
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) ret(340 + j * 22, 850 + i * 17, 17, 12, '#5a6067'); ret(420, 850, 44, 62, '#9aa0a6'); ret(428, 858, 28, 6, '#14181c');
+  ret(256, 840, 64, 64, '#c9cbc8'); ret(259, 843, 58, 58, '#dfe1dd');
+  // geladeiras de porta de vidro no fundo e prateleiras de lado (sem rótulo nem marca)
+  const CORES = ['#c8463a', '#e0a83a', '#3f7fc0', '#54a05a', '#f0ead8', '#8a5aa8', '#e0782c', '#2f9a9a'];
+  yield; ret(480, 704, 544, 160, '#aeb6bc');
+  for (let p = 0; p < 7; p++) { const x = 484 + p * 77; ret(x, 708, 74, 152, '#3a434b'); ret(x + 4, 712, 66, 140, '#e6f6fb'); for (let l = 0; l < 4; l++) { const y = 712 + l * 35, c = CORES[(p * 3 + l) % 8]; for (let i = 0; i < 6; i++) { const alt = 18 + rn(3) * 4; ret(x + 7 + i * 10.5, y + 31 - alt, 8, alt, rn(4) ? c : CORES[rn(8)]); ret(x + 9 + i * 10.5, y + 27 - alt, 4, 4, '#55606a'); } ret(x + 4, y + 31, 66, 4, '#8b969e'); } ret(x + 64, 760, 4, 40, '#cfd6da'); }
+  yield; ret(480, 864, 544, 160, '#e4e0d4');
+  for (let l = 0; l < 4; l++) { const y = 870 + l * 38; for (let x = 486; x < 1012;) { const w = 12 + rn(4) * 5, alt = 16 + rn(4) * 4, c = CORES[rn(8)]; for (let i = 0; i < 3 && x < 1012; i++, x += w + 1) { ret(x, y + 30 - alt, w, alt, c); ret(x + 2, y + 34 - alt, w - 4, 5, '#fff'); } x += 5; } ret(480, y + 30, 544, 5, '#8a8f94'); }
   return c;
 }
 
@@ -79,11 +93,12 @@ function quad(x, y, z, n, w, h, reg) {           // placa vertical: centro, dire
   for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P2.push(x + rx * s, z + h / 2 * t, -(y + ry * s)); UV.push((s < 0 ? u + 1 : u + a - 1) / 1024, 1 - (t < 0 ? v + b - 1 : v + 1) / 1024); }
   IX.push(i, i + 1, i + 2, i, i + 2, i + 3);
 }
-function luz(x, y, z, a, l) {                    // luminária virada para baixo, no teto da cobertura
-  const [u, v, w, h] = REG.luz, i = P2.length / 3, c = Math.cos(a) * l / 2, s = Math.sin(a) * l / 2;
-  for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { P2.push(x + p * c - q * s, z, -(y + p * s + q * c)); UV.push((u + (p < 0 ? 4 : w - 4)) / 1024, 1 - (v + (q < 0 ? 4 : h - 4)) / 1024); }
+function deitado(x, y, z, a, w, d, reg) {         // placa horizontal virada para baixo (forro e luminárias)
+  const [u, v, lu, lv] = REG[reg], i = P2.length / 3, c = Math.cos(a), s = Math.sin(a);
+  for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { const x0 = p * w / 2, y0 = q * d / 2; P2.push(x + x0 * c - y0 * s, z, -(y + x0 * s + y0 * c)); UV.push((u + (p < 0 ? 2 : lu - 2)) / 1024, 1 - (v + (q < 0 ? 2 : lv - 2)) / 1024); }
   IX.push(i, i + 1, i + 2, i, i + 2, i + 3);
 }
+const luz = (x, y, z, a, l) => deitado(x, y, z, a, l, l, 'luz');
 const quadro = (x, y, a, w, d) => { const c = Math.cos(a), s = Math.sin(a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + p * w / 2 * c - q * d / 2 * s, y + p * w / 2 * s + q * d / 2 * c]); };
 const alturas = (x, y, a, w, d) => { const z = [...quadro(x, y, a, w, d), [x, y]].map(p => CHAO(...p)); return [Math.min(...z), Math.max(...z) + .14]; };
 // obra local: x ao longo da rua, y para a frente; z0 = piso
@@ -95,8 +110,11 @@ function carroEm(G, O, lx, ly, dir, tipo, cor) { const [x, y] = O.mundo(lx, ly);
 function rodas(O, xs, y, r = .5) { for (const x of xs) for (const s of [-1, 1]) { const w = O.par(x, s * y, 1, 0); w.disco(0, r, r, .14, [24, 25, 27], TINTA, 10); w.disco(0, r, r, -.14, [24, 25, 27], TINTA, 10); w.disco(0, r, r * .45, s > 0 ? -.15 : .15, ACO, METAL, 8); } }
 function caminhao(G, O, lx, ly, dir, cor, carga) {
   const [x, y] = O.mundo(lx, ly), C = new Obra(x, y, Math.atan2(O.s, O.c) + dir, CHAO(x, y) + .12);
-  C.caixa(2.6, 4.7, -1.2, 1.2, .8, 3.1, cor); C.par(4.71, -1.05, 0, 1).placa(0, 2.1, 2, 2.9, 0, ESC, VIDRO); for (const s of [-1, 1]) C.par(3.4, s * 1.22, 1, 0).placa(0, 1, 2, 2.8, 0, ESC, VIDRO);
-  C.caixa(4.6, 4.85, -1.15, 1.15, .5, 1, GRAFITE); C.caixa(-4.7, 2.7, -.6, .6, .7, 1.1, GRAFITE); C.caixa(-4.8, 2.3, -1.25, 1.25, 1.15, 3.55, carga); for (let u = -4; u < 2; u += 1.1) C.caixa(u, u + .05, -1.27, 1.27, 1.2, 3.5, ACO);
+  // cabine com para-brisa inclinado, defletor, grade, faróis e retrovisores
+  C.caixa(2.6, 4.7, -1.2, 1.2, .8, 1.95, cor); C.frusto([2.6, 4.7, -1.2, 1.2], 1.95, [2.65, 4.3, -1.14, 1.14], 3.05, cor); C.frusto([2.65, 4.2, -1.12, 1.12], 3.05, [2.6, 3.4, -1.1, 1.1], 3.4, cor);
+  C.pol([[4.712, -1.04, 2.02], [4.712, 1.04, 2.02], [4.352, .99, 2.96], [4.352, -.99, 2.96]], ESC, VIDRO); for (const e of [-1, 1]) { C.par(3.25, e * 1.215, e < 0 ? 1 : -1, 0).placa(-.15, .95, 1.98, 2.7, 0, ESC, VIDRO); C.caixa(4.3, 4.42, e * 1.42 - .09, e * 1.42 + .09, 2.05, 2.6, PRETO); C.caixa(4.34, 4.38, Math.min(e * 1.18, e * 1.4), Math.max(e * 1.18, e * 1.4), 2.45, 2.49, PRETO); C.caixa(4.82, 4.87, e * .82 - .17, e * .82 + .17, .64, .84, [244, 240, 214]); C.caixa(-4.85, -4.8, e * .95 - .18, e * .95 + .18, .9, 1.05, [170, 30, 28]); }
+  for (let z = 1.05; z < 1.75; z += .16) C.caixa(4.7, 4.72, -.75, .75, z, z + .06, GRAFITE);
+  C.caixa(4.6, 4.85, -1.15, 1.15, .5, 1, GRAFITE); C.caixa(-4.7, 2.7, -.6, .6, .7, 1.1, GRAFITE); C.caixa(-4.8, 2.3, -1.25, 1.25, 1.15, 3.55, carga); for (let u = -4; u < 2; u += 1.1) C.caixa(u, u + .05, -1.27, 1.27, 1.2, 3.5, ACO); C.caixa(-4.82, 2.32, -1.27, 1.27, 3.5, 3.58, ACO, METAL);
   rodas(C, [3.8, .1, -3, -4.1], 1.05); G.junta(C.frio());
 }
 function pessoa(D, x, y, z, a, roupa, k) {       // figura genérica
@@ -117,28 +135,45 @@ function* cobertura(G, D, s, k, registros) {
   else if (s.solar) paineis(O, -w / 2 + .5, w / 2 - .5, -d / 2 + .5, d / 2 - .5, topo + .12);
   else if (k % 4 === 1) O.aguas2(-w / 2 + .7, w / 2 - .7, -d / 2 + .7, d / 2 - .7, topo + .02, .9, [176, 180, 184], METAL, .2, cla);
   else for (let x = -w / 2 + 2; x < w / 2 - 1; x += 2.2) O.caixa(x, x + .08, -d / 2 + .5, d / 2 - .5, topo, topo + .07, [140, 144, 148], METAL);
-  yield; for (let y = -d / 2 + 1.3; y < d / 2 - 1; y += 1.6) O.caixa(-w / 2 + .15, w / 2 - .15, y, y + .05, h - .03, h, [186, 188, 186]);
+  // forro em placas, pingadeira na cor do posto e friso de luz sob a testeira
+  yield; const fx = Math.round(w / 2.6), fy = Math.round(d / 2.6); for (let i = 0; i < fx; i++) for (let j = 0; j < fy; j++) deitado(...O.mundo(-w / 2 + (i + .5) * w / fx, -d / 2 + (j + .5) * d / fy), O.z0 + h - .02, a, w / fx - .04, d / fy - .04, 'forro');
+  for (const e of [-d / 2 - .05, d / 2 - .07]) O.caixa(-w / 2 - .05, w / 2 + .05, e, e + .12, h - .1, h + .02, pri); for (const e of [-w / 2 - .05, w / 2 - .07]) O.caixa(e, e + .12, -d / 2 - .05, d / 2 + .05, h - .1, h + .02, pri);
+  yield; for (const [lx, ly, dir, l] of [[0, d / 2 + .07, Math.PI / 2, w], [0, -d / 2 - .07, -Math.PI / 2, w], [w / 2 + .07, 0, 0, d], [-w / 2 - .07, 0, Math.PI, d]]) placaEm(O, lx, ly, h + .05, dir, l - .1, .06, 'luz');
   // testeira acesa
   const zf = topo - alt / 2;
   yield; for (const [lx, ly, dir, l] of [[0, d / 2 + .02, Math.PI / 2, w], [0, -d / 2 - .02, -Math.PI / 2, w], [w / 2 + .02, 0, 0, d], [-w / 2 - .02, 0, Math.PI, d]]) placaEm(O, lx, ly, zf, dir, l, alt - .06, 'faixa' + s.cor);
   yield; const lp = Math.min(3.6, w * .34); placaEm(O, k % 2 ? -w * .22 : 0, d / 2 + .05, zf, Math.PI / 2, lp, alt - .04, 'posto' + s.cor);
   yield; for (const [lx, dir] of [[w / 2 + .05, 0], [-w / 2 - .05, Math.PI]]) placaEm(O, lx, 0, zf, dir, Math.min(2.8, d * .4), alt - .04, 'posto' + s.cor);
   // lâmpadas
-  const nx = Math.max(2, Math.round(w / 4.2)), ny = d > 12 ? 3 : 2; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) luz(...O.mundo(-w / 2 + (i + .5) * w / nx, -d / 2 + (j + .5) * d / ny), O.z0 + h - .05, a, .62);
+  const nx = Math.max(2, Math.round(w / 4.2)), ny = d > 12 ? 3 : 2; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const u = -w / 2 + (i + .5) * w / nx, v = -d / 2 + (j + .5) * d / ny; luz(...O.mundo(u, v), O.z0 + h - .06, a, .66); for (const e of [-.4, .34]) { O.caixa(u - .4, u + .4, v + e, v + e + .06, h - .09, h - .02, [120, 124, 128]); O.caixa(u + e, u + e + .06, v - .34, v + .34, h - .09, h - .02, [120, 124, 128]); } }
   // ilhas, pilares e bombas
   const filas = linhas === 2 ? [-d * .24, d * .24] : [0], colunas = cols === 2 ? [-w * .24, w * .24] : [0], L = Math.min(5.4, w / cols - 1.8), redondo = k % 3 === 2, ilhas = [];
   yield; for (const v of filas) for (const u of colunas) {
     const z = chaoEm(O, u, v); ilhas.push([u, v, z]);
     O.caixa(u - L / 2, u + L / 2, v - .55, v + .55, z - .4, z + .18, CONC); for (const e of [-1, 1]) O.caixa(u + e * L / 2 - .12, u + e * L / 2 + .12, v - .57, v + .57, z - .4, z + .2, AMAR);
     if (redondo) { O.tronco(u, v, .22, .22, z, h, 10, ALVO); O.tronco(u, v, .28, .28, z, z + .9, 10, pri); } else { O.caixa(u - .18, u + .18, v - .18, v + .18, z, h, ALVO); O.caixa(u - .22, u + .22, v - .22, v + .22, z, z + .9, pri); O.caixa(u - .22, u + .22, v - .22, v + .22, h - .5, h, seg); }
+    // pilar revestido: sapata, faixa de metal, extintor e suporte de papel
+    O.caixa(u - .32, u + .32, v - .32, v + .32, z + .18, z + .34, GRAFITE); O.caixa(u - .25, u + .25, v - .25, v + .25, z + .9, z + .98, ACO, METAL);
+    O.tronco(u, v + .34, .09, .09, z + .55, z + 1.02, 7, [188, 40, 34]); O.tronco(u, v + .34, .035, .035, z + 1.02, z + 1.12, 5, PRETO); O.caixa(u - .12, u + .12, v - .34, v - .22, z + 1.15, z + 1.45, ALVO);
+    // lixeira numa ponta, balde com rodo na outra
+    O.tronco(u + L / 2 - .25, v + .2, .16, .19, z + .18, z + .85, 8, [64, 108, 78]); O.tronco(u + L / 2 - .25, v + .2, .2, .2, z + .85, z + .91, 8, GRAFITE);
+    O.tronco(u - L / 2 + .27, v - .2, .13, .17, z + .18, z + .52, 8, [52, 96, 160]); O.caixa(u - L / 2 + .25, u - L / 2 + .29, v - .22, v - .18, z + .5, z + 1.25, ACO, METAL); O.caixa(u - L / 2 + .12, u - L / 2 + .42, v - .23, v - .17, z + 1.23, z + 1.28, PRETO);
     for (const e of [-1, 1]) {
       const x = u + e * (L / 2 - .95);
-      O.caixa(x - .42, x + .42, v - .24, v + .24, z + .18, z + .62, pri); O.caixa(x - .4, x + .4, v - .22, v + .22, z + .62, z + 1.72, ALVO); O.caixa(x - .46, x + .46, v - .27, v + .27, z + 1.72, z + 1.98, pri);
+      // bomba: base, corpo, colunas de metal, testa acesa e faces com visor (textura)
+      O.caixa(x - .46, x + .46, v - .27, v + .27, z + .18, z + .3, GRAFITE); O.caixa(x - .42, x + .42, v - .23, v + .23, z + .3, z + .72, pri); O.caixa(x - .36, x + .36, v - .2, v + .2, z + .72, z + 1.66, ALVO);
+      for (const c of [-.39, .39]) O.caixa(x + c - .035, x + c + .035, v - .225, v + .225, z + .72, z + 1.72, ACO, METAL);
+      O.caixa(x - .46, x + .46, v - .27, v + .27, z + 1.72, z + 1.98, pri); O.caixa(x - .48, x + .48, v - .29, v + .29, z + 1.98, z + 2.03, cla);
       for (const f of [-1, 1]) {
-        const F = f > 0 ? O.par(x + .3, v + .225, -1, 0) : O.par(x - .3, v - .225, 1, 0); F.placa(0, .6, z + 1.3, z + 1.62, .008, ESC, VIDRO); F.placa(.1, .5, z + 1.42, z + 1.52, .016, [176, 220, 170]); F.placa(.08, .52, z + .8, z + 1.16, .012, [204, 206, 204]);
-        D.hose(O, x, v + f * .24, z, f);
+        placaEm(O, x, v + f * .206, z + 1.19, f * Math.PI / 2, .64, .9, 'bomba'); placaEm(O, x, v + f * .277, z + 1.85, f * Math.PI / 2, .7, .16, 'topo' + s.cor);
+        for (const c of [-1, 1]) {
+          const bico = [[222, 176, 40], [46, 128, 70]][c > 0 ? 1 : 0];
+          O.caixa(x + c * .43 - .04, x + c * .43 + .04, v + f * .1 - .07, v + f * .1 + .07, z + .92, z + 1.2, bico);
+          O.caixa(x + c * .5 - .05, x + c * .5 + .05, v + f * .1 - .03, v + f * .1 + .03, z + 1.12, z + 1.18, PRETO);
+          D.hose(O, x, v + f * .1, z, f, c);
+        }
       }
-      O.tronco(u + e * (L / 2 + .25), v, .07, .07, z - .2, z + .85, 6, AMAR);
+      O.tronco(u + e * (L / 2 + .25), v, .07, .07, z - .2, z + .85, 6, AMAR); O.tronco(u + e * (L / 2 + .25), v, .075, .075, z + .58, z + .68, 6, PRETO);
     }
     for (const e of [-1, 1]) O.caixa(u - L / 2 - .7, u + L / 2 + .7, v + e * 1.05 - .05, v + e * 1.05 + .05, z, z + .015, AMAR);
     registros.push([quadro(...O.mundo(u, v), a, L, 1.1), O.z0 + z + 2]);
@@ -146,7 +181,8 @@ function* cobertura(G, D, s, k, registros) {
   yield; registros.push([quadro(cx, cy, a, w, d), O.z0 + topo + .15, O.z0 + h - .05]);
   yield; G.junta(O.frio());
   // carros abastecendo (e caminhões nas rodoviárias)
-  const vagas = []; for (const [u, v, z] of ilhas) for (const e of [1, -1]) vagas.push([u, v, e]);
+  // com duas fileiras os carros param só por fora: o corredor do meio fica livre para atravessar dirigindo
+  const vagas = []; for (const [u, v] of ilhas) for (const e of linhas === 2 ? [Math.sign(v)] : [1, -1]) vagas.push([u, v, e]);
   const ordem = vagas.map((_, i) => vagas[(i * 3 + k) % vagas.length]).filter((q, i, l) => l.indexOf(q) === i); for (const q of vagas) if (!ordem.includes(q)) ordem.push(q);
   let ncam = s.cam || 0, ncar = s.carros;
   yield; for (const [u, v, e] of ordem) {
@@ -163,7 +199,13 @@ function* loja(G, D, s, k, solidos) {
   const [x, y, w, d, tipo, ang] = s.loja, a = (ang ?? s.a) * RAD, [pri, cla, seg] = COR[s.cor], O = sub(x, y, a, w, d), h = [3.6, 3.4, 6.4, 9.6][tipo], FR = s.fr;
   const frente = [-w / 2, -w / 4, 0, w / 4, w / 2].flatMap(u => [d / 2 + FR / 2, d / 2 + FR + .4].map(v => CHAO(...O.mundo(u, v)))), alto = Math.max(O.z0, Math.max(...frente) + .14), baixo = Math.min(O.fundo + O.z0, Math.min(...frente) - .5); O.z0 = alto; O.fundo = baixo - alto;
   const PAR = [[232, 228, 216], [240, 240, 236], [214, 206, 190], [226, 226, 222]][k % 4];
-  yield; O.caixa(-w / 2, w / 2, -d / 2, d / 2, O.fundo, h, PAR, TINTA, [150, 152, 154]);
+  // o corpo: com a loja funcionando, a frente é oca (interior à vista); fechada, fica o bloco inteiro
+  const aberta = !s.fechado, TETO = [150, 152, 154], P = Math.min(d - .4, 4.2), yi = d / 2 - P, T = .18;
+  yield; if (!aberta) O.caixa(-w / 2, w / 2, -d / 2, d / 2, O.fundo, h, PAR, TINTA, TETO); else {
+    O.caixa(-w / 2, w / 2, -d / 2, d / 2, O.fundo, .015, CONC); O.caixa(-w / 2, w / 2, -d / 2, yi, .015, h, PAR, TINTA, TETO);
+    for (const e of [-w / 2, w / 2 - T]) O.caixa(e, e + T, yi, d / 2, .015, 2.95, PAR); O.caixa(-w / 2, w / 2, yi, d / 2, 2.95, h, PAR, TINTA, TETO);
+    O.pol([[-w / 2 + T, yi, .022], [w / 2 - T, yi, .022], [w / 2 - T, d / 2, .022], [-w / 2 + T, d / 2, .022]], [212, 208, 198]);
+  }
   yield; if (s.lojaSolar) paineis(O, -w / 2 + .4, w / 2 - .4, -d / 2 + .4, d / 2 - .4, h + .12);
   yield; if (tipo === 1) O.aguas2(-w / 2, w / 2, -d / 2, d / 2, h + .02, 1.3, k % 2 ? [160, 94, 68] : [170, 176, 182], k % 2 ? 2 : METAL, .45, PAR);
   else { for (const e of [-d / 2, d / 2 - .2]) O.caixa(-w / 2, w / 2, e, e + .2, h, h + .35, PAR); for (const e of [-w / 2, w / 2 - .2]) O.caixa(e, e + .2, -d / 2, d / 2, h, h + .35, PAR); O.caixa(-w / 2 - .06, w / 2 + .06, -d / 2 - .06, d / 2 + .06, h + .35, h + .47, pri);
@@ -172,13 +214,27 @@ function* loja(G, D, s, k, solidos) {
   if (FR > 0) O.caixa(-w / 2, w / 2, d / 2, d / 2 + FR, O.fundo, .02, CONC); if (FR > 1 && Math.min(...frente) - O.z0 < -.3) O.caixa(-w / 2 + .3, w / 2 - .3, d / 2 + FR, d / 2 + FR + .35, O.fundo, (Math.min(...frente) - O.z0) / 2, CONC);
   // frente envidraçada
   yield; const F = O.par(w / 2, d / 2, -1, 0), v1 = w * .64, m = d < 7 ? .5 : .9;
-  yield; F.fita(.5, v1, .2, 2.65, 1.3, { cor: ESC, quadro: [206, 208, 210], div: .22 }); F.placa(v1 + .35, v1 + 1.65, 0, 2.45, .05, [52, 66, 78], VIDRO); F.caixa(v1 + .95, v1 + 1.05, 0, 2.45, .04, .1, ACO); F.caixa(v1 + 1.02, v1 + 1.08, .9, 1.4, .1, .16, ACO);
+  yield; if (!aberta) { F.fita(.5, v1, .2, 2.65, 1.3, { cor: ESC, quadro: [206, 208, 210], div: .22 }); F.placa(v1 + .35, v1 + 1.65, 0, 2.45, .05, [52, 66, 78], VIDRO); }
+  else {
+    const AL = [196, 200, 204];
+    for (const [u0, u1, z0, z1] of [[0, .5, .015, 2.95], [.5, v1, .015, .2], [.5, v1, 2.65, 2.95], [v1, v1 + .35, .015, 2.95], [v1 + .35, v1 + 1.65, 2.45, 2.95], [v1 + 1.65, w, .015, 2.95]]) F.caixa(u0, Math.min(u1, w), z0, z1, -T, 0, PAR);
+    const n = Math.max(2, Math.round((v1 - .5) / 1.25)); for (let i = 0; i <= n; i++) { const u = .5 + (v1 - .5) * i / n; F.caixa(u - .035, u + .035, .2, 2.65, -.08, .03, AL, METAL); }
+    for (const z of [.2, 2.12, 2.58]) F.caixa(.5, v1, z, z + .07, -.08, .03, AL, METAL); F.placa(.5, v1, 1.02, 1.12, -.04, [224, 238, 242]);      // faixa branca no vidro
+    for (const u of [v1 + .35, v1 + .97, v1 + 1.59]) F.caixa(u, u + .06, .02, 2.45, -.07, .02, AL, METAL); F.caixa(v1 + .35, v1 + 1.65, 2.38, 2.45, -.07, .02, AL, METAL); F.caixa(v1 + .88, v1 + .93, .9, 1.4, .03, .08, ACO); F.caixa(v1 + 1.07, v1 + 1.12, .9, 1.4, .03, .08, ACO);
+  }
   yield; if (w - v1 > 3.2) F.fita(v1 + 2.1, w - .5, 1, 2.45, 1.2, { cor: ESC, quadro: [206, 208, 210] });
   yield; F.caixa(.25, w - .25, 2.85, 3.02, 0, m, pri); F.caixa(.25, w - .25, 2.8, 2.85, m - .08, m + .02, seg);
   yield; const lp = Math.min(4.6, w * .55); const ha = lp * 96 / 512 * (tipo === 1 ? .68 : .8); placaEm(O, w / 2 - (.6 + v1) / 2, d / 2 + m + .03, 3 + ha / 2, Math.PI / 2, lp, ha, 'conv');
   yield; if (tipo >= 2) for (let z = 3.9; z < h - 1.6; z += 3) for (const [P, l] of [[O.par(w / 2, d / 2, -1, 0), w], [O.par(-w / 2, -d / 2, 1, 0), w]]) for (let u = .8; u + 2 < l; u += 3.1) P.fita(u, u + 2, z + .3, z + 1.7, 1, { cor: [52, 62, 72], quadro: [228, 228, 224] });
   yield; for (const [P, l] of [[O.par(-w / 2, d / 2, 0, -1), d], [O.par(w / 2, -d / 2, 0, 1), d]]) { if (l > 4) P.fita(l / 2 - .9, l / 2 + .9, 1.3, 2.3, .9, { cor: ESC, quadro: [222, 224, 224] }); P.caixa(0, l, 0, .5, 0, .03, pri); }
   yield; const B = O.par(-w / 2, -d / 2, 1, 0); B.placa(1, 2, 0, 2.2, .02, [96, 100, 106]); B.ar(w * .55, 2.3); B.ar(w * .75, 2.3);
+  if (aberta) {      // lá dentro: geladeiras no fundo, prateleiras de lado, gôndolas, balcão e atendente
+    yield; placaEm(O, 0, yi + .03, 1.25, Math.PI / 2, w - 2 * T - .1, Math.min(2.4, (w - .4) / 2.9), 'gela'); placaEm(O, -w / 2 + T + .02, (yi + d / 2) / 2, 1.1, 0, P - .6, 1.9, 'prat'); placaEm(O, w / 2 - T - .02, (yi + d / 2) / 2 - .5, 1.5, Math.PI, P - 1.6, 1.2, 'prat');
+    const nf = Math.max(1, Math.round(w / 3.2)); for (let i = 0; i < nf; i++) { deitado(...O.mundo(-w / 2 + (i + .5) * w / nf, (yi + d / 2) / 2), O.z0 + 2.94, a, w / nf - .06, P - .2, 'forro'); luz(...O.mundo(-w / 2 + (i + .5) * w / nf, (yi + d / 2) / 2), O.z0 + 2.92, a, .7); }
+    if (P > 2.8) for (const u of [-w * .3, -w * .08]) { const y = yi + P * .42; O.caixa(u - .22, u + .22, y - .55, y + .55, .02, .12, GRAFITE); O.caixa(u - .03, u + .03, y - .55, y + .55, .12, 1.3, ACO, METAL); for (let i = 0; i < 3; i++) O.caixa(u - .2, u + .2, y - .52, y + .52, .2 + i * .42, .46 + i * .42, [[196, 72, 58], [222, 170, 60], [66, 120, 184]][(i + k) % 3]); }
+    const bx = w / 2 - 1.55, by = d / 2 - 1.05; O.caixa(bx - 1, bx + 1, by - .3, by + .3, .02, 1.02, pri); O.caixa(bx - 1.05, bx + 1.05, by - .35, by + .35, 1.02, 1.08, ALVO); O.caixa(bx - .2, bx + .2, by - .18, by + .18, 1.08, 1.36, GRAFITE);
+    pessoa(D.o, ...O.mundo(bx + .45, by - .65), O.z0 + .02, a + Math.PI / 2, pri, k + 2);
+  }
   yield; G.junta(O); solidos.push([x, y, a, w, d, O.z0 + h + .5, O]);
   // em frente à loja: botijões, freezer de gelo, mesas e lixeiras
   if (FR < 1) return;
@@ -187,7 +243,9 @@ function* loja(G, D, s, k, solidos) {
   yield; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) E.tronco(w / 2 - .45 - i * .34, y0 + .25 + j * .34, .15, .15, z + .05, z + .55, 7, [[80, 110, 140], [170, 172, 176]][(i + j) % 2]);
   yield; for (let i = 0; i <= 3; i++) E.caixa(w / 2 - 1.66 + i * .47, w / 2 - 1.63 + i * .47, y0 + .74, y0 + .77, z, z + .9, ACO); E.caixa(w / 2 - 1.66, w / 2 - .25, y0 + .74, y0 + .77, z + .86, z + .9, ACO);
   yield; if (k % 2 === 0 && w > 10) for (const u of [-w * .18, -w * .02]) { E.tronco(u, y0 + 1.2, .04, .04, z, z + .72, 6, ACO); E.tronco(u, y0 + 1.2, .42, .42, z + .72, z + .76, 10, pri); for (const e of [-.65, .65]) { E.caixa(u + e - .18, u + e + .18, y0 + 1.02, y0 + 1.38, z + .42, z + .48, [218, 218, 214]); E.caixa(u + e + e * .24 - .03, u + e + e * .24 + .03, y0 + 1.02, y0 + 1.38, z + .42, z + .95, [218, 218, 214]); E.caixa(u + e - .03, u + e + .03, y0 + 1.17, y0 + 1.23, z, z + .42, ACO); } }
-  yield; E.tronco(w / 2 - v1 - 2.2, y0 + .35, .24, .28, z, z + .85, 8, [62, 110, 76]); Q.junta(E);
+  yield; [[62, 110, 76], [52, 92, 158]].forEach((c, i) => { const u = w / 2 - v1 - 2.15 - i * .55; E.tronco(u, y0 + .35, .22, .26, z, z + .85, 8, c); E.tronco(u, y0 + .35, .27, .27, z + .85, z + .92, 8, GRAFITE); }); Q.junta(E);
+  // jardineiras na beira da calçada
+  yield; const J = new Obra(O.ox, O.oy, a, O.z0); for (const e of [-1, 1]) { const u0 = e * (w / 2 - .1), u1 = e * (w / 2 - 1.7), ya = y0 + FR - .42, yb = y0 + FR - .02; J.caixa(Math.min(u0, u1), Math.max(u0, u1), ya, yb, z, z + .34, [172, 166, 154]); J.caixa(Math.min(u0, u1) + .06, Math.max(u0, u1) - .06, ya + .06, yb - .06, z + .34, z + .36, VERDE, GRAMA); for (let i = 0; i < 4; i++) { const u = Math.min(u0, u1) + .22 + i * .39; J.tronco(u, (ya + yb) / 2, .1, .18, z + .36, z + .52, 6, [62, 108, 42]); J.tronco(u, (ya + yb) / 2, .18, .03, z + .52, z + .7 + (i % 2) * .1, 6, [92, 138, 54]); } } G.junta(J);
   yield; if (k % 3 !== 2 && !s.fechado) pessoa(Q, ...O.mundo(w / 2 - v1 - .9, y0 + 1.1), O.z0 + z, a - Math.PI / 2, COR[(k + 3) % 8][0], k + 1);
 }
 
@@ -199,6 +257,9 @@ function lavacao(G, D, s, k, solidos) {
   const lp = Math.min(3.6, w - 1); placaEm(O, 0, d / 2 + .27, h + .28, Math.PI / 2, lp, Math.min(.55, lp * 96 / 512), 'lava');
   for (const e of [-1, 1]) { const u = e * 1.55; O.tronco(u, .2, .07, .07, 0, 2.6, 6, ACO); O.tronco(u, .2, .34, .34, .35, 2.3, 9, e > 0 ? seg : pri); O.caixa(Math.min(u, e * w / 2), Math.max(u, e * w / 2), .16, .24, 2.55, 2.65, ACO); }
   O.caixa(-w / 2 + .35, -w / 2 + 1, -d / 2 + .3, -d / 2 + .9, 0, .75, [200, 60, 44]);
+  for (let u = -w / 2 + .45; u < w / 2 - .4; u += .22) O.caixa(u, u + .08, d / 2 - .45, d / 2 - .1, .02, .035, GRAFITE);      // ralo
+  for (let z = .7; z < 2.2; z += .7) O.caixa(-w / 2 + .2, w / 2 - .2, -d / 2 + .2, -d / 2 + .215, z, z + .03, [176, 190, 198]);
+  O.tronco(w / 2 - .75, -d / 2 + .75, .45, .45, 0, 1.15, 10, [70, 124, 178]); O.par(-w / 2 + .6, -d / 2 + .22, 1, 0).disco(.8, 1.4, .28, .02, PRETO, TINTA, 12);
   G.junta(O); { const [mx, my] = O.mundo(0, .2); carro(G, mx, my, a + Math.PI / 2, O.z0 + .03, 0, { tipo: 0, cor: CARROS[(k + 2) % 8] }); } solidos.push([x, y, a, w, d, O.z0 + h + .55, O]);
   pessoa(D.o, ...O.mundo(-1.3, d / 2 - .8), O.z0 + .03, a - 1.9, [56, 96, 128], k + 2);
 }
@@ -212,6 +273,8 @@ function troca(G, D, s, k, solidos) {
   for (const e of [-1.15, 1.15]) { O.caixa(e - .13, e + .13, -.15, .15, 0, 2.5, AMAR); O.caixa(Math.min(e, e * .45), Math.max(e, e * .45), -.7, .7, 1.32, 1.42, GRAFITE); }
   const [mx, my] = O.mundo(0, 0); carro(G, mx, my, a + Math.PI / 2, O.z0 + 1.42, 0, { tipo: 0, cor: CARROS[(k + 4) % 8] });
   for (let i = 0; i < 4; i++) O.tronco(-w / 2 + .65 + i * .65, -d / 2 + .6, .28, .28, 0, .9, 8, i % 2 ? [56, 90, 120] : GRAFITE); O.caixa(w / 2 - 1.7, w / 2 - .4, -d / 2 + .25, -d / 2 + .8, 0, 1.1, [176, 56, 42]); for (let z = .1; z < 1; z += .26) O.tronco(w / 2 - .7, d / 2 - 1, .33, .33, z, z + .2, 10, PRETO);
+  for (const z of [1.4, 2.1]) { O.caixa(-w / 2 + .35, w / 2 - .35, -d / 2 + .2, -d / 2 + .55, z, z + .05, ACO, METAL); for (let u = -w / 2 + .5, i = 0; u < w / 2 - .6; u += .34, i++) O.tronco(u, -d / 2 + .38, .11, .11, z + .05, z + .34, 6, [[196, 64, 48], [222, 176, 40], [56, 90, 140], GRAFITE][i % 4]); }
+  O.tronco(w / 2 - .7, -.6, .32, .32, 0, .8, 9, [48, 92, 150]); O.caixa(-w / 2 + .3, -w / 2 + 1.1, -.5, .4, 0, .9, [176, 56, 42]); for (const z of [.3, .6]) O.caixa(-w / 2 + 1.1, -w / 2 + 1.12, -.4, .3, z, z + .04, ACO);
   G.junta(O); solidos.push([x, y, a, w, d, O.z0 + h + .6, O]);
   pessoa(D.o, ...O.mundo(.2, 1.9), O.z0 + .03, a - Math.PI / 2, [58, 62, 74], k);
 }
@@ -275,8 +338,20 @@ function* piso(G, s, k) {
   };
   let feitas = 0;
   for (let i = Math.floor(Math.min(...X) / T); i * T < Math.max(...X); i++) for (let j = Math.floor(Math.min(...Y) / T); j * T < Math.max(...Y); j++) for (const anel of aneis) { celula(i * T, j * T, T, (i + j * 3) % 5 ? tom : tom.map(c => c - 6), anel); if (++feitas % 40 === 0) yield; }
+  // juntas de dilatação a cada 4 m e canaleta em volta da pista, nos eixos do posto
+  const a = s.a * RAD, c = Math.cos(a), n = Math.sin(a), [cx, cy, w, d] = s.cob, W = (u, v) => [cx + u * c - v * n, cy + u * n + v * c];
+  const noPiso = (x, y) => aneis.some(r => dentro(r, x, y)) && folga(x, y) > .15;
+  const fita = (u0, v0, u1, v1, larg, cor, alto = .128) => {      // risca no chão entre dois pontos do posto, aos pedaços de 2 m
+    const L = Math.hypot(u1 - u0, v1 - v0), m = Math.ceil(L / 2), px = -(v1 - v0) / L * larg / 2, py = (u1 - u0) / L * larg / 2;
+    for (let i = 0; i < m; i++) { const q = [i / m, (i + 1) / m].map(t => [u0 + (u1 - u0) * t, v0 + (v1 - v0) * t]); if (!q.every(([u, v]) => noPiso(...W(u, v)))) continue; O.pol([[q[0][0] - px, q[0][1] - py], [q[1][0] - px, q[1][1] - py], [q[1][0] + px, q[1][1] + py], [q[0][0] + px, q[0][1] + py]].map(([u, v]) => { const [x, y] = W(u, v); return [x, y, alturaMalha(x, y) + alto]; }), cor); }
+  };
+  const R = Math.ceil(Math.max(...s.piso.map(([x, y]) => Math.hypot(x - cx, y - cy))) / 4) * 4;
+  for (let t = -R + 2; t < R; t += 4) { fita(t, -R, t, R, .05, [118, 116, 108]); yield; fita(-R, t, R, t, .05, [118, 116, 108]); yield; }
+  { const u = w / 2 + .9, v = d / 2 + .9; for (const q of [[-u, -v, u, -v], [u, -v, u, v], [u, v, -u, v], [-u, v, -u, -v]]) { fita(...q, .24, [70, 72, 74], .132); fita(...q, .07, [150, 154, 158], .136); yield; } }
+  // mancha escura onde os carros param e setas de entrada e saída
+  for (const v of s.cob[5] === 2 ? [-d * .24, d * .24] : [0]) for (const e of [-1.9, 1.9]) { const [x, y] = W(0, v + e); if (noPiso(x, y)) O.pol(Array.from({ length: 8 }, (_, i) => { const [qx, qy] = W(Math.cos(i * .785) * 1.5, v + e + Math.sin(i * .785) * .55); return [qx, qy, alturaMalha(qx, qy) + .125]; }), [128, 126, 118]); }
+  for (const u of [-w / 2 - 1.5, w / 2 - .5]) { const v = d / 2 + 2.4, seta = [[u, v - .14], [u + 1.4, v - .14], [u + 1.4, v - .42], [u + 2.3, v], [u + 1.4, v + .42], [u + 1.4, v + .14], [u, v + .14]].map(q => W(...q)); if (seta.every(q => noPiso(...q))) { const P3 = q => [q[0], q[1], alturaMalha(...q) + .14]; O.pol([seta[0], seta[1], seta[5], seta[6]].map(P3), [232, 232, 226]); O.pol([seta[2], seta[3], seta[4]].map(P3), [232, 232, 226]); } }
   // tampas dos tanques e vagas na frente da loja
-  const a = s.a * RAD, c = Math.cos(a), n = Math.sin(a), [cx, cy, w, d] = s.cob;
   for (let i = 0; i < 4; i++) { const u = w / 2 + 2.2, v = -2.4 + i * 1.6, x = cx + u * c - v * n, y = cy + u * n + v * c; if (dentro(s.piso, x, y) && !naRua(x, y)) { O.tronco(x, y, .45, .45, CHAO(x, y) - .2, CHAO(x, y) + .15, 10, GRAFITE); O.tronco(x, y, .3, .3, CHAO(x, y) + .14, CHAO(x, y) + .165, 10, [[206, 60, 48], [60, 130, 80], [232, 232, 226], AMAR][i]); } }
   { const [lx, ly, lw, ld, , la] = s.loja, b = (la ?? s.a) * RAD, L = new Obra(lx, ly, b, 0); for (let u = -lw / 2 + 1; u < lw / 2 - .5; u += 2.7) { const q = [[u, ld / 2 + 1.6], [u + .1, ld / 2 + 1.6], [u + .1, ld / 2 + 4], [u, ld / 2 + 4]].map(e => L.mundo(...e)); if (q.every(e => dentro(s.piso, ...e) && !noRet(s.cob, s.a, ...e, 0) && !naRua(...e))) O.pol(q.map(e => [...e, CHAO(...e) + .14]), [232, 232, 226]); } }
   G.junta(O);
@@ -287,12 +362,12 @@ export const montaPostos = ({ chao, so }) => function* (k) {   // prédios e mob
   const marco = new Obra(0, 0, 0, 0);
   for (const [i, s] of DADOS.entries()) {
     if (so !== undefined && i !== so) continue;
-    const G = new Obra(0, 0, 0, 0), solidos = [], registros = [], D = { o: new Obra(0, 0, 0, 0), maos: [], hose(O, x, y, z, f) { this.maos.push([O, x, y, z, f]); } };
+    const G = new Obra(0, 0, 0, 0), solidos = [], registros = [], D = { o: new Obra(0, 0, 0, 0), maos: [], hose(O, x, y, z, f, c) { this.maos.push([O, x, y, z, f, c]); } };
     (s.parados || []).forEach(([x, y, a], n) => carro(G, x, y, a * RAD, CHAO(x, y) + .12, 0, { tipo: (i + n) % 3, cor: CARROS[(i + 3 * n + 1) % 8] }));
     yield* piso(G, s, i); yield; yield* cobertura(G, D, s, i, registros); yield; yield* loja(G, D, s, i, solidos); yield;
     if (s.lav) { lavacao(G, D, s, i, solidos); yield; } if (s.oleo) { troca(G, D, s, i, solidos); yield; } for (const q of s.galpoes || []) { galpao(G, s, q, i, solidos); yield; } if (s.anexo) { anexo(G, s, solidos); yield; }
     totem(G, s, i, solidos); yield; if (s.cal) calibrador(G, D, s, i); yield;
-    for (const [O, x, y, z, f] of D.maos) { const E = new Obra(O.ox, O.oy, Math.atan2(O.s, O.c), O.z0), P = [[x + .26, y, z + 1.45], [x + .34, y + f * .22, z + 1.15], [x + .2, y + f * .34, z + .55], [x - .08, y + f * .28, z + .5], [x - .12, y + f * .12, z + 1]]; for (let j = 0; j + 1 < P.length; j++) tubo(E, P[j], P[j + 1], .028, .028, PRETO, 4); E.caixa(x - .2, x - .06, y + f * .02 - .06, y + f * .02 + .06, z + .98, z + 1.2, COR[s.cor][2]); D.o.junta(E); }
+    for (const [O, x, y, z, f, c] of D.maos) { const E = new Obra(O.ox, O.oy, Math.atan2(O.s, O.c), O.z0), P = [[x + c * .42, y, z + 1.56], [x + c * .58, y + f * .09, z + 1.18], [x + c * .55, y + f * .14, z + .52], [x + c * .5, y + f * .05, z + .5], [x + c * .52, y, z + 1.15]]; for (let j = 0; j + 1 < P.length; j++) tubo(E, P[j], P[j + 1], .022, .022, PRETO, 4); D.o.junta(E); }
     yield; k.poe(G);
     for (const [x, y] of s.rm) k.bate(marco, x - .2, x + .2, y - .2, y + .2, -1e4);      // tira o prédio genérico do mesmo lugar
     for (const [x, y, a, w, d, zt, O] of solidos) k.bate(new Obra(x, y, a, O.z0), -w / 2, w / 2, -d / 2, d / 2, zt - O.z0);
@@ -310,7 +385,7 @@ export function* vidaPostos({ cena, chao, remendo, registra, topoPredio, toque }
   // o atlas é o mesmo em todos os postos: fica guardado (userData.fixa: zonas.js não solta)
   if (!TEX) { TEX = new THREE.CanvasTexture(yield* atlas()); TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 4; TEX.userData.fixa = 1; } const t = TEX;
   yield;
-  const pl = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), 'posto_placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * .42 * (1. - smoothstep(.35, .9, max(outgoingLight.r, outgoingLight.g)));' })); pl.matrixAutoUpdate = false; cena.add(pl);
+  const pl = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), 'posto_placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * (.42 + .5 * smoothstep(.5, 1., uNoite)) * (1. - smoothstep(.35, .9, max(outgoingLight.r, outgoingLight.g)));' })); pl.matrixAutoUpdate = false; cena.add(pl);
   // miudezas (mangueiras, frentistas, mesas, botijões): uma malha por posto, só de perto
   const mat = matObjeto(remendo), alcance = toque ? 200 : 230, finos = [];
   for (const d of DET) { for (const r of d.registros) registra(...r); if (!d.o.p.length) continue; const m = d.o.malha(mat); m.castShadow = false; m.visible = false; cena.add(m); finos.push([m, d.c]); }
