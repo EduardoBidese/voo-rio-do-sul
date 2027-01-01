@@ -46,6 +46,7 @@ export const MODULOS = {
   z27: ['Z27', () => import('./z27.js')],                    // Progresso: Rua Benedito Novo, ginásio e escola
   z23: ['Z23', () => import('./z23.js')],                    // Canta Galo: Rodovia Ingo Hering, escola e galpões
   mercados: ['Mercados', () => import('./mercados.js')],    // o atacarejo da BR-470 (os outros mercados são desenhados pela zona onde estão)
+  comercio: ['Comercio', () => import('./comercio.js')],    // farmácias e comércio no térreo dos prédios, um quadro de 500 m por parte (PARTES)
   novos: ['Novos', () => import('./novos.js')],            // loteamentos e galpões que o levantamento de 2012 não viu, um grupo por parte (PARTES)
 };
 
