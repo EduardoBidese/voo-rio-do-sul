@@ -1,5 +1,6 @@
 // Farmácias e comércio: o térreo do prédio comum vira loja (vitrine, testeira, porta, toldo, mesas, vagas) e, onde o prédio já tem desenho
-// próprio numa zona, a farmácia ganha só um letreiro de bandeira, sem cobrir janela nem porta. A parede de cada um sai de _scripts/comercio.py
+// próprio numa zona, a farmácia ganha só um letreiro de bandeira, sem cobrir janela nem porta, e o comércio sem vitrine do tipo certo ganha a
+// loja no trecho (modo 'zona': comercio_corte.js tira antes as janelas, portas e letreiros da zona dali). A parede de cada um sai de _scripts/comercio.py
 // (posições do OpenStreetMap). Letreiro só com o tipo; cores, vitrines e o que há na frente são ilustrativos, sem marca nem nome de loja.
 import * as THREE from './vendor/three.min.js';
 import { Obra, TINTA, METAL } from './marcos.js';
@@ -92,6 +93,9 @@ function* atlas() {
 const ACO = [178, 182, 186], ESC = [40, 44, 50], BASE = [128, 126, 120], CONC = [162, 160, 152], MAD = [128, 88, 56], PNEU = [28, 28, 30], LINHA = [232, 232, 226];
 const CARROS = [[232, 234, 236], [190, 194, 200], [36, 38, 42], [150, 34, 34], [38, 68, 118], [112, 116, 122], [212, 208, 196], [56, 100, 90]];
 const TOLDOS = [[[70, 112, 86], [230, 226, 212]], [[150, 92, 60], [236, 228, 208]], [[66, 88, 122], [228, 230, 232]], [[96, 70, 84], [224, 218, 210]]];
+// nas lojas de prédio de zona a variação é maior: mais cores de toldo e três cores de caixilho
+const TOLDOS2 = [...TOLDOS, [[168, 60, 48], [238, 232, 220]], [[52, 56, 62], [206, 200, 188]], [[196, 148, 52], [240, 234, 214]], [[54, 110, 124], [226, 232, 230]]];
+const CAIXILHOS = [ESC, [226, 228, 224], [112, 80, 56]];
 let PP, UV, IX, SOLIDOS, PORTAS, PECAS;
 
 // quadro com uma região do atlas, dos cantos (base esquerda, base direita, topo direita, topo esquerda); corte: fatia da largura [de, até]
@@ -102,7 +106,7 @@ function quadro(pts, reg, corte) {
 }
 
 function* loja(G, D, chao, it) {
-  const [tipo, , ax, ay, bx, by, F, T, zz, rc, v] = it, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = uy, ny = -ux;
+  const [tipo, modo, ax, ay, bx, by, F, T, zz, rc, v] = it, zona = modo === 'zona', QUADRO = zona ? CAIXILHOS[(v >> 2) % 3] : ESC, panos = zona ? TOLDOS2 : TOLDOS, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = uy, ny = -ux;
   const W = G.par(ax, ay, ux, uy), Wd = D.par(ax, ay, ux, uy), [, , , paredes] = TIPOS[tipo], cor = paredes[v % paredes.length];
   const em = (u, d) => [ax + ux * u + nx * d, ay + uy * u + ny * d], q = (reg, u0, u1, z0, z1, d, corte) => quadro([W.p(u0, z0, d), W.p(u1, z0, d), W.p(u1, z1, d), W.p(u0, z1, d)], reg, corte);
   const colide = (u, d, ru, rd, topo, base) => SOLIDOS.push([[em(u - ru, d - rd), em(u - ru, d + rd), em(u + ru, d + rd), em(u + ru, d - rd)], topo, base]);
@@ -128,11 +132,11 @@ function* loja(G, D, chao, it) {
     for (let i = 0; i < n; i++) {
       const u0 = .25 + passo * i, u1 = u0 + passo, porte = i === ip, corte = [(i % 3) * .2, (i % 3) * .2 + Math.max(.4, Math.min(.6, passo / (vz - F) / 1.6))];
       q(int, u0 + .05, u1 - .05, porte ? F + .02 : F + .35, vz, .09, corte);
-      if (!porte) Wd.caixa(u0 + .05, u1 - .05, F + .27, F + .36, .07, .13, ESC);
+      if (!porte) Wd.caixa(u0 + .05, u1 - .05, F + .27, F + .36, .07, .13, QUADRO);
       yield;
     }
-    for (let i = 0; i <= n; i++) { const u = .25 + passo * i; Wd.caixa(u - .055, u + .055, F, vz, .07, .135, ESC); }
-    Wd.caixa(.25, L - .25, vz, vz + .06, .07, .135, ESC);
+    for (let i = 0; i <= n; i++) { const u = .25 + passo * i; Wd.caixa(u - .055, u + .055, F, vz, .07, .135, QUADRO); }
+    Wd.caixa(.25, L - .25, vz, vz + .06, .07, .135, QUADRO);
     porta = .25 + passo * (ip + .5);
     const lp = Math.min(1.8, passo - .16), auto = ['farmacia', 'banco', 'clinica', 'hotel'].includes(tipo);
     for (const e of [-1, 1]) Wd.caixa(porta + e * lp / 2 - .05, porta + e * lp / 2 + .05, F, pz + .08, .09, .2, ACO, METAL);
@@ -155,10 +159,10 @@ function* loja(G, D, chao, it) {
   }
   // cobertura sobre a entrada
   const livre = rc - .35;
-  if (['padaria', 'restaurante', 'lanchonete', 'cafe'].includes(tipo) || tipo === 'roupas' && v % 2) {
+  if (['padaria', 'restaurante', 'lanchonete', 'cafe'].includes(tipo) || tipo === 'roupas' && v % 2 || zona && ['pet', 'ferragem', 'moveis'].includes(tipo) && v % 3 === 0) {
     const p = Math.min(1.25, livre), z = testaZ - .02;
     if (p >= .45) {
-      const [c1, c2] = TOLDOS[v % TOLDOS.length], n = Math.max(3, Math.round((miolo - .2) / .5)), w = (miolo - .2) / n;
+      const [c1, c2] = panos[(zona ? v >> 1 : v) % panos.length], n = Math.max(3, Math.round((miolo - .2) / .5)), w = (miolo - .2) / n;
       for (let i = 0; i < n; i++) { const a = m0 + .1 + w * i, b = a + w, f = [Wd.p(a, z, .17), Wd.p(b, z, .17), Wd.p(b, z - .32, .17 + p), Wd.p(a, z - .32, .17 + p)]; D.pol(f, i % 2 ? c2 : c1); Wd.placa(a, b, z - .46, z - .32, .17 + p, i % 2 ? c2 : c1); }
       for (const u of [m0 + .1, m1 - .1]) D.pol([Wd.p(u, z, .17), Wd.p(u, z - .32, .17 + p), Wd.p(u, z - .32, .17)], c1);
     }
@@ -181,7 +185,7 @@ function* loja(G, D, chao, it) {
   if (['restaurante', 'lanchonete', 'cafe'].includes(tipo) || tipo === 'padaria' && v % 2) {
     if (rc >= 2.1) for (let u = 1.1, n = 0; u < L - 1.1 && n < 4; u += 2.3) {
       if (Math.abs(u - porta) < 1.6) continue; n++;
-      const d = Math.min(1.25, rc - .8), [x, y] = em(u, d), g = chao(x, y) + .05, tampo = TOLDOS[(v + 1) % TOLDOS.length][0];
+      const d = Math.min(1.25, rc - .8), [x, y] = em(u, d), g = chao(x, y) + .05, tampo = panos[(v + 1) % panos.length][0];
       D.tronco(x, y, .04, .04, g - .15, g + .74, 6, ACO, METAL); D.tronco(x, y, .36, .36, g + .74, g + .78, 10, tampo);
       for (const e of [-.62, .62]) { const [cx, cy] = em(u + e, d), c = new Obra(cx, cy, Math.atan2(uy, ux), g); c.caixa(-.2, .2, -.2, .2, .42, .47, ESC); c.caixa(e < 0 ? -.2 : .16, e < 0 ? -.16 : .2, -.2, .2, .47, .92, ESC); for (const [i, j] of [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]]) c.caixa(i - .02, i + .02, j - .02, j + .02, -.15, .42, ACO); D.junta(c); }
       colide(u, d, .75, .38, g + .85);
@@ -239,7 +243,7 @@ export const montaComercio = ({ chao, so }) => function* (k) {
   PP = []; UV = []; IX = []; SOLIDOS = []; PORTAS = []; PECAS = null;
   const G = new Obra(0, 0, 0, 0), D = new Obra(0, 0, 0, 0);
   for (const it of lista(so)) {
-    if (it[1] === 'loja') yield* loja(G, D, chao, it); else bandeira(D, it);
+    if (it[1] === 'placa') bandeira(D, it); else yield* loja(G, D, chao, it);
     yield;
   }
   D.frio(); PECAS = D; G.assentada = true;      // as alturas já saem do chão: nada para o assenta.js mexer

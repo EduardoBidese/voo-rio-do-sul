@@ -47,7 +47,7 @@ async function confere({ contornos }) {
     // pedaços ligados (vértices iguais)
     const pai = [], acha = i => { while (pai[i] !== i) i = pai[i] = pai[pai[i]]; return i; }, visto = new Map();
     tri.forEach((t, i) => { pai[i] = i; for (const p of t) { const c = p.map(a => Math.round(a * 100)).join(); if (visto.has(c)) pai[acha(i)] = acha(visto.get(c)); else visto.set(c, i); } });
-    const paredes = itens.map(it => { const [, , ax, ay, bx, by] = it, L = Math.hypot(bx - ax, by - ay); return { it, ax, ay, ux: (bx - ax) / L, uy: (by - ay) / L, L, d0: it[11] ?? 0 }; });
+    const paredes = itens.map(it => { const [, , ax, ay, bx, by] = it, L = Math.hypot(bx - ax, by - ay); return { it, ax, ay, ux: (bx - ax) / L, uy: (by - ay) / L, L, d0: it[1] === 'placa' ? it[11] ?? 0 : 0 }; });
     const rel = (w, x, y) => [(x - w.ax) * w.ux + (y - w.ay) * w.uy, (x - w.ax) * w.uy - (y - w.ay) * w.ux];
     const pedacos = new Map();
     tri.forEach((t, i) => {
@@ -68,7 +68,7 @@ async function confere({ contornos }) {
       const c = p.map(a => Math.round(a * 2)).join(); if (marca.has(c)) continue; marca.add(c);
       const [x, y, z] = p, h = z - chao(x, y);
       const w = paredes.reduce((m, w, i) => { const [u, d] = rel(w, x, y), s = Math.abs(d) + Math.max(0, -u, u - w.L) * 3; return s < m.s ? { s, i } : m; }, { s: 1e9, i: 0 }).i;
-      for (const r of onde(x, y)) { const f = fundo(r, x, y); if (f > (donos[w].includes(r) ? .2 : .35) && !(paredes[w].it[1] === 'placa' && donos[w].includes(r))) { out.dentro.push([so, paredes[w].it[0], r1(x), r1(y), r1(h), r1(f)]); break; } }
+      for (const r of onde(x, y)) { const f = fundo(r, x, y); if (f > (donos[w].includes(r) ? .2 : .35) && !(paredes[w].it[1] !== 'loja' && donos[w].includes(r))) { out.dentro.push([so, paredes[w].it[0], r1(x), r1(y), r1(h), r1(f)]); break; } }
       if (h < 2.4) { const e = await asfalto(x, y); if (e > .3) out.rua.push([so, paredes[w].it[0], r1(x), r1(y), r1(h), r1(e)]); }
     }
     for (const w of paredes) if (w.it[1] === 'loja') { let n = 0; for (const f of [.08, .3, .5, .7, .92]) if (onde(w.ax + w.ux * w.L * f - w.uy * .2, w.ay + w.uy * w.L * f + w.ux * .2).length) n++; if (n < 4) out.semParede.push([so, w.it[0], r1(w.ax), r1(w.ay), n]); }

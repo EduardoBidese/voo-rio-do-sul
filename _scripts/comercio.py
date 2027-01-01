@@ -341,6 +341,13 @@ def main():
         g = [chao(*(a + u * L * t + n * .4)) for t in (.1, .5, .9)]
         itens.append((tipo, 'placa', a, b, float(np.median(g)), float(np.median(g)) + 3.6, min(g) - .5, rc, True, True))
 
+    # comércio em prédio de zona que não tinha vitrine do tipo: o trecho de parede (medido no prédio montado) que vira loja
+    alturas_corte = {}
+    for tipo, ax, ay, bx, by, F, Tp, zz, rc, *h in json.loads((RAIZ / '_scripts' / 'comercio_terreo.json').read_text(encoding='utf8')):
+        a, b = np.array((ax, ay)), np.array((bx, by))
+        itens.append((tipo, 'zona', a, b, F, Tp, zz, rc, True, True))
+        if h:
+            alturas_corte[(ax, ay)] = h
     # uma parte (zona) por quadro de 500 m
     partes = {}
     for it in itens:
@@ -354,16 +361,17 @@ def main():
             v = (int(round(a[0] * 5)) * 73856093 ^ int(round(a[1] * 5)) * 19349663) % 997
             linhas.append([tipo, modo, round(float(a[0]), 2), round(float(a[1]), 2), round(float(b[0]), 2), round(float(b[1]), 2),
                            round(float(F), 2), round(float(topo), 2), round(float(zz), 2), round(float(rc), 1), v]
-                          + (extra.get((round(float(a[0]), 2), round(float(a[1]), 2)), []) if modo == 'placa' else []))
+                          + (extra.get((round(float(a[0]), 2), round(float(a[1]), 2)), []) if modo == 'placa' else
+                             alturas_corte.get((round(float(a[0]), 2), round(float(a[1]), 2)), []) if modo == 'zona' else []))
         sai.append(linhas)
     cab = ('// Feito por _scripts/comercio.py: a parede que cada farmácia ou comércio ocupa. Sem nomes: só o tipo.\n'
-           '// [tipo, "loja" (térreo inteiro) ou "placa" (só o letreiro, em prédio de zona), ax, ay, bx, by, piso, topo, base, recuo até o asfalto, sorteio]\n'
+           '// [tipo, "loja" (térreo inteiro), "placa" (só o letreiro, em prédio de zona) ou "zona" (loja num trecho de prédio de zona), ax, ay, bx, by, piso, topo, base, recuo até o asfalto, sorteio]\n'
            '// Posição dos pontos: OpenStreetMap (ODbL).\n')
     (RAIZ / 'site' / 'comercio_dados.js').write_text(cab + 'export const DADOS = ' + json.dumps(sai, separators=(',', ':')).replace('],[', '],\n[') + ';\n', encoding='utf8', newline='\n')
 
     from collections import Counter
     print('itens', len(itens), 'partes', len(sai))
-    for m in ('loja', 'placa'):
+    for m in ('loja', 'placa', 'zona'):
         print(m, dict(Counter(i[0] for i in itens if i[1] == m)))
     print('pulados', len(pulados), dict(Counter(p[1] for p in pulados)))
     print('farmácias puladas', [(p[1], round(p[2]), round(p[3])) for p in pulados if p[0] == 'farmacia'])
