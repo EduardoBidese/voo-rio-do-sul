@@ -2,6 +2,7 @@
 // capim, zebrado dos entroncamentos, defensa metálica (com colisão) e placas genéricas. O traçado e os quilômetros são do OpenStreetMap; o
 // resto é ILUSTRATIVO. Onde vai cada peça: dados/br.json, feito por _scripts/br.py.
 import { METAL } from './marcos.js';
+import { livrePostos } from './postos.js';
 
 const RAD = Math.PI / 180;
 export const foraBR = (x, y) => (x + 95) ** 2 + (y + 204) ** 2 > 110 ** 2;      // a área do túnel do Fundo Canoas fica como estava (igual em _scripts/br.py)
@@ -43,7 +44,8 @@ function mato(O, D, C) {
       const [a, b] = [w.p[i], w.p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
       for (; falta < l; falta += passo) for (const k of [1, -1]) {
         const v = k * (w.w / 2 + 1.7 + rn() * 2.6), u = falta + rn() * passo, x = a[0] + ux * u - uy * v, y = a[1] + uy * u + ux * v, alt = .2 + rn() * .28, g = rn() * 6.3, cor = COR[rn() * 4 | 0];
-        if (!C.dentro(x, y) || !foraBR(x, y) || C.fora(x, y) || folga(x, y) < 1.2 || !vago(x, y, .4)) continue; const z = chao(x, y) - .05;
+        // livrePostos: nada de capim no pátio dos postos
+        if (!C.dentro(x, y) || !foraBR(x, y) || C.fora(x, y) || folga(x, y) < 1.2 || !vago(x, y, .4) || livrePostos(x, y)) continue; const z = chao(x, y) - .05;
         for (let j = 0; j < 3; j++) { const c = Math.cos(g + j * 2.09), s = Math.sin(g + j * 2.09); O.pol([[x - s * .16, y + c * .16, z], [x + s * .16, y - c * .16, z], [x + c * .2, y + s * .2, z + alt]], cor); }
       }
       falta -= l;

@@ -235,7 +235,7 @@ function* loja(G, D, s, k, solidos) {
     const bx = w / 2 - 1.55, by = d / 2 - 1.05; O.caixa(bx - 1, bx + 1, by - .3, by + .3, .02, 1.02, pri); O.caixa(bx - 1.05, bx + 1.05, by - .35, by + .35, 1.02, 1.08, ALVO); O.caixa(bx - .2, bx + .2, by - .18, by + .18, 1.08, 1.36, GRAFITE);
     pessoa(D.o, ...O.mundo(bx + .45, by - .65), O.z0 + .02, a + Math.PI / 2, pri, k + 2);
   }
-  yield; G.junta(O); solidos.push([x, y, a, w, d, O.z0 + h + .5, O]);
+  yield; G.junta(aberta ? O : O.frio()); solidos.push([x, y, a, w, d, O.z0 + h + .5, O]);      // fechada: a vidraça não acende
   // em frente à loja: botijões, freezer de gelo, mesas e lixeiras
   if (FR < 1) return;
   yield; const z = .02, Q = D.o, E = new Obra(O.ox, O.oy, a, O.z0), y0 = d / 2;
@@ -362,11 +362,12 @@ export const montaPostos = ({ chao, so }) => function* (k) {   // prédios e mob
   const marco = new Obra(0, 0, 0, 0);
   for (const [i, s] of DADOS.entries()) {
     if (so !== undefined && i !== so) continue;
-    const G = new Obra(0, 0, 0, 0), solidos = [], registros = [], D = { o: new Obra(0, 0, 0, 0), maos: [], hose(O, x, y, z, f, c) { this.maos.push([O, x, y, z, f, c]); } };
+    const uv0 = UV.length, G = new Obra(0, 0, 0, 0), solidos = [], registros = [], D = { o: new Obra(0, 0, 0, 0), maos: [], hose(O, x, y, z, f, c) { this.maos.push([O, x, y, z, f, c]); } };
     (s.parados || []).forEach(([x, y, a], n) => carro(G, x, y, a * RAD, CHAO(x, y) + .12, 0, { tipo: (i + n) % 3, cor: CARROS[(i + 3 * n + 1) % 8] }));
     yield* piso(G, s, i); yield; yield* cobertura(G, D, s, i, registros); yield; yield* loja(G, D, s, i, solidos); yield;
     if (s.lav) { lavacao(G, D, s, i, solidos); yield; } if (s.oleo) { troca(G, D, s, i, solidos); yield; } for (const q of s.galpoes || []) { galpao(G, s, q, i, solidos); yield; } if (s.anexo) { anexo(G, s, solidos); yield; }
     totem(G, s, i, solidos); yield; if (s.cal) calibrador(G, D, s, i); yield;
+    if (s.fechado) for (let j = uv0 + 1; j < UV.length; j += 2) UV[j] += 1;      // posto fechado: v acima de 1 (a textura repete) marca a placa apagada
     for (const [O, x, y, z, f, c] of D.maos) { const E = new Obra(O.ox, O.oy, Math.atan2(O.s, O.c), O.z0), P = [[x + c * .42, y, z + 1.56], [x + c * .58, y + f * .09, z + 1.18], [x + c * .55, y + f * .14, z + .52], [x + c * .5, y + f * .05, z + .5], [x + c * .52, y, z + 1.15]]; for (let j = 0; j + 1 < P.length; j++) tubo(E, P[j], P[j + 1], .022, .022, PRETO, 4); D.o.junta(E); }
     yield; k.poe(G);
     for (const [x, y] of s.rm) k.bate(marco, x - .2, x + .2, y - .2, y + .2, -1e4);      // tira o prédio genérico do mesmo lugar
@@ -383,9 +384,9 @@ export function* vidaPostos({ cena, chao, remendo, registra, topoPredio, toque }
   // placas, testeiras e lâmpadas: um atlas e uma malha
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); ge.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2)); ge.setIndex(IX); ge.computeVertexNormals();
   // o atlas é o mesmo em todos os postos: fica guardado (userData.fixa: zonas.js não solta)
-  if (!TEX) { TEX = new THREE.CanvasTexture(yield* atlas()); TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 4; TEX.userData.fixa = 1; } const t = TEX;
+  if (!TEX) { TEX = new THREE.CanvasTexture(yield* atlas()); TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 4; TEX.wrapT = THREE.RepeatWrapping; TEX.userData.fixa = 1; } const t = TEX;
   yield;
-  const pl = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), 'posto_placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * (.42 + .5 * smoothstep(.5, 1., uNoite)) * (1. - smoothstep(.35, .9, max(outgoingLight.r, outgoingLight.g)));' })); pl.matrixAutoUpdate = false; cena.add(pl);
+  const pl = new THREE.Mesh(ge, remendo(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), 'posto_placa', {}, { fCor: '#include <map_fragment>', fLuz: 'outgoingLight += diffuseColor.rgb * (.42 + .5 * smoothstep(.5, 1., uNoite)) * (1. - smoothstep(.35, .9, max(outgoingLight.r, outgoingLight.g))) * step(vMapUv.y, 1.);' })); pl.matrixAutoUpdate = false; cena.add(pl);
   // miudezas (mangueiras, frentistas, mesas, botijões): uma malha por posto, só de perto
   const mat = matObjeto(remendo), alcance = toque ? 200 : 230, finos = [];
   for (const d of DET) { for (const r of d.registros) registra(...r); if (!d.o.p.length) continue; const m = d.o.malha(mat); m.castShadow = false; m.visible = false; cena.add(m); finos.push([m, d.c]); }
