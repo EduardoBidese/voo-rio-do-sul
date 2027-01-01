@@ -332,7 +332,7 @@ def main():
         chave = f'{a[0]:.1f},{a[1]:.1f}'
         if chave in cal:
             if cal[chave] is None:
-                pulados.append((tipo, 'em zona, sem parede lisa para o letreiro', x, y))
+                pulados.append((tipo, 'em zona, sem bandeira (comercio_placas.json)', x, y))
                 continue
             extra[(round(float(a[0]), 2), round(float(a[1]), 2))] = cal[chave]
         L = float(np.hypot(*(b - a)))

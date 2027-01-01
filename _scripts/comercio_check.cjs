@@ -2,11 +2,12 @@
 //   1 peça que não encosta no chão, na parede da loja nem em outra peça apoiada     2 peça dentro de um prédio
 //   3 alguma coisa sobre o asfalto abaixo de 2,4 m                                  4 loja sem parede atrás
 //   node _scripts/comercio_check.cjs [--check] [--calibra]
+//   node _scripts/comercio_check.cjs --lajes [--de=N] [--check]    5 bandeira cruzando laje, sacada ou letreiro do próprio prédio
 // --calibra: mede, no prédio de zona já montado, onde está a parede de cada bandeira e grava _scripts/comercio_placas.json
 // (depois: rodar comercio.py de novo e zonas.mjs). Precisa do Chrome com placa de vídeo e do playwright.
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'C:/Users/epuhl/source/repos/ferramentas/navegador/node_modules/playwright');
-const site = path.join(__dirname, '../site'), porta = process.env.PORTA || '8977', checa = process.argv.includes('--check'), calibra = process.argv.includes('--calibra');
+const site = path.join(__dirname, '../site'), porta = process.env.PORTA || '8977', checa = process.argv.includes('--check'), calibra = process.argv.includes('--calibra'), soLajes = process.argv.includes('--lajes');
 const zonas = JSON.parse(fs.readFileSync(path.join(site, 'dados/zonas.json'), 'utf8')).z;
 const srv = require('child_process').spawn('python', ['-m', 'http.server', porta, '--bind', '127.0.0.1', '--directory', site], { stdio: 'ignore' });
 
@@ -99,13 +100,30 @@ async function mede(it) {
   return { diag };
 }
 
+// roda na página (com o comércio desligado): a bandeira atravessa laje, marquise, sacada ou outro letreiro do prédio?
+async function lajes(it) {
+  const THREE = await import('./vendor/three.min.js'), [, , ax, ay, bx, by, F, , , rc, v] = it, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = uy, ny = -ux;
+  const [d0 = .02, uf, dz = 0] = it.slice(11), u = uf ?? (v % 2 ? .4 : L - .4), d1 = d0 + Math.min(.95, Math.max(.6, rc - .2)), z0 = F + 2.59 + dz, z1 = F + 3.79 + dz;
+  voo.parado({ x: ax + ux * u + nx * 18, y: ay + uy * u + ny * 18, z: F + 10, rumo: Math.atan2(nx, -ny), tilt: 0 });
+  for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 150)); if (i > 30 && !voo.zonas.ocupada()) break; }
+  const R = new THREE.Raycaster(); R.camera = voo.cam; voo.cena.updateMatrixWorld();
+  const alvos = []; voo.cena.traverse(o => { if (o.isMesh && o.visible) alvos.push(o); });
+  const P = (s, d, z) => new THREE.Vector3(ax + ux * (u + s) + nx * d, z, -(ay + uy * (u + s) + ny * d)), hits = [];
+  const raio = (a, b) => { for (const [de, ate] of [[a, b], [b, a]]) { const dir = ate.clone().sub(de), l = dir.length(); R.set(de, dir.normalize()); R.far = l; for (const h of R.intersectObjects(alvos, false)) hits.push(Math.round((h.point.y - F) * 100) / 100); } };
+  for (const s of [-.06, 0, .06]) for (let d = d0 + .12; d <= d1; d += .2) raio(P(s, d, z0), P(s, d, z1));
+  for (let z = z0 + .05; z < z1; z += .22) raio(P(0, d0 + .1, z), P(0, d1, z));
+  // por baixo: a primeira coisa sobre a calçada, para saber até onde a bandeira pode subir
+  R.set(P(0, (d0 + d1) / 2, F + 1), new THREE.Vector3(0, 1, 0)); R.far = 5; const teto = R.intersectObjects(alvos, false)[0];
+  return { cruza: hits.length, alturas: [...new Set(hits)].sort((a, b) => a - b).slice(0, 8), teto: teto ? Math.round((teto.distance + 1) * 100) / 100 : null };
+}
+
 (async () => {
   await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
   let erro = 1;
   try {
     const pg = await (await b.newContext({ viewport: { width: 640, height: 360 } })).newPage(); pg.on('pageerror', e => console.log('ERRO', e.message.slice(0, 200)));
-    if (calibra) await pg.route('**/comercio_dados.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const DADOS = [];' }));
+    if (calibra || soLajes) await pg.route('**/comercio_dados.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const DADOS = [];' }));
     await pg.goto(`http://127.0.0.1:${porta}/`, { waitUntil: 'commit' }); await pg.waitForSelector('body.pronto', { timeout: 90000 });
     if (calibra) {
       const txt = fs.readFileSync(path.join(site, 'comercio_dados.js'), 'utf8'), placas = JSON.parse(txt.slice(txt.indexOf('export const DADOS = ') + 21, txt.lastIndexOf(';'))).flat().filter(i => i[1] === 'placa');
@@ -118,6 +136,12 @@ async function mede(it) {
         fs.writeFileSync(arq, JSON.stringify(cal));
       }
       erro = 0;
+    } else if (soLajes) {
+      const txt = fs.readFileSync(path.join(site, 'comercio_dados.js'), 'utf8'), placas = JSON.parse(txt.slice(txt.indexOf('export const DADOS = ') + 21, txt.lastIndexOf(';'))).flat().filter(i => i[1] === 'placa');
+      const de = +((process.argv.find(a => a.startsWith('--de=')) || '').slice(5) || 0), ini = Date.now(); let n = 0, i = de;
+      for (; i < placas.length && Date.now() - ini < 60000; i++) { const it = placas[i], m = await pg.evaluate(lajes, it); if (m.cruza) n++; console.log(`5 bandeira ${it[2].toFixed(1)},${it[3].toFixed(1)}`, m.cruza ? 'CRUZA ' + JSON.stringify(m) : 'livre'); }
+      console.log(`5 bandeira cruzando laje, sacada ou letreiro: ${n} em ${i - de}` + (i < placas.length ? `; faltam: rode --lajes --de=${i}` : ''));
+      erro = checa && (n || i < placas.length) ? 1 : 0;
     } else {
       await pg.evaluate(() => voo.render.setAnimationLoop(null));
       const tirados = [], outros = [];

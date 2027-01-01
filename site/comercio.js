@@ -212,6 +212,9 @@ function* loja(G, D, chao, it) {
   const pinta = (u, d0, d1) => { for (let d = d0; d < d1 - .05; d += 1.1) { const e = Math.min(d1, d + 1.1), p = (a, b) => { const [x, y] = em(a, b); return [x, y, chao(x, y) + .14]; }; D.pol([p(u - .05, d), p(u - .05, e), p(u + .05, e), p(u + .05, d)], LINHA); } };
   if (rc >= 5.2 && !oficina) {
     const n = Math.min(tipo === 'revenda' ? 7 : 4, Math.floor(L / 2.6)), u0 = (L - n * 2.6) / 2, d0 = Math.max(.9, rc - 5);
+    // piso de concreto sob as vagas (o chão em volta pode ser grama ou terra): dentro da largura da fachada e antes do asfalto
+    const chapa = (a, b, c, e) => { const p = (u, d) => { const [x, y] = em(u, d); return [x, y, chao(x, y) + .09]; }; D.pol([p(a, c), p(a, e), p(b, e), p(b, c)], CONC); };
+    for (let u = u0 - .1; u < u0 + n * 2.6 + .05; u += 1.3) for (let d = d0 - .15, fim = Math.min(rc - .15, d0 + 4.9); d < fim - .05; d += 1.1) chapa(u, Math.min(u0 + n * 2.6 + .1, u + 1.3), d, Math.min(fim, d + 1.1));
     for (let i = 0; i <= n; i++) pinta(u0 + i * 2.6, d0, Math.min(rc - .15, d0 + 4.8));
     for (let i = 0; i < n; i++) { const u = u0 + 1.3 + i * 2.6; if (tipo === 'revenda' || (v + i) % 3 === 0 && Math.abs(u - porta) > 1.6) { carroEm(u, d0 + 2.35, Math.atan2(ny, nx) + (tipo === 'revenda' ? 0 : Math.PI), v + i * 3); yield; } }
   } else if (tipo === 'revenda' && rc >= 2.4) {
@@ -221,8 +224,8 @@ function* loja(G, D, chao, it) {
 
 // prédio que já tem desenho próprio: só a bandeira, presa na parede, acima da altura da cabeça
 function bandeira(D, it) {
-  const [, , ax, ay, bx, by, F, , , rc, v] = it, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, [d0 = .02, uf] = it.slice(11);
-  const W = D.par(ax, ay, ux, uy), u = uf ?? (v % 2 ? .4 : L - .4), d1 = d0 + Math.min(.95, Math.max(.6, rc - .2)), z0 = F + 2.65, z1 = z0 + 1.08, verde = [28, 124, 70];
+  const [, , ax, ay, bx, by, F, , , rc, v] = it, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, [d0 = .02, uf, dz = 0] = it.slice(11);
+  const W = D.par(ax, ay, ux, uy), u = uf ?? (v % 2 ? .4 : L - .4), d1 = d0 + Math.min(.95, Math.max(.6, rc - .2)), z0 = F + 2.65 + dz, z1 = z0 + 1.08, verde = [28, 124, 70];
   SOLIDOS.push([[[u - .07, d0], [u - .07, d1], [u + .07, d1], [u + .07, d0]].map(([a, d]) => [ax + ux * a + uy * d, ay + uy * a - ux * d]), z1, z0]);
   W.caixa(u - .05, u + .05, z0, z1, d0, d1, [236, 240, 238]); W.caixa(u - .06, u + .06, z1, z1 + .06, d0, d1 + .02, verde); W.caixa(u - .06, u + .06, z0 - .06, z0, d0, d1 + .02, verde);
   for (const [s, a, b] of [[1, d1 - .03, d0 + .03], [-1, d0 + .03, d1 - .03]]) {
