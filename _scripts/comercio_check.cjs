@@ -3,11 +3,12 @@
 //   3 alguma coisa sobre o asfalto abaixo de 2,4 m                                  4 loja sem parede atrás
 //   node _scripts/comercio_check.cjs [--check] [--calibra]
 //   node _scripts/comercio_check.cjs --lajes [--de=N] [--check]    5 bandeira cruzando laje, sacada ou letreiro do próprio prédio
+//   node _scripts/comercio_check.cjs --vivas [--de=N] [--check]    6 vértice animado (pessoas nas zonas) que o corte das lojas parou
 // --calibra: mede, no prédio de zona já montado, onde está a parede de cada bandeira e grava _scripts/comercio_placas.json
 // (depois: rodar comercio.py de novo e zonas.mjs). Precisa do Chrome com placa de vídeo e do playwright.
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'C:/Users/epuhl/source/repos/ferramentas/navegador/node_modules/playwright');
-const site = path.join(__dirname, '../site'), porta = process.env.PORTA || '8977', checa = process.argv.includes('--check'), calibra = process.argv.includes('--calibra'), soLajes = process.argv.includes('--lajes');
+const site = path.join(__dirname, '../site'), porta = process.env.PORTA || '8977', checa = process.argv.includes('--check'), calibra = process.argv.includes('--calibra'), soLajes = process.argv.includes('--lajes'), soVivas = process.argv.includes('--vivas');
 const zonas = JSON.parse(fs.readFileSync(path.join(site, 'dados/zonas.json'), 'utf8')).z;
 const srv = require('child_process').spawn('python', ['-m', 'http.server', porta, '--bind', '127.0.0.1', '--directory', site], { stdio: 'ignore' });
 
@@ -117,11 +118,51 @@ async function lajes(it) {
   return { cruza: hits.length, alturas: [...new Set(hits)].sort((a, b) => a - b).slice(0, 8), teto: teto ? Math.round((teto.distance + 1) * 100) / 100 : null };
 }
 
+// roda na página: quantos vértices de malha animada mudam de lugar em ~1,5 s, por zona, com a câmera em (x, y)
+async function vivas([x, y]) {
+  const perto = z => z.caixa && Math.hypot(Math.max(z.caixa[0] - x, 0, x - z.caixa[2]), Math.max(z.caixa[1] - y, 0, y - z.caixa[3])) < 60 && z.m !== 'comercio' && z.m !== 'postos';
+  voo.parado({ x, y, z: voo.chao(x, y) + 25, rumo: 0, tilt: -.8 });
+  for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 150)); if (i > 10 && voo.zonas.lista.filter(perto).every(z => z.estado === 'dentro')) break; }
+  await new Promise(r => setTimeout(r, 500));
+  const malhas = [];
+  for (const z of voo.zonas.lista.filter(z => perto(z) && z.grupo)) z.grupo.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.geometry.attributes.position.usage !== 35044) malhas.push([z.id, m, m.geometry.attributes.position.array.slice()]); });
+  await new Promise(r => setTimeout(r, 1500));
+  const out = {};
+  for (const [id, m, antes] of malhas) {
+    const P = m.geometry.attributes.position.array, I = m.geometry.index, n = I ? I.count : antes.length / 3; let k = 0;
+    for (let i = 0; i < n; i++) { const j = (I ? I.getX(i) : i) * 3; if (P[j] !== antes[j] || P[j + 1] !== antes[j + 1] || P[j + 2] !== antes[j + 2]) k++; }
+    out[id] = (out[id] || 0) + k;
+  }
+  return out;
+}
+
+// um lugar por quadra de 250 m com loja em prédio de zona; cada um é medido sem e com o corte, uma página por vez
+async function confereVivas(b) {
+  const txt = fs.readFileSync(path.join(site, 'comercio_dados.js'), 'utf8'), itens = JSON.parse(txt.slice(txt.indexOf('export const DADOS = ') + 21, txt.lastIndexOf(';'))).flat().filter(i => i[1] === 'zona');
+  const lugares = [...new Map(itens.map(i => { const x = Math.round((i[2] + i[4]) / 2), y = Math.round((i[3] + i[5]) / 2); return [Math.floor(x / 250) + ',' + Math.floor(y / 250), [x, y]]; })).values()].sort((a, c) => a[0] - c[0] || a[1] - c[1]);
+  const de = +((process.argv.find(a => a.startsWith('--de=')) || '').slice(5) || 0), ini = Date.now(); let i = de, paradas = 0, total = 0;
+  for (; i < lugares.length && Date.now() - ini < 70000; i += 4) {
+    const lote = lugares.slice(i, i + 4), r = {};
+    for (const modo of ['sem', 'com']) {
+      const ctx = await b.newContext({ viewport: { width: 640, height: 360 } }), pg = await ctx.newPage(); pg.on('pageerror', e => console.log('ERRO', e.message.slice(0, 200)));
+      if (modo === 'sem') await pg.route('**/comercio_corte.js', q => q.fulfill({ contentType: 'text/javascript', body: 'export function* recorta() {}' }));
+      await pg.goto(`http://127.0.0.1:${porta}/`, { waitUntil: 'commit' }); await pg.waitForSelector('body.pronto', { timeout: 90000 });
+      r[modo] = []; for (const l of lote) r[modo].push(await pg.evaluate(vivas, l));
+      await ctx.close();
+    }
+    lote.forEach((l, k) => { for (const id in r.sem[k]) { const a = r.sem[k][id], c = r.com[k][id] ?? 0; total += a; if (c < a * .98) { paradas += a - c; console.log(`    ${id} em ${l}: ${a} sem o corte, ${c} com`); } } });
+  }
+  i = Math.min(i, lugares.length);
+  console.log(`6 vértices animados parados pelo corte: ${paradas} de ${total} (lugares ${de} a ${i - 1} de ${lugares.length})` + (i < lugares.length ? `; faltam: rode --vivas --de=${i}` : ''));
+  return checa && (paradas || i < lugares.length) ? 1 : 0;
+}
+
 (async () => {
   await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
   let erro = 1;
   try {
+    if (soVivas) { erro = await confereVivas(b); return; }
     const pg = await (await b.newContext({ viewport: { width: 640, height: 360 } })).newPage(); pg.on('pageerror', e => console.log('ERRO', e.message.slice(0, 200)));
     if (calibra || soLajes) await pg.route('**/comercio_dados.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const DADOS = [];' }));
     await pg.goto(`http://127.0.0.1:${porta}/`, { waitUntil: 'commit' }); await pg.waitForSelector('body.pronto', { timeout: 90000 });

@@ -19,6 +19,9 @@ export function* recorta(malhas, [cx0, cy0, cx1, cy1]) {
   for (const m of malhas) {
     const g = m.geometry, P = g.attributes.position;
     if (m.isInstancedMesh || !P || g.groups.length > 1) continue;
+    // malha animada (pessoas e o que mais for reenviado a cada quadro) fica como está: quem a anima guardou os arrays e a posição
+    // de cada vértice neles. Vale para qualquer atributo que não seja estático (35044 = StaticDrawUsage, o padrão do three.js).
+    if (Object.values(g.attributes).some(a => (a.data || a).usage !== 35044)) continue;
     g.computeBoundingBox();
     const B = g.boundingBox, meus = perto.filter(t => t.x0 < B.max.x && t.x1 > B.min.x && t.y0 < -B.min.z && t.y1 > -B.max.z && t.z0 < B.max.y && t.zl > B.min.y);
     if (!meus.length) continue;
